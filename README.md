@@ -27,6 +27,14 @@ Enter **“In 30 minutes, heavy rain for 10 minutes, then light rain”** in eit
 
 Rain continuously slows walking and shuttle travel in this model. Walks and bus trips that cross a transition use both speeds for the appropriate parts of their journeys. Rain is an illustrative input, not a forecast.
 
+## Shuttle advisor
+
+Enter **“With up to two extra buses, how should I allocate them to finish boarding fastest?”** in **B**, or use the advisor’s example button. It evaluates every way to allocate zero through the requested number of added shuttles to the three stops (up to six added buses, with the existing 30-bus fleet cap). Weather, rail, demand, routes, and the seeded crowd are taken from A. It never moves an existing bus.
+
+The ranking prioritizes serving all riders, then the earliest final shuttle boarding. If no plan can serve everyone, it ranks fewer people left waiting first. Ties favor fewer added vehicles, then a smaller peak queue. The best result is loaded into B; select an alternative to compare it on the same timeline. The browser parses the budget and calls the deterministic simulator directly, with no API or external service required.
+
+In the Toronto default scenario, the advisor checks 10 allocations under a two-bus cap. One extra bus at East Gate and one at North Gate reduce final boarding from 22:25:11 to 22:22:12. This is a modeled result, not an operating recommendation.
+
 ## Geography and assumptions
 
 Each map is a hand-built, approximate metric graph inspired by the venue district below. The renderer and simulation share the same graph: shorter walks affect stop selection, and each shuttle circuit's length affects return time.

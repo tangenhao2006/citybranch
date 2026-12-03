@@ -138,7 +138,7 @@ const CityEngine = (() => {
       return {id, stop:selectStop(site,exit,choice), exit, metro, start, jitter};
     });
   }
-  function simulate(config, people, site=venue) {
+  function simulate(config, people, site=venue, {summaryOnly=false}={}) {
     people ??= population(config.people,site);
     const weather=rain.create(config);
     const agents = people.map(p => {
@@ -176,7 +176,8 @@ const CityEngine = (() => {
     });
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
-    const frames = [];
+    const frames=summaryOnly?null:[];
+    let peakTotal=0, duration=0;
     const waiting = stations.map(()=>[]);
     const cursor = [0,0,0];
     const peak = [0,0,0], cleared = [null,null,null];
@@ -203,11 +204,12 @@ const CityEngine = (() => {
         if (!line.length && cursor[i] === arrivals[i].length && arrivals[i].length && cleared[i] === null) cleared[i]=t;
         return line.length;
       });
-      frames.push({queues, boarded:boardTotal, metro:metroTotal});
-      if (t>=Math.max(finalArrival,weather.end) && (boardTotal+metroTotal===agents.length ||
+      if(frames) frames.push({queues, boarded:boardTotal, metro:metroTotal});
+      peakTotal=Math.max(peakTotal,queues[0]+queues[1]+queues[2]);
+      duration=t;
+      if (t>=Math.max(finalArrival,summaryOnly?0:weather.end) && (boardTotal+metroTotal===agents.length ||
           waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
     }
-    const duration = frames.length-1;
     const demand=arrivals.map(list=>list.length);
     const arrivalDistances=arrivals.map(list=>list.length
       ? {min:Math.min(...list.map(p=>p.route.metres)),max:Math.max(...list.map(p=>p.route.metres))}
@@ -216,7 +218,7 @@ const CityEngine = (() => {
     const remaining = shuttleDemand-boardTotal;
     return {config, weather, agents, buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
-      peakTotal:Math.max(...frames.map(frame=>frame.queues.reduce((a,b)=>a+b,0)))};
+      peakTotal};
   }
   function nextBus(run,index,time) {
     const times=run.buses.filter(bus=>bus.stop===index).map(bus=>bus.trips.find(trip=>trip.arrive>=time)?.arrive)

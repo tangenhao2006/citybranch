@@ -43,6 +43,7 @@ let lastTick = 0;
 let frameRequest = 0;
 let llmEnabled = false;
 let feedback = {prefix:'A'};
+let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
 let numbers = new Intl.NumberFormat(language);
 const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
 let percentages=percentFormat(language);
@@ -97,6 +98,97 @@ function clock(seconds) {
 function duration(seconds) {
   return msg('minutes',{m:numbers.format(Math.floor(seconds/60)),s:numbers.format(seconds%60)});
 }
+function clearAdvisor(stale=false) {
+  if(!advisorReport && !advisorProgress && !advisorStale) return;
+  advisorEpoch++;
+  advisorReport=null;advisorProgress=null;advisorStale=stale;
+  renderAdvisor();
+}
+function advisorMargin(base,best) {
+  if(best.remaining<base.remaining) {
+    return msg('advisorMoreServed',{n:numbers.format(base.remaining-best.remaining)});
+  }
+  if(base.lastBoard!==null && best.last!==null && best.last<base.lastBoard) {
+    return msg('advisorFaster',{time:duration(base.lastBoard-best.last)});
+  }
+  return msg('advisorNoGain');
+}
+function renderAdvisor() {
+  const status=$('advisor-status'),options=$('advisor-options');
+  const focusIndex=document.activeElement?.dataset?.advisorIndex;
+  status.hidden=!advisorReport&&!advisorProgress&&!advisorStale;
+  if(advisorProgress) {
+    status.textContent=msg('advisorRunning',{n:numbers.format(advisorProgress.done),total:numbers.format(advisorProgress.total)});
+    options.replaceChildren();return;
+  }
+  if(!advisorReport) {
+    status.textContent=advisorStale?msg('advisorStale'):'';
+    options.replaceChildren();return;
+  }
+  const {ranked,budget,applied}=advisorReport;
+  status.textContent=msg('advisorChecked',{n:numbers.format(ranked.length),budget:numbers.format(budget)})
+    +' '+advisorMargin(baseline,ranked[0]);
+  const buttons=ranked.slice(0,3).map((candidate,index)=>{
+    const button=document.createElement('button');
+    button.type='button';button.className='advisor-option';
+    button.dataset.advisorIndex=index;button.setAttribute('aria-pressed',String(index===applied));
+    const heading=document.createElement('strong');
+    heading.textContent=index===0?msg('advisorBest'):msg('advisorAlternative',{n:numbers.format(index)});
+    const distribution=document.createElement('span');
+    const adds=CityEngine.stations.flatMap((stop,i)=>candidate.add[i]>0 ?
+      [msg('advisorAdd',{stop:msg(stop.id),n:numbers.format(candidate.add[i])})]:[]);
+    distribution.textContent=adds.length?joinNames(adds):msg('advisorKeep');
+    const metric=document.createElement('small');
+    const result=candidate.remaining>0 ? msg('advisorUnserved',{n:numbers.format(candidate.remaining)}) :
+      candidate.last===null ? msg('noPassengers') : msg('advisorBoard',{time:clock(config.start+candidate.last)});
+    metric.textContent=result+' · '+msg('peak')+': '+countLabel(candidate.peak);
+    button.append(heading,distribution,metric);
+    button.addEventListener('click',()=>applyAdvisor(index));
+    return button;
+  });
+  options.replaceChildren(...buttons);
+  if(focusIndex!==undefined) buttons[Number(focusIndex)]?.focus({preventScroll:true});
+}
+function applyAdvisor(index) {
+  if(!advisorReport) return;
+  const candidate=advisorReport.ranked[index];
+  if(!candidate) return;
+  advisorReport.applied=index;
+  comparisonSource={...scenarioSource,fleet:[...candidate.fleet]};
+  variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
+  time=0;
+  rebuild();setPlaying(true);
+  feedback={prefix:'B'};renderFeedback();renderAdvisor();
+}
+async function recommendShuttles(budget) {
+  if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();}
+  clearAdvisor();
+  const token=++advisorEpoch;
+  const inputs={config,people,venue};
+  const candidates=CityAdvisor.allocations(inputs.config.fleet,budget);
+  const ranked=[];
+  advisorProgress={done:0,total:candidates.length};
+  $('advisor').open=true;renderAdvisor();
+  try {
+    // Yield between batches so the user can still manipulate the page.
+    for(let i=0;i<candidates.length;i++){
+      if(i%6===0){
+        await new Promise(resolve=>setTimeout(resolve,0));
+        if(token!==advisorEpoch) return;
+      }
+      ranked.push(CityAdvisor.evaluate(candidates[i],inputs.config,inputs.people,inputs.venue));
+      if(i%6===5) {advisorProgress.done=i+1;renderAdvisor();}
+    }
+    if(token!==advisorEpoch) return;
+    ranked.sort(CityAdvisor.compare);
+    advisorProgress=null;advisorReport={budget,ranked,applied:0};
+    applyAdvisor(0);
+  } catch(error) {
+    if(token===advisorEpoch) clearAdvisor();
+    throw error;
+  }
+}
+
 function weatherLabel(level) {
   return level===0 ? msg('rainDry') : '☂ '+percentages.format(level);
 }
@@ -375,6 +467,7 @@ async function parseInput(text,kind,base) {
 }
 function refreshRain(){
   rainFrame=0;
+  clearAdvisor(true);
   config=effectiveConfig(scenarioSource);
   baseline=CityEngine.simulate(config,people,venue);
   if(comparisonSource) variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
@@ -397,7 +490,14 @@ async function submit(event,kind) {
     const isScenario=kind==='scenario';
     const input=$(kind).value.trim();
     if(!input) throw new CityEngine.InputError('empty');
+    const budget=CityAdvisor.parse(input,language);
+    if(budget!==null){
+      if(isScenario) throw new CityEngine.InputError('advisorUseB');
+      await recommendShuttles(budget);
+      return;
+    }
     const next=await parseInput(input,kind,isScenario?CityEngine.defaults:scenarioSource);
+    clearAdvisor();
     if(isScenario){
       scenarioSource=next;
       config=effectiveConfig(scenarioSource);
@@ -416,7 +516,7 @@ async function submit(event,kind) {
     feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
     renderFeedback();
   } catch(error) {
-    const code=error instanceof CityEngine.InputError || error.code==='weatherSchedule' ? error.code : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
+    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorMixed'].includes(error.code) ? error.code : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
     feedback={error:code,
       detail:error.detail,sourceLanguage:language};
     renderFeedback();
@@ -451,6 +551,10 @@ $('rain-example').addEventListener('click',()=>{
   $('intervention').value=msg('rainExample');
   $('intervention').focus();
 });
+$('advisor-example').addEventListener('click',()=>{
+  $('intervention').value=msg('advisorExample');
+  $('intervention').focus();
+});
 $('language').addEventListener('change',event=>{
   const previous=language;
   language=event.target.value;
@@ -460,11 +564,13 @@ $('language').addEventListener('change',event=>{
   localizePage(previous);
   rebuild();
   renderFeedback();
+  renderAdvisor();
 });
 $('city').addEventListener('change',event=>{
   if(!Object.hasOwn(CityVenues.all,event.target.value)) return;
   const previous=venue;
   setPlaying(false);
+  clearAdvisor(true);
   city=event.target.value;
   venue=CityVenues.all[city];
   try {

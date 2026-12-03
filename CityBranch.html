@@ -78,6 +78,21 @@
 .landmark-3d{position:absolute;z-index:1;pointer-events:none;white-space:nowrap;transform:translate(-50%,-100%);font-size:11px;font-weight:750;color:#dceaf7;text-shadow:0 1px 2px #0a1725,0 0 5px #091018;background:#0b1825bf;padding:2px 5px;border-radius:4px}
 .landmark-3d.rail-closed{color:#ffb1a4}
 @media(max-width:570px){.map-controls{padding:5px 8px 8px}.camera-button{min-height:38px;min-width:38px}.three-dimensional .map-viewport,.three-dimensional.compare .map-viewport{aspect-ratio:1.42;min-height:225px}.landmark-3d{font-size:9px}}
+
+.advisor{background:#101c26;border:1px solid #354b5b;border-radius:11px;margin-top:10px;padding:9px 13px;color:var(--ink)}
+.advisor summary{cursor:pointer;font-size:14px;color:#b8ebdf}
+.advisor summary span{font-size:12px;color:var(--muted);margin-inline-start:4px}
+.advisor-help{display:flex;align-items:center;gap:7px 12px;flex-wrap:wrap;margin-top:8px}
+.advisor-help p,#advisor-status{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
+#advisor-status{margin-top:9px;color:#cbdfef}
+.advisor-help .ghost{font-size:12px;padding:5px 8px}
+#advisor-options:not(:empty){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px}
+.advisor-option{display:grid;gap:4px;text-align:start;min-width:0;border-radius:8px;padding:9px 10px;border:1px solid #3a5063;color:var(--ink);background:#172735}
+.advisor-option:hover,.advisor-option[aria-pressed=true]{border-color:#81d4be;background:#213b3c}
+.advisor-option strong{font-size:13px;color:#a0ecda}
+.advisor-option span{font-size:13px}
+.advisor-option small{font-size:11px;color:#b5c6d7}
+@media(max-width:660px){#advisor-options:not(:empty){grid-template-columns:1fr}.advisor{padding-inline:10px}}
 </style>
 </head>
 <body>
@@ -133,6 +148,15 @@
   </div>
 </section>
 <p id="rain-schedule" hidden></p>
+<details class="advisor" id="advisor">
+  <summary><strong data-copy="advisorTitle"></strong> <span data-copy="advisorGoal"></span></summary>
+  <div class="advisor-help">
+    <p data-copy="advisorHint"></p>
+    <button id="advisor-example" type="button" class="ghost" data-copy="advisorTry"></button>
+  </div>
+  <p id="advisor-status" role="status" aria-live="polite" hidden></p>
+  <div id="advisor-options"></div>
+</details>
 <p id="feedback" role="status" aria-live="polite"></p>
 <section class="workspace" data-aria="workspace">
 <div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 id="venue-name"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
@@ -787,7 +811,7 @@ const CityEngine = (() => {
       return {id, stop:selectStop(site,exit,choice), exit, metro, start, jitter};
     });
   }
-  function simulate(config, people, site=venue) {
+  function simulate(config, people, site=venue, {summaryOnly=false}={}) {
     people ??= population(config.people,site);
     const weather=rain.create(config);
     const agents = people.map(p => {
@@ -825,7 +849,8 @@ const CityEngine = (() => {
     });
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
-    const frames = [];
+    const frames=summaryOnly?null:[];
+    let peakTotal=0, duration=0;
     const waiting = stations.map(()=>[]);
     const cursor = [0,0,0];
     const peak = [0,0,0], cleared = [null,null,null];
@@ -852,11 +877,12 @@ const CityEngine = (() => {
         if (!line.length && cursor[i] === arrivals[i].length && arrivals[i].length && cleared[i] === null) cleared[i]=t;
         return line.length;
       });
-      frames.push({queues, boarded:boardTotal, metro:metroTotal});
-      if (t>=Math.max(finalArrival,weather.end) && (boardTotal+metroTotal===agents.length ||
+      if(frames) frames.push({queues, boarded:boardTotal, metro:metroTotal});
+      peakTotal=Math.max(peakTotal,queues[0]+queues[1]+queues[2]);
+      duration=t;
+      if (t>=Math.max(finalArrival,summaryOnly?0:weather.end) && (boardTotal+metroTotal===agents.length ||
           waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
     }
-    const duration = frames.length-1;
     const demand=arrivals.map(list=>list.length);
     const arrivalDistances=arrivals.map(list=>list.length
       ? {min:Math.min(...list.map(p=>p.route.metres)),max:Math.max(...list.map(p=>p.route.metres))}
@@ -865,7 +891,7 @@ const CityEngine = (() => {
     const remaining = shuttleDemand-boardTotal;
     return {config, weather, agents, buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
-      peakTotal:Math.max(...frames.map(frame=>frame.queues.reduce((a,b)=>a+b,0)))};
+      peakTotal};
   }
   function nextBus(run,index,time) {
     const times=run.buses.filter(bus=>bus.stop===index).map(bus=>bus.trips.find(trip=>trip.arrive>=time)?.arrive)
@@ -879,9 +905,92 @@ if (typeof module !== 'undefined') module.exports=CityEngine;
 <script>
 'use strict';
 
+const CityAdvisor=(()=>{
+  const engine=typeof module==='undefined'?CityEngine:require('./engine.js');
+  const cap=6;
+  const zh=new Map(Object.entries({零:0,〇:0,一:1,两:2,兩:2,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10}));
+  const words={
+    en:['zero','one','two','three','four','five','six','seven','eight','nine','ten'],
+    fr:['zéro','une?|un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix'],
+    es:['cero','uno?|una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez'],
+    ru:['ноль','один|одну','два|две','три','четыре','пять','шесть','семь','восемь','девять','десять'],
+    ar:['صفر','واحد|واحدة','اثنان|اثنتان|اثنتين|اثنين','ثلاثة|ثلاث','أربعة|أربع','خمسة|خمس','ستة|ست','سبعة|سبع','ثمانية|ثمان','تسعة|تسع','عشرة|عشر']
+  };
+  const grammar={
+    en:[String.raw`(?:up\s+to|at\s+most|no\s+more\s+than|max(?:imum)?(?:\s+of)?)[\s:]+(?:add(?:ing)?\s+)?`,String.raw`\s+(?:extra\s+|additional\s+|more\s+)?(?:shuttles?|bus(?:es)?|vehicles?)\b`],
+    fr:[String.raw`(?:jusqu['’]à|au\s+maximum|au\s+plus|pas\s+plus\s+de)[\s:]+(?:ajouter\s+)?`,String.raw`\s+(?:navettes?|bus)\b`],
+    es:[String.raw`(?:hasta|como\s+m[aá]ximo|no\s+m[aá]s\s+de)[\s:]+(?:a[nñ]adir\s+)?`,String.raw`\s+(?:autob[uú]s|autobuses|buses|navetas?)\b`],
+    ru:[String.raw`(?:до|не\s+более|максимум)[\s:]+(?:добавить\s+)?`,String.raw`\s+автобус\p{L}*(?!\p{L})`],
+    ar:[String.raw`(?:حتى|بحد\s+(?:أقصى|اقصى)|على\s+الأكثر|ما\s+لا\s+يزيد\s+عن)[\s:]+(?:إضافة\s+)?`,String.raw`\s+(?:حافل\p{L}*|مركب\p{L}*)(?!\p{L})`]
+  };
+  const bad=(code)=>Object.assign(new Error(code),{code});
+  function checkBudget(n) {
+    if(!Number.isInteger(n) || n<0 || n>cap) throw bad('advisorRange');
+    return n;
+  }
+  function parse(text,language) {
+    const s=text.normalize('NFKC').toLowerCase().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)&15));
+    const cn=s.match(/(?:最多|至多|不超过|只能|不多于)\s*(?:(?:可以|能)\s*)?(?:(?:再|只)?(?:增派|增加|加派|新增|加|派)\s*)?([+-]?\d+(?:[.,]\d+)?|[零〇一两兩二三四五六七八九十百]+)\s*(?:辆|輛)(?:接驳车|接駁車|公交车|巴士|车|車)?/u);
+    let n;
+    if(cn) {
+      const q=cn[1];
+      n=zh.has(q)?zh.get(q):Number(q.replace(',','.'));
+    } else {
+      for(const lang of new Set([language,'en'])) {
+        if(!grammar[lang]) continue;
+        const [a,b]=grammar[lang], nums=words[lang];
+        const expr=new RegExp(a+'([+-]?\\d+(?:[.,]\\d+)?|'+nums.join('|')+')'+b,'iu');
+        const m=s.match(expr);
+        if(m){
+          const q=m[1];
+          const candidate=Number(q.replace(',','.'));
+          n=Number.isNaN(candidate)?nums.findIndex(w=>new RegExp('^(?:'+w+')$','iu').test(q)):candidate;
+          break;
+        }
+      }
+    }
+    if(n===undefined) return null;
+    // A budget applies to added buses only. Don't silently apply unrelated
+    // weather / station constraints in the same command.
+    if(/(?:\b(?:reopen|close|move|remove)\b|恢复地铁|关闭地铁|撤掉|车去东门|车到北门|车到东门|\b(?:east|north)\s+gate\s+only\b)/u.test(s)) throw bad('advisorMixed');
+    return checkBudget(n);
+  }
+  function allocations(fleet,budget) {
+    const allowed=Math.min(checkBudget(budget),30-fleet.reduce((a,b)=>a+b,0));
+    const candidates=[];
+    for(let total=0;total<=allowed;total++){
+      for(let central=0;central<=total;central++){
+        for(let east=0;east<=total-central;east++){
+          const add=[central,east,total-central-east];
+          candidates.push({add,added:total,fleet:fleet.map((n,i)=>n+add[i])});
+        }
+      }
+    }
+    return candidates;
+  }
+  function evaluate(candidate,config,crowd,venue) {
+    const sim=engine.simulate({...config,fleet:candidate.fleet},crowd,venue,{summaryOnly:true});
+    return {...candidate,remaining:sim.remaining,last:sim.lastBoard,peak:sim.peakTotal};
+  }
+  function compare(a,b) {
+    // Never count stranding riders as a faster plan. If no tested plan can
+    // finish, prioritise serving as many riders as possible.
+    return a.remaining-b.remaining ||
+      (a.remaining===0 ? (a.last??0)-(b.last??0) : 0) ||
+      a.added-b.added || a.peak-b.peak ||
+      a.add[0]-b.add[0] || a.add[1]-b.add[1] || a.add[2]-b.add[2];
+  }
+  return {parse,allocations,evaluate,compare,cap};
+})();
+if(typeof module!=='undefined') module.exports=CityAdvisor;
+</script>
+<script>
+'use strict';
+
 const CityI18n = (() => {
   const locales = {
     en: {
+      advisorTitle:"Shuttle advisor", advisorGoal:"Find the earliest last boarding", advisorHint:"Type a budget in B and select Compare scenarios. Choose up to 6 extra buses; the advisor keeps A’s crowd, weather, and rail settings.", advisorTry:"Try a recommendation", advisorExample:"With up to two extra buses, how should I allocate them to finish boarding fastest?", advisorRunning:"Testing {n} / {total} allocations…", advisorChecked:"Tested {n} allocations with a budget of {budget} extra buses.", advisorFaster:"The top plan finishes boarding {time} earlier than A.", advisorMoreServed:"The top plan boards {n} more people than A.", advisorNoGain:"No faster or more complete plan within this budget.", advisorBest:"Recommended", advisorAlternative:"Alternative {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Keep the original fleet", advisorUnserved:"{n} still waiting", advisorBoard:"Last boarding: {time}", advisorStale:"Scenario changed. Run the advisor again for an updated ranking.", advisorRange:"Enter a whole-number budget from 0 to 6 extra buses.", advisorUseB:"Enter a shuttle budget in B to compare recommendations.", advisorMixed:"The advisor only allocates new buses. Set other changes in A first.",
       viewMode:"Map view", cameraTools:"3D camera", cameraLeft:"Rotate left", cameraRight:"Rotate right", cameraIn:"Zoom in", cameraOut:"Zoom out", cameraReset:"Reset camera", cameraGuide:"Drag to orbit. Pinch or scroll to zoom. Comparison maps share the camera.", cameraFallback:"3D is unavailable here; the simulation is still running in 2.5D.", canvas3D:"Rotatable 3D city map for {name}",
       rainIntensity:"Starting rain", rainDry:"No rain", rainHeavy:"Heavy rain", rainLight:"Light rain", rainRegular:"Rain", rainHint:"Drag anywhere to adjust the starting rain in both scenarios. Timed changes still run.", rainTry:"Try a timed command", rainFromText:"Use text weather", rainExample:"In 30 minutes, heavy rain for 10 minutes, then light rain", weatherSchedule:"Use a timed instruction such as “In 30 minutes, heavy rain for 10 minutes, then light rain.” Keep changes within two simulated hours.", rainOffset:"+{time}",
       city:'City', cityNote:'One venue district per city · Switching cities resets the comparison', citySource:'Venue and transit reference',
@@ -920,6 +1029,7 @@ const CityI18n = (() => {
       timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
+      advisorTitle:"推荐调度", advisorGoal:"最早完成接驳上车", advisorHint:"在 B 输入加车上限，再点「创建对比」。可加 0 至 6 辆，人数、天气和轨道交通沿用 A。", advisorTry:"试试推荐", advisorExample:"最多加两辆车，怎么分配才能让人最快离开？", advisorRunning:"正在试跑 {n}／{total} 种分配…", advisorChecked:"在最多加 {budget} 辆的条件下，试跑了 {n} 种分配。", advisorFaster:"最佳方案的最后一位乘客比 A 提前 {time} 上车。", advisorMoreServed:"最佳方案比 A 多运走 {n} 人。", advisorNoGain:"这个上限内，没有更快或能多运人的方案。", advisorBest:"推荐方案", advisorAlternative:"备选 {n}", advisorAdd:"{stop} +{n} 辆", advisorKeep:"维持原来车队", advisorUnserved:"仍有 {n} 人未上车", advisorBoard:"最后上车：{time}", advisorStale:"场景已改变，请重新运行推荐。", advisorRange:"请输入 0 至 6 辆的整数加车上限。", advisorUseB:"请把加车上限填在 B「改变条件」里。", advisorMixed:"推荐只分配新增车辆；请先在 A 设置其他条件。",
       viewMode:"地图视图", cameraTools:"3D 镜头", cameraLeft:"向左旋转", cameraRight:"向右旋转", cameraIn:"放大", cameraOut:"缩小", cameraReset:"重置镜头", cameraGuide:"拖动旋转，双指或滚轮缩放。双屏共用同一个视角。", cameraFallback:"此浏览器暂时无法显示 3D，模拟已切回 2.5D。", canvas3D:"{name}的可旋转 3D 城市地图",
       rainIntensity:"开场雨势", rainDry:"无雨", rainHeavy:"暴雨", rainLight:"小雨", rainRegular:"中雨", rainHint:"拖动可调两边的开场雨势，之后的天气变化仍按指令执行。", rainTry:"试试定时天气", rainFromText:"按文本设定", rainExample:"30分钟后下暴雨维持10分钟，然后保持小雨", weatherSchedule:"请输入类似「30分钟后下暴雨维持10分钟，然后保持小雨」的指令。天气变化需在模拟开始后的两小时内。", rainOffset:"+{time}",
       city:'选择城市', cityNote:'每座城市取一个活动街区 · 切换城市会重置对比', citySource:'场馆与交通参考资料',
@@ -958,6 +1068,7 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
+      advisorTitle:"Conseil navettes", advisorGoal:"Terminer le plus tôt possible", advisorHint:"Saisissez un budget dans B puis comparez. Jusqu’à 6 navettes peuvent être ajoutées, sans modifier la foule, la météo ni le train du scénario A.", advisorTry:"Essayer le conseil", advisorExample:"Jusqu’à deux navettes, comment terminer l’embarquement le plus tôt possible ?", advisorRunning:"Test de {n} / {total} répartitions…", advisorChecked:"{n} répartitions testées, avec au plus {budget} navettes supplémentaires.", advisorFaster:"Le meilleur plan termine {time} plus tôt que A.", advisorMoreServed:"Le meilleur plan transporte {n} personnes de plus que A.", advisorNoGain:"Aucun plan plus rapide ou plus complet dans ce budget.", advisorBest:"Recommandé", advisorAlternative:"Autre option {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Conserver la flotte initiale", advisorUnserved:"{n} personnes encore en attente", advisorBoard:"Dernier embarquement : {time}", advisorStale:"Le scénario a changé. Relancez le conseil.", advisorRange:"Saisissez un nombre entier de 0 à 6 navettes.", advisorUseB:"Saisissez le budget de navettes dans B.", advisorMixed:"Le conseil répartit uniquement les nouvelles navettes. Réglez les autres paramètres dans A.",
       viewMode:"Vue de la carte", cameraTools:"Caméra 3D", cameraLeft:"Tourner à gauche", cameraRight:"Tourner à droite", cameraIn:"Zoom avant", cameraOut:"Zoom arrière", cameraReset:"Réinitialiser la caméra", cameraGuide:"Faites glisser pour tourner, pincez ou utilisez la molette pour zoomer. Les deux cartes partagent la caméra.", cameraFallback:"La 3D est indisponible ici. La simulation continue en 2,5D.", canvas3D:"Carte 3D pivotante pour {name}",
       rainIntensity:"Pluie au départ", rainDry:"Pas de pluie", rainHeavy:"Fortes pluies", rainLight:"Pluie légère", rainRegular:"Pluie", rainHint:"Glissez pour régler la pluie initiale dans les deux scénarios. Les changements programmés sont conservés.", rainTry:"Essayer une commande", rainFromText:"Suivre le texte", rainExample:"Dans 30 minutes, fortes pluies pendant 10 minutes, puis pluie légère", weatherSchedule:"Essayez « Dans 30 minutes, fortes pluies pendant 10 minutes, puis pluie légère ». Limitez les changements aux deux premières heures.", rainOffset:"+{time}",
       city:'Ville', cityNote:'Un quartier par ville · Changer de ville réinitialise la comparaison', citySource:'Sources sur le lieu et les transports',
@@ -996,6 +1107,7 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
+      advisorTitle:"Asesor de autobuses", advisorGoal:"Terminar el embarque antes", advisorHint:"Escribe un presupuesto en B y compara. Puedes añadir hasta 6 autobuses sin cambiar la gente, el tiempo ni el tren de A.", advisorTry:"Probar una recomendación", advisorExample:"Con hasta dos autobuses, ¿cómo acabar de embarcar antes?", advisorRunning:"Probando {n} / {total} repartos…", advisorChecked:"Se probaron {n} repartos con hasta {budget} autobuses adicionales.", advisorFaster:"La mejor opción termina {time} antes que A.", advisorMoreServed:"La mejor opción transporta a {n} personas más que A.", advisorNoGain:"No hay opciones más rápidas ni completas con este presupuesto.", advisorBest:"Recomendado", advisorAlternative:"Alternativa {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Mantener la flota original", advisorUnserved:"{n} personas siguen esperando", advisorBoard:"Último embarque: {time}", advisorStale:"El escenario cambió. Vuelve a solicitar una recomendación.", advisorRange:"Introduce un número entero de 0 a 6 autobuses.", advisorUseB:"Introduce el presupuesto de autobuses en B.", advisorMixed:"El asesor solo reparte autobuses nuevos. Cambia las demás condiciones en A.",
       viewMode:"Vista del mapa", cameraTools:"Cámara 3D", cameraLeft:"Girar a la izquierda", cameraRight:"Girar a la derecha", cameraIn:"Acercar", cameraOut:"Alejar", cameraReset:"Restablecer cámara", cameraGuide:"Arrastra para girar; pellizca o usa la rueda para acercar. Los dos mapas comparten la cámara.", cameraFallback:"La vista 3D no está disponible aquí. La simulación sigue en 2,5D.", canvas3D:"Mapa 3D giratorio para {name}",
       rainIntensity:"Lluvia inicial", rainDry:"Sin lluvia", rainHeavy:"Lluvia intensa", rainLight:"Lluvia ligera", rainRegular:"Lluvia", rainHint:"Desliza para ajustar la lluvia inicial de ambos escenarios. Los cambios programados se conservan.", rainTry:"Probar una instrucción", rainFromText:"Usar el texto", rainExample:"En 30 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera", weatherSchedule:"Prueba «En 30 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera». Los cambios deben ocurrir durante las dos primeras horas.", rainOffset:"+{time}",
       city:'Ciudad', cityNote:'Un barrio por ciudad · Cambiar de ciudad reinicia la comparación', citySource:'Referencia del recinto y el transporte',
@@ -1034,6 +1146,7 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
+      advisorTitle:"Подбор автобусов", advisorGoal:"Завершить посадку раньше", advisorHint:"Укажите лимит в сценарии B и сравните. Можно добавить до 6 автобусов. Поток людей, погода и поезда остаются как в A.", advisorTry:"Попробовать подбор", advisorExample:"До 2 автобусов: как быстрее завершить посадку?", advisorRunning:"Проверено {n} из {total} вариантов…", advisorChecked:"Проверено вариантов: {n}. Лимит новых автобусов: {budget}.", advisorFaster:"Лучший вариант завершает посадку на {time} раньше A.", advisorMoreServed:"В лучшем варианте уезжают на {n} человек больше, чем в A.", advisorNoGain:"Нет более быстрого или полного варианта с этим лимитом.", advisorBest:"Рекомендация", advisorAlternative:"Вариант {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Оставить исходный парк", advisorUnserved:"В ожидании: {n}", advisorBoard:"Последняя посадка: {time}", advisorStale:"Сценарий изменён. Запустите подбор снова.", advisorRange:"Введите целое число от 0 до 6 автобусов.", advisorUseB:"Укажите лимит автобусов в B.", advisorMixed:"Подбор распределяет только новые автобусы. Остальные параметры задайте в A.",
       viewMode:"Вид карты", cameraTools:"3D-камера", cameraLeft:"Повернуть влево", cameraRight:"Повернуть вправо", cameraIn:"Приблизить", cameraOut:"Отдалить", cameraReset:"Сбросить камеру", cameraGuide:"Перетаскивайте для поворота, меняйте масштаб жестом или колёсиком. Камера общая для обеих карт.", cameraFallback:"Режим 3D недоступен. Моделирование продолжается в 2,5D.", canvas3D:"Вращаемая 3D-карта: {name}",
       rainIntensity:"Дождь в начале", rainDry:"Без дождя", rainHeavy:"Ливень", rainLight:"Слабый дождь", rainRegular:"Дождь", rainHint:"Перетащите ползунок, чтобы изменить дождь в начале обоих сценариев. Изменения по расписанию сохраняются.", rainTry:"Пример расписания", rainFromText:"По тексту", rainExample:"Через 30 минут ливень на 10 минут, затем слабый дождь", weatherSchedule:"Пример: «Через 30 минут ливень на 10 минут, затем слабый дождь». Изменения должны быть в пределах первых двух часов.", rainOffset:"+{time}",
       city:'Город', cityNote:'Один район на город · Смена города сбрасывает сравнение', citySource:'Источник о площадке и транспорте',
@@ -1072,6 +1185,7 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      advisorTitle:"مستشار الحافلات", advisorGoal:"إنهاء صعود الركاب في أقرب وقت", advisorHint:"أدخل الحد في B ثم قارن. يمكنك إضافة حتى ٦ حافلات مع إبقاء عدد الحضور والطقس والقطار كما في A.", advisorTry:"جرّب التوصية", advisorExample:"حتى ٢ حافلة، كيف أوزعها لإنهاء صعود الركاب أسرع؟", advisorRunning:"جارٍ اختبار {n} من {total} توزيعًا…", advisorChecked:"اختُبر {n} توزيعًا بحد أقصى {budget} حافلات إضافية.", advisorFaster:"تنتهي الخطة الأفضل قبل A بـ {time}.", advisorMoreServed:"تنقل الخطة الأفضل {n} شخصًا أكثر من A.", advisorNoGain:"لا توجد خطة أسرع أو أكمل ضمن هذا الحد.", advisorBest:"التوصية", advisorAlternative:"بديل {n}", advisorAdd:"{stop} +{n}", advisorKeep:"أبقِ الأسطول الأصلي", advisorUnserved:"بقي {n} في الانتظار", advisorBoard:"صعود آخر راكب: {time}", advisorStale:"تغيّر السيناريو. أعد طلب التوصية.", advisorRange:"أدخل عددًا صحيحًا من ٠ إلى ٦ حافلات.", advisorUseB:"أدخل حد الحافلات في B.", advisorMixed:"يوزع المستشار الحافلات الجديدة فقط. غيّر الظروف الأخرى في A أولًا.",
       viewMode:"عرض الخريطة", cameraTools:"كاميرا ثلاثية الأبعاد", cameraLeft:"تدوير إلى اليسار", cameraRight:"تدوير إلى اليمين", cameraIn:"تكبير", cameraOut:"تصغير", cameraReset:"إعادة ضبط الكاميرا", cameraGuide:"اسحب للتدوير، واستخدم إصبعين أو عجلة الفأرة للتكبير. تشترك الخريطتان في زاوية العرض.", cameraFallback:"العرض ثلاثي الأبعاد غير متاح هنا. تستمر المحاكاة في وضع 2.5D.", canvas3D:"خريطة مدينة ثلاثية الأبعاد قابلة للدوران: {name}",
       rainIntensity:"المطر عند البداية", rainDry:"بلا مطر", rainHeavy:"أمطار غزيرة", rainLight:"أمطار خفيفة", rainRegular:"أمطار", rainHint:"حرّك المؤشر لضبط المطر عند بداية السيناريوهين. تبقى تغيّرات الطقس المجدولة سارية.", rainTry:"جرّب أمرًا موقّتًا", rainFromText:"اتّبع النص", rainExample:"بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة", weatherSchedule:"جرّب «بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة». يجب أن تكون التغيّرات خلال أول ساعتين.", rainOffset:"+{time}",
       city:'المدينة', cityNote:'حي واحد لكل مدينة · تغيير المدينة يعيد ضبط المقارنة', citySource:'مرجع الموقع والنقل',
@@ -1996,6 +2110,7 @@ let lastTick = 0;
 let frameRequest = 0;
 let llmEnabled = false;
 let feedback = {prefix:'A'};
+let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
 let numbers = new Intl.NumberFormat(language);
 const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
 let percentages=percentFormat(language);
@@ -2050,6 +2165,97 @@ function clock(seconds) {
 function duration(seconds) {
   return msg('minutes',{m:numbers.format(Math.floor(seconds/60)),s:numbers.format(seconds%60)});
 }
+function clearAdvisor(stale=false) {
+  if(!advisorReport && !advisorProgress && !advisorStale) return;
+  advisorEpoch++;
+  advisorReport=null;advisorProgress=null;advisorStale=stale;
+  renderAdvisor();
+}
+function advisorMargin(base,best) {
+  if(best.remaining<base.remaining) {
+    return msg('advisorMoreServed',{n:numbers.format(base.remaining-best.remaining)});
+  }
+  if(base.lastBoard!==null && best.last!==null && best.last<base.lastBoard) {
+    return msg('advisorFaster',{time:duration(base.lastBoard-best.last)});
+  }
+  return msg('advisorNoGain');
+}
+function renderAdvisor() {
+  const status=$('advisor-status'),options=$('advisor-options');
+  const focusIndex=document.activeElement?.dataset?.advisorIndex;
+  status.hidden=!advisorReport&&!advisorProgress&&!advisorStale;
+  if(advisorProgress) {
+    status.textContent=msg('advisorRunning',{n:numbers.format(advisorProgress.done),total:numbers.format(advisorProgress.total)});
+    options.replaceChildren();return;
+  }
+  if(!advisorReport) {
+    status.textContent=advisorStale?msg('advisorStale'):'';
+    options.replaceChildren();return;
+  }
+  const {ranked,budget,applied}=advisorReport;
+  status.textContent=msg('advisorChecked',{n:numbers.format(ranked.length),budget:numbers.format(budget)})
+    +' '+advisorMargin(baseline,ranked[0]);
+  const buttons=ranked.slice(0,3).map((candidate,index)=>{
+    const button=document.createElement('button');
+    button.type='button';button.className='advisor-option';
+    button.dataset.advisorIndex=index;button.setAttribute('aria-pressed',String(index===applied));
+    const heading=document.createElement('strong');
+    heading.textContent=index===0?msg('advisorBest'):msg('advisorAlternative',{n:numbers.format(index)});
+    const distribution=document.createElement('span');
+    const adds=CityEngine.stations.flatMap((stop,i)=>candidate.add[i]>0 ?
+      [msg('advisorAdd',{stop:msg(stop.id),n:numbers.format(candidate.add[i])})]:[]);
+    distribution.textContent=adds.length?joinNames(adds):msg('advisorKeep');
+    const metric=document.createElement('small');
+    const result=candidate.remaining>0 ? msg('advisorUnserved',{n:numbers.format(candidate.remaining)}) :
+      candidate.last===null ? msg('noPassengers') : msg('advisorBoard',{time:clock(config.start+candidate.last)});
+    metric.textContent=result+' · '+msg('peak')+': '+countLabel(candidate.peak);
+    button.append(heading,distribution,metric);
+    button.addEventListener('click',()=>applyAdvisor(index));
+    return button;
+  });
+  options.replaceChildren(...buttons);
+  if(focusIndex!==undefined) buttons[Number(focusIndex)]?.focus({preventScroll:true});
+}
+function applyAdvisor(index) {
+  if(!advisorReport) return;
+  const candidate=advisorReport.ranked[index];
+  if(!candidate) return;
+  advisorReport.applied=index;
+  comparisonSource={...scenarioSource,fleet:[...candidate.fleet]};
+  variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
+  time=0;
+  rebuild();setPlaying(true);
+  feedback={prefix:'B'};renderFeedback();renderAdvisor();
+}
+async function recommendShuttles(budget) {
+  if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();}
+  clearAdvisor();
+  const token=++advisorEpoch;
+  const inputs={config,people,venue};
+  const candidates=CityAdvisor.allocations(inputs.config.fleet,budget);
+  const ranked=[];
+  advisorProgress={done:0,total:candidates.length};
+  $('advisor').open=true;renderAdvisor();
+  try {
+    // Yield between batches so the user can still manipulate the page.
+    for(let i=0;i<candidates.length;i++){
+      if(i%6===0){
+        await new Promise(resolve=>setTimeout(resolve,0));
+        if(token!==advisorEpoch) return;
+      }
+      ranked.push(CityAdvisor.evaluate(candidates[i],inputs.config,inputs.people,inputs.venue));
+      if(i%6===5) {advisorProgress.done=i+1;renderAdvisor();}
+    }
+    if(token!==advisorEpoch) return;
+    ranked.sort(CityAdvisor.compare);
+    advisorProgress=null;advisorReport={budget,ranked,applied:0};
+    applyAdvisor(0);
+  } catch(error) {
+    if(token===advisorEpoch) clearAdvisor();
+    throw error;
+  }
+}
+
 function weatherLabel(level) {
   return level===0 ? msg('rainDry') : '☂ '+percentages.format(level);
 }
@@ -2328,6 +2534,7 @@ async function parseInput(text,kind,base) {
 }
 function refreshRain(){
   rainFrame=0;
+  clearAdvisor(true);
   config=effectiveConfig(scenarioSource);
   baseline=CityEngine.simulate(config,people,venue);
   if(comparisonSource) variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
@@ -2350,7 +2557,14 @@ async function submit(event,kind) {
     const isScenario=kind==='scenario';
     const input=$(kind).value.trim();
     if(!input) throw new CityEngine.InputError('empty');
+    const budget=CityAdvisor.parse(input,language);
+    if(budget!==null){
+      if(isScenario) throw new CityEngine.InputError('advisorUseB');
+      await recommendShuttles(budget);
+      return;
+    }
     const next=await parseInput(input,kind,isScenario?CityEngine.defaults:scenarioSource);
+    clearAdvisor();
     if(isScenario){
       scenarioSource=next;
       config=effectiveConfig(scenarioSource);
@@ -2369,7 +2583,7 @@ async function submit(event,kind) {
     feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
     renderFeedback();
   } catch(error) {
-    const code=error instanceof CityEngine.InputError || error.code==='weatherSchedule' ? error.code : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
+    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorMixed'].includes(error.code) ? error.code : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
     feedback={error:code,
       detail:error.detail,sourceLanguage:language};
     renderFeedback();
@@ -2404,6 +2618,10 @@ $('rain-example').addEventListener('click',()=>{
   $('intervention').value=msg('rainExample');
   $('intervention').focus();
 });
+$('advisor-example').addEventListener('click',()=>{
+  $('intervention').value=msg('advisorExample');
+  $('intervention').focus();
+});
 $('language').addEventListener('change',event=>{
   const previous=language;
   language=event.target.value;
@@ -2413,11 +2631,13 @@ $('language').addEventListener('change',event=>{
   localizePage(previous);
   rebuild();
   renderFeedback();
+  renderAdvisor();
 });
 $('city').addEventListener('change',event=>{
   if(!Object.hasOwn(CityVenues.all,event.target.value)) return;
   const previous=venue;
   setPlaying(false);
+  clearAdvisor(true);
   city=event.target.value;
   venue=CityVenues.all[city];
   try {
