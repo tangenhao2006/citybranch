@@ -1,13 +1,6 @@
 'use strict';
 
 class CityMap {
-  static stage = [-1.9,-.4];
-  static stops = [[.2,2.45],[5.9,-.6],[-1.15,-3.75],[3.4,-3.65]];
-  static busRoutes = [
-    [[.2,2.45],[4.5,2.45],[6.6,2.45],[6.6,4.05],[-6.6,4.05],[-6.6,2.45],[.2,2.45]],
-    [[5.9,-.6],[6.6,-.6],[6.6,-3.75],[3.15,-3.75],[3.15,-.6],[5.9,-.6]],
-    [[-1.15,-3.75],[3.15,-3.75],[3.15,-5.15],[-6.6,-5.15],[-6.6,-3.75],[-1.15,-3.75]]
-  ];
   static colors = ['#fce38f','#82d7fc','#c0a8fc','#87e8be'];
   constructor(canvas, pins) {
     this.canvas=canvas;
@@ -16,7 +9,7 @@ class CityMap {
     this.background=document.createElement('canvas');
   }
   project(x,y,z=0) {
-    return [this.width*.5+(x-y*.73)*this.scale,this.height*.53+(x*.325+y*.54-z)*this.scale];
+    return [this.width*.5+((x-100)-(y-15)*.64)*this.scale,this.height*.50+((x-100)*.23+(y-15)*.47-z)*this.scale];
   }
   ready() {
     const {width,height}=this.canvas.getBoundingClientRect();
@@ -24,7 +17,7 @@ class CityMap {
     const ratio=Math.min(window.devicePixelRatio || 1,2);
     if (width===this.width && height===this.height && ratio===this.ratio) return true;
     this.width=width; this.height=height; this.ratio=ratio;
-    this.scale=Math.min(width/24.2,height/11.5);
+    this.scale=Math.min(width/1650,height/670);
     this.canvas.width=this.background.width=Math.ceil(width*ratio);
     this.canvas.height=this.background.height=Math.ceil(height*ratio);
     this.ctx.setTransform(ratio,0,0,ratio,0,0);
@@ -32,7 +25,7 @@ class CityMap {
     this.bg.setTransform(ratio,0,0,ratio,0,0);
     this.drawLandscape();
     this.pins.forEach((pin,i)=>{
-      const [x,y]=this.project(...CityMap.stops[i],.16);
+      const [x,y]=this.project(...CityVenue.stopPoints[i],10);
       pin.style.left=x+'px'; pin.style.top=y+'px';
     });
     return true;
@@ -65,140 +58,145 @@ class CityMap {
   }
   drawLandscape() {
     const ctx=this.bg;
-    const shade=ctx.createRadialGradient(this.width*.5,this.height*.53,0,this.width*.5,this.height*.52,this.width*.58);
-    shade.addColorStop(0,'#142538');shade.addColorStop(.6,'#0b1525');shade.addColorStop(1,'#070d17');
+    const shade=ctx.createLinearGradient(0,0,this.width,this.height);
+    shade.addColorStop(0,'#0a1323');shade.addColorStop(.48,'#142a3b');shade.addColorStop(1,'#07121e');
     ctx.fillStyle=shade;ctx.fillRect(0,0,this.width,this.height);
+    const shore=[[-565,410],[-210,373],[116,322],[433,278],[797,211],[968,224]];
+    const land=[[-550,-406],[880,-406],[968,224],...shore.slice(0,-1).reverse()];
     ctx.lineWidth=1;
-    for(let n=-15;n<=15;n++){
-      this.line(ctx,[[n,-14],[n,14]],'#33476128',.7);
-      this.line(ctx,[[-14,n],[14,n]],'#33476128',.7);
+    this.polygon(ctx,[...land.map(([x,y])=>[x,y,0])],'#172738','#4b6477');
+    this.polygon(ctx,[...shore,[1000,670],[-629,690]],'#112f47');
+    this.line(ctx,shore,'#7392a5',1.2);
+    for(let n=0;n<7;n++){
+      const shift=27+n*22;
+      this.line(ctx,shore.map(([x,y])=>[x,y+shift]),'#41769535',.8);
     }
-    this.block(ctx,-8.4,-5.85,16.8,11.7,-.36,['#12233a','#182a41','#0e1a2b']);
-    this.ground(ctx,-8.4,-5.85,16.8,11.7,'#152234','#40536b');
-    for(const x of [-6.6,-3.75,3.15,6.6]){
-      this.ground(ctx,x-.34,-5.55,.68,10.95,'#213247','#2e4259');
-      this.line(ctx,[[x,-5.45],[x,5.39]],'#6f819352',1);
+    for(const [x,y,w,d] of [[-429,148,163,132],[130,125,196,79],[395,132,123,61],[637,-90,95,57],[-367,-105,137,72]]){
+      this.ground(ctx,x,y,w,d,'#204043','#3b585e');
+      for(let i=0;i<Math.floor(w/21);i++) this.tree(ctx,x+10+i*20,y+11);
     }
-    for(const y of [-5.15,-3.75,-.6,2.45,4.05]){
-      this.ground(ctx,-8.1,y-.31,16.2,.62,'#213247','#2e4259');
-      this.line(ctx,[[-8.05,y],[8.05,y]],'#6f819352',1);
+    this.line(ctx,[[-534,-280],[100,-352],[834,-402]],'#536174',3.4);
+    this.line(ctx,[[-534,-271],[100,-343],[834,-393]],'#8995a866',1);
+    for(const road of CityVenue.roads){
+      const {points}=CityVenue.route(road.nodes);
+      const width=Math.max(2,this.scale*(road.arterial?25:17));
+      this.line(ctx,points,'#50647a',width+1.5);
+      this.line(ctx,points,road.arterial?'#33465a':'#273b50',width);
+      ctx.setLineDash([4,5]);
+      this.line(ctx,points,'#9bb2c252',.85);
+      ctx.setLineDash([]);
     }
-    CityMap.busRoutes.forEach((path,i)=>{
-      ctx.setLineDash([4,6]);
-      this.line(ctx,path,CityMap.colors[i]+'68',1);
+    for(const path of CityVenue.pedestrianLinks) this.line(ctx,CityVenue.route(path).points,'#7796ad77',1.2);
+    CityVenue.shuttles.forEach((route,i)=>{
+      ctx.setLineDash([3,6]);
+      ctx.lineDashOffset=i*3;
+      this.line(ctx,route.points,CityMap.colors[i]+'76',1.3);
       ctx.setLineDash([]);
     });
-    this.ground(ctx,-3.37,-3.33,6.15,2.3,'#193244','#46627a');
-    this.ground(ctx,-3.37,-.22,6.15,2.26,'#1d3643','#47626e');
-    this.ground(ctx,-2.65,-1.15,2.25,1.25,'#32505d','#7290a3');
-    const buildings=[];
-    const addStrip=(x1,x2,y1,y2)=>{
-      for(let x=x1;x<x2-.30;x+=.85) for(let y=y1;y<y2-.30;y+=.92) {
-        const seed=Math.abs(Math.sin(x*28.67+y*43.37)*8387)%1;
-        if(seed>.16) buildings.push({x,y,w:.52+seed*.18,d:.55,h:.22+seed**2*1.66,seed});
-      }
-    };
-    for(const ys of [[-4.76,-4.02],[-3.27,-.96],[-.15,2.08],[2.85,3.77],[4.41,5.45]]) {
-      addStrip(-8.03,-6.99,...ys);addStrip(-6.13,-4.12,...ys);
-      addStrip(3.65,6.29,...ys);addStrip(7.04,8.13,...ys);
-    }
-    addStrip(-3.25,2.75,-4.76,-4.05);
-    addStrip(-3.3,2.7,4.42,5.49);
-    const trees=[];
-    for(let x=-3.1;x<2.8;x+=.52) trees.push([x,-3.05],[x,1.92]);
-    for(let x=-6.04;x<-4;x+=.5) trees.push([x,2.98]);
     const objects=[
-      ...buildings.map(b=>({depth:b.x*.325+b.y*.54,draw:()=>this.building(ctx,b)})),
-      ...trees.map(([x,y])=>({depth:x*.325+y*.54,draw:()=>this.tree(ctx,x,y)})),
-      {depth:-.92,draw:()=>this.stage(ctx)},
-      ...CityMap.stops.map(([x,y],i)=>({depth:x*.325+y*.54,draw:()=>this.shelter(ctx,x,y,i)}))
+      ...CityVenue.landmarks.map(landmark=>({depth:this.project(...landmark.center)[1],draw:()=>this.drawLandmark(ctx,landmark)})),
+      ...CityVenue.stopPoints.slice(0,3).map(([x,y],i)=>({depth:this.project(x,y)[1],draw:()=>this.shelter(ctx,x,y,i)}))
     ];
-    objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.draw());
-    for(const [x,y] of [[-6.6,2.45],[-3.75,-.6],[3.15,2.45],[6.6,2.45],[3.15,-3.75],[-3.75,-3.75],[-6.6,-3.75],[6.6,-3.75],[-3.75,4.05]]){
-      this.line(ctx,[[x+.21,y+.19],[x+.21,y+.19,.43]],'#a39b77',1);
-      this.glow(ctx,x+.21,y+.19,.43,11,'#ffd78981');
-      const [sx,sy]=this.project(x+.21,y+.19,.43);
-      ctx.fillStyle='#ffe8a7';ctx.fillRect(sx-1,sy-1,2,2);
+    objects.sort((a,b)=>a.depth-b.depth).forEach(object=>object.draw());
+    if(this.width>=510){
+      CityVenue.roads.filter(road=>road.label).forEach(road=>this.label(ctx,road.label,road.name,'#8fa7b8',10));
     }
+    CityVenue.landmarks.filter(place=>place.label).forEach(place=>this.label(ctx,place.label,place.name,'#ccdcea',this.width>=510?11:9));
+    this.label(ctx,[585,425],'Lake Ontario','#8cbece',12);
+    const [sx,sy]=[this.width-27,this.height-23];
+    ctx.fillStyle='#9db3c5';ctx.font='10px system-ui';ctx.textAlign='center';ctx.direction='ltr';
+    ctx.fillText('N',sx+6,sy-10);
+    ctx.beginPath();ctx.moveTo(sx-6,sy+5);ctx.lineTo(sx+2,sy-8);ctx.strokeStyle='#9db3c5';ctx.lineWidth=1;ctx.stroke();
   }
-  building(ctx,{x,y,w,d,h,seed}) {
-    this.ground(ctx,x-.09,y-.08,w+.24,d+.24,'#1d2c42');
-    const palette=seed>.63 ? ['#3c465d','#26344d','#506278','#658098'] : ['#293c56','#1e3048','#3d536b','#4d6881'];
-    ctx.lineWidth=.65;this.block(ctx,x,y,w,d,h,palette);
-    if(h>.55) this.block(ctx,x+.13,y+.11,w*.43,d*.44,h+.04,['#435975','#324a62','#536c86']);
-    for(let z=.19;z<h-.07;z+=.23) {
-      for(let j=0;j<2;j++){
-        const start=x+.10+j*w*.43;
-        const color=(Math.floor(z*53+seed*91+j*5)%5<2) ? '#c7aa73' : '#6089a1';
-        this.line(ctx,[[start,y+d+.01,z],[start+w*.21,y+d+.01,z]],color,1.3);
-      }
+  label(ctx,point,text,color,size){
+    const [x,y]=this.project(...point);
+    ctx.fillStyle=color;ctx.direction='ltr';ctx.textAlign='center';
+    ctx.font='600 '+size+'px system-ui';
+    ctx.strokeStyle='#0d1b2c';ctx.lineWidth=2.5;ctx.lineJoin='round';
+    ctx.strokeText(text,x,y);ctx.fillText(text,x,y);
+  }
+  drawLandmark(ctx,{center:[x,y],size:[w,d],height:h,kind}){
+    if(kind==='park'){
+      this.glow(ctx,x,y,7,32,'#9466eb62');
+      this.block(ctx,x-20,y-12,40,24,11,['#493a69','#564677','#a18ed8','#c4b1ff']);
+      this.line(ctx,[[x-17,y-10,13],[x+17,y-10,13]],'#d5b0ff',1.3);
+      return;
+    }
+    const left=x-w/2,top=y-d/2;
+    const colors=kind==='gate' ? ['#74644b','#594f41','#c7ac79','#bda77c'] :
+      ['#304960','#233751','#4c657a','#688397'];
+    this.ground(ctx,left-6,top-5,w+12,d+10,'#203346');
+    this.block(ctx,left,top,w,d,h,colors);
+    if(kind==='stadium'){
+      this.polygon(ctx,[[left+12,top+12,h+.4],[left+w-12,top+12,h+.4],[left+w-12,top+d-12,h+.4],[left+12,top+d-12,h+.4]],'#233f4c','#7894a6');
+      this.polygon(ctx,[[left+24,top+26,h+.6],[left+w-24,top+26,h+.6],[left+w-24,top+d-26,h+.6],[left+24,top+d-26,h+.6]],'#41786b','#8ba798');
+      this.line(ctx,[[x,top+26,h+1],[x,top+d-26,h+1]],'#9bac9c',.9);
+    }
+    for(let dx=11;dx<w-7;dx+=14){
+      this.line(ctx,[[left+dx,top+d,h*.55],[left+dx+5,top+d,h*.55]],'#b6a780',1);
     }
   }
   tree(ctx,x,y){
-    this.block(ctx,x,y,.09,.09,.14,['#524959','#344456','#4b565f']);
-    this.block(ctx,x-.1,y-.09,.29,.28,.33,['#235053','#1b4049','#3b6861']);
-    this.block(ctx,x-.047,y-.04,.18,.17,.43,['#305d5c','#265252','#4d786b']);
-  }
-  stage(ctx){
-    const [x,y]=CityMap.stage;
-    this.glow(ctx,x,y,.1,70,'#805ffa68');
-    this.block(ctx,x-.82,y-.44,1.35,.76,.34,['#49396a','#2f3356','#7768a4','#a58ff1']);
-    this.block(ctx,x-.82,y-.44,.13,.76,.92,['#6856a4','#7254ad','#a486ff']);
-    this.block(ctx,x+.46,y-.44,.13,.76,.92,['#6856a4','#7254ad','#a486ff']);
-    this.line(ctx,[[x-.75,y-.36,.92],[x+.52,y-.36,.92]],'#b5a6ff',1.8);
-    this.line(ctx,[[x-.58,y-.34,.58],[x+.37,y-.34,.58]],'#b28efa',2);
+    this.block(ctx,x-4,y-4,8,8,10,['#254951','#1c3945','#527f75']);
   }
   shelter(ctx,x,y,i){
     const color=CityMap.colors[i];
-    this.glow(ctx,x,y,0,25,color+'5a');
-    this.ground(ctx,x-.28,y-.15,.55,.32,'#304760',color+'a0');
-    this.block(ctx,x-.22,y-.13,.44,.20,.16,['#426080','#31465f',color]);
+    this.glow(ctx,x,y,0,24,color+'5a');
+    this.ground(ctx,x-13,y-6,26,12,'#304760',color+'a0');
+    this.block(ctx,x-10,y-5,20,10,6,['#426080','#31465f',color]);
   }
-  routePosition(path,progress) {
-    let left=Math.max(0,Math.min(.999999,progress))*path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0);
-    for(let i=1;i<path.length;i++){
-      const [x,y]=path[i-1], [dx,dy]=[path[i][0]-x,path[i][1]-y];
-      const length=Math.hypot(dx,dy);
+  routePosition(route,progress) {
+    let left=Math.max(0,Math.min(1,progress))*route.metres;
+    const {points,lengths}=route;
+    for(let i=0;i<lengths.length;i++){
+      const [x,y]=points[i], [dx,dy]=[points[i+1][0]-x,points[i+1][1]-y];
+      const length=lengths[i];
       if(left<=length) return [x+dx*left/length,y+dy*left/length,dx,dy];
       left-=length;
     }
-    return [...path.at(-1),1,0];
+    return [...points.at(-1),1,0];
   }
-  draw(run,time,metroClosed) {
+  draw(run,time,metroClosed,selected) {
     if (!this.ready()) return;
     const ctx=this.ctx;
     ctx.drawImage(this.background,0,0,this.width,this.height);
+    if(selected!==null){
+      ctx.setLineDash([4,5]);
+      for(const routes of CityVenue.walks) this.line(ctx,routes[selected].points,'#e2eff88c',1.4);
+      ctx.setLineDash([]);
+      this.line(ctx,CityVenue.shuttles[selected].points,CityMap.colors[selected]+'a8',2);
+    }
     if(!run.config.metro){
-      const [x,y]=this.project(...CityMap.stops[3],.04);
-      ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y-7);
+      const [x,y]=this.project(...CityVenue.stopPoints[3],4);
+      ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y+13);
     }
     const queues=[0,0,0,0];
     const sample=Math.max(1,Math.ceil(run.agents.length/760));
     for(const p of run.agents){
       if(p.id%sample || p.start>time || (p.boarded!==null && p.boarded<=time)) continue;
-      const end=CityMap.stops[p.stop], start=CityMap.stage;
+      const end=CityVenue.stopPoints[p.stop];
       let x,y;
       if(time>=p.arrival){
         const row=queues[p.stop]++;
-        x=end[0]-.20-(row%12)*.079; y=end[1]+.19+Math.floor(row/12)*.083;
+        x=end[0]-9-(row%12)*3.6; y=end[1]+10+Math.floor(row/12)*3.4;
       } else {
         const progress=(time-p.start)/(p.arrival-p.start);
-        const lane=p.stop===0 ? 1.57 : p.stop===2 ? -2.67 : -.57;
-        const path=[start,[-.75,lane],[end[0]-.21,lane],[end[0],end[1]]];
-        [x,y]=this.routePosition(path,progress);
-        x+=((p.id%13)-6)*.025;y+=((p.jitter%11)-5)*.043;
+        [x,y]=this.routePosition(p.route,progress);
+        x+=((p.id%13)-6)*.85; y+=((p.jitter%11)-5)*.9;
       }
-      const [sx,sy]=this.project(x,y,.045);
+      const [sx,sy]=this.project(x,y,2);
       ctx.fillStyle=CityMap.colors[p.stop];ctx.globalAlpha=.87;
-      ctx.beginPath();ctx.arc(sx,sy,Math.max(1.1,this.scale*.041),0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.arc(sx,sy,Math.max(1.1,this.scale*2.55),0,Math.PI*2);ctx.fill();
     }
     ctx.globalAlpha=1;
     run.buses.forEach(bus=>{
-      const f=((time-bus.first)%bus.loop+bus.loop)%bus.loop/bus.loop;
-      const [x,y,dx,dy]=this.routePosition(CityMap.busRoutes[bus.stop],f);
-      const [sx,sy]=this.project(x,y,.075),[tx,ty]=this.project(x+dx,y+dy,.075);
+      const elapsed=time-bus.first;
+      const progress=elapsed<0 ? 1+elapsed/bus.drive :
+        (elapsed%bus.loop-(bus.loop-bus.drive))/bus.drive;
+      const [x,y,dx,dy]=this.routePosition(bus.route,progress);
+      const [sx,sy]=this.project(x,y,4),[tx,ty]=this.project(x+dx,y+dy,4);
       ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.atan2(ty-sy,tx-sx));
-      const width=Math.max(11,this.scale*.40);
+      const width=Math.max(10,this.scale*17);
       ctx.fillStyle='#68eccb';ctx.shadowColor='#50eac9';ctx.shadowBlur=8;
       ctx.fillRect(-width*.5,-3,width,6);
       ctx.shadowBlur=0;ctx.fillStyle='#24475b';ctx.fillRect(width*.09,-2,width*.20,4);

@@ -5,6 +5,7 @@
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
 <link rel="stylesheet" href="./style.css">
+<script defer src="./venue.js"></script>
 <script defer src="./engine.js"></script>
 <script defer src="./i18n.js"></script>
 <script defer src="./locale-input.js"></script>
@@ -46,7 +47,7 @@
 </section>
 <p id="feedback" role="status" aria-live="polite"></p>
 <section class="workspace" data-aria="workspace">
-<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 data-copy="sandbox"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
+<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 data-copy="venueName"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
 <div class="maps" id="maps"></div>
 <div class="transport" dir="ltr">
 <button class="play" id="play" type="button">▶</button>
@@ -54,7 +55,7 @@
 <output id="clock" for="timeline">22:00:00</output>
 <input id="timeline" type="range" min="0" max="1" value="0" data-aria="timeline">
 <span class="elapsed" id="elapsed"></span>
-<label class="speed"><span class="sr-only" data-copy="speed"></span><select id="speed"><option value="6">6×</option><option value="12" selected>12×</option><option value="30">30×</option><option value="60">60×</option></select></label>
+<label class="speed"><span class="sr-only" data-copy="speed"></span><select id="speed"><option value="6">6×</option><option value="12">12×</option><option value="30" selected>30×</option><option value="60">60×</option></select></label>
 </div>
 </section>
 <section class="results" data-aria="results">

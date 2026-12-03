@@ -101,6 +101,19 @@ function rebuild() {
 function endTime() {
   return Math.max(baseline.duration,variant?.duration || 0);
 }
+function formatDistance(metres) {
+  return metres<1000 ? msg('metres',{n:numbers.format(Math.round(metres))}) :
+    msg('kilometres',{n:numbers.format(Math.round(metres/10)/100)});
+}
+function routeDetails(run,index) {
+  const range=run.arrivalDistances[index];
+  let walk='—';
+  if (range) {
+    const min=Math.round(range.min),max=Math.round(range.max);
+    walk=min===max ? formatDistance(min) : msg('metreRange',{min:numbers.format(min),max:numbers.format(max)});
+  }
+  return msg('routeDetails',{people:countLabel(run.demand[index]),walk,loop:formatDistance(CityVenue.shuttles[index].metres)});
+}
 function inspect(run,index,time,frame) {
   const station=CityEngine.stations[index];
   const queue=frame.queues[index];
@@ -109,10 +122,11 @@ function inspect(run,index,time,frame) {
   const soon=next===null?msg('noBus'):msg('nextBus',{time:duration(next-time)});
   const detail=queue>0 ? msg(next===null?'stranded':queue>run.config.capacity?'overload':'waiting') :
     msg(cleared!==null && time>=cleared?'cleared':'walking');
-  return msg('inspector',{
+  const status=msg('inspector',{
     station:msg(station.id),buses:numbers.format(run.config.fleet[index]),
     seats:numbers.format(run.config.capacity),soon,detail
   });
+  return status+'\n'+routeDetails(run,index);
 }
 function render() {
   const t=Math.floor(time);
@@ -127,7 +141,7 @@ function render() {
   $('live-dot').classList.toggle('active',playing);
   for(const card of cards){
     const frame=card.run.frames[Math.min(card.run.duration,t)];
-    card.map.draw(card.run,Math.min(time,card.run.duration),msg('metroClosed'));
+    card.map.draw(card.run,Math.min(time,card.run.duration),msg('metroClosed'),selected);
     frame.queues.forEach((count,i)=>{
       for(const button of [card.queueButtons[i],card.pins[i]]){
         button.lastElementChild.textContent=countLabel(count);

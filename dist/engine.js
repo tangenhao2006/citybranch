@@ -1,11 +1,11 @@
 'use strict';
 
 const CityEngine = (() => {
-  const stations = [
-    {id:'main', walk:54, first:82, loop:181},
-    {id:'east', walk:75, first:101, loop:164},
-    {id:'north', walk:93, first:121, loop:196}
-  ];
+  const venue=typeof module === 'undefined' ? CityVenue : require('./venue.js');
+  const stations=venue.stops;
+  const walkSpeed=1.34;
+  const shuttleSpeed=8.3;
+  const turnaround=22;
   const defaults = {people:600, start:22*3600, rain:true, metro:false, capacity:24, fleet:[3,1,1]};
   const limit = 7200;
   class InputError extends Error {
@@ -61,8 +61,8 @@ const CityEngine = (() => {
     }
     if (/(?:不再?下雨|没下雨|雨停|晴天|晴朗|no rain|clear skies|dry weather|rain stops)/.test(text)) {config.rain = false; matched = true;}
     else if (/下雨|降雨|暴雨|\brain(?:ing|y|fall)?\b/.test(text)) {config.rain = true; matched = true;}
-    if (/(?:地铁|metro|subway)[^，。,.；;]{0,20}(?:关闭|停运|停用|closed|shut|suspend)/.test(text)) {config.metro = false; matched = true;}
-    else if (/(?:开放|恢复|重开|open|reopen)[^，。,.；;]{0,12}(?:地铁|metro|subway)|(?:地铁|metro|subway)[^，。,.；;]{0,18}(?:开放|恢复|重开|\bopen\b|reopen)/.test(text)) {config.metro = true; matched = true;}
+    if (/(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,20}(?:关闭|停运|停用|closed|shut|suspend)/.test(text)) {config.metro = false; matched = true;}
+    else if (/(?:开放|恢复|重开|open|reopen)[^，。,.；;]{0,12}(?:地铁|go (?:train|station)|exhibition go|metro|subway)|(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,18}(?:开放|恢复|重开|\bopen\b|reopen)/.test(text)) {config.metro = true; matched = true;}
     if (kind === 'scenario') {
       const buses = match(text, '{n}\\s*(?:辆\\s*(?:接驳车|公交车|巴士|车)?|(?:shuttle )?bus(?:es)?)');
       if (buses) {
@@ -73,7 +73,7 @@ const CityEngine = (() => {
     } else {
       const clauses = text.split(/[，,。；;]|\s+and\s+(?=(?:add|send|remove|move|assign|reassign)\b)/);
       for (const clause of clauses) {
-        const target = /东门|east gate/.test(clause) ? 1 : /北门|north gate/.test(clause) ? 2 : /中央|main (?:hub|station)/.test(clause) ? 0 : -1;
+        const target = /东门|east gate|princes[’']? gates/.test(clause) ? 1 : /北门|north gate|manitoba drive/.test(clause) ? 2 : /中央|(?:main|central) (?:hub|station|stop)|bmo field/.test(clause) ? 0 : -1;
         const add = match(clause, '(?:增加|增派|新增|加派|加|add|send)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
         const remove = match(clause, '(?:减少|撤掉|撤走|减|remove)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
         const move = match(clause, '{n}\\s*辆(?:车|接驳车)?[^，。,.；;]{0,8}(?:调|派|分配)(?:到|去|往|给)|(?:move|assign|reassign|调派|调|派)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?|of (?:them|those))');
@@ -107,28 +107,41 @@ const CityEngine = (() => {
       return seed / 4294967296;
     };
   }
+  const stopWeights=venue.walks.map(routes=>routes.slice(0,stations.length)
+    .map(route=>Math.exp(-route.metres/390)));
+  function selectStop(exit,choice) {
+    const weights=stopWeights[exit];
+    let remaining=choice*weights.reduce((sum,weight)=>sum+weight,0);
+    return weights.findIndex(weight=>(remaining-=weight)<0);
+  }
+
   function population(count) {
     const rng = random(20271209);
     return Array.from({length:count}, (_,id) => {
       const choice = rng(), metro = rng() < .26;
       const start = Math.floor((rng() + rng()) * 51);
       const jitter = Math.floor(rng() * 30);
-      return {id, stop:choice < .5 ? 0 : choice < .83 ? 1 : 2, metro, start, jitter};
+      const location=rng();
+      const exit=location<.50?0:location<.82?1:2;
+      return {id, stop:selectStop(exit,choice), exit, metro, start, jitter};
     });
   }
   function simulate(config, people = population(config.people)) {
     const traffic = config.rain ? 1.23 : 1;
     const agents = people.map(p => {
       const stop = config.metro && p.metro ? 3 : p.stop;
-      const walk = stop === 3 ? 72 : stations[stop].walk;
-      return {...p, stop, arrival:p.start + Math.round((walk+p.jitter)*traffic), boarded:null};
+      const route=venue.walks[p.exit][stop];
+      const walk=route.metres/walkSpeed;
+      return {...p, stop, route, arrival:p.start+Math.max(1,Math.round((walk+p.jitter)*traffic)), boarded:null};
     });
     const arrivals = stations.map((_, i) => agents.filter(p=>p.stop===i).sort((a,b)=>a.arrival-b.arrival || a.id-b.id));
     const buses = stations.flatMap((station,i) => {
-      const first = Math.round(station.first*traffic);
-      const loop = Math.round(station.loop*traffic);
+      const route=venue.shuttles[i];
+      const drive=Math.max(1,Math.round(route.metres/shuttleSpeed*traffic));
+      const loop=drive+turnaround;
+      const first=Math.round(drive/2);
       const count = config.fleet[i];
-      return Array.from({length:count}, (_,j)=>({stop:i,index:j,first:first+Math.round(j*loop/count),loop}));
+      return Array.from({length:count}, (_,j)=>({stop:i,index:j,first:first+Math.round(j*loop/count),loop,drive,route}));
     });
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
@@ -165,9 +178,13 @@ const CityEngine = (() => {
           waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
     }
     const duration = frames.length-1;
+    const demand=arrivals.map(list=>list.length);
+    const arrivalDistances=arrivals.map(list=>list.length
+      ? {min:Math.min(...list.map(p=>p.route.metres)),max:Math.max(...list.map(p=>p.route.metres))}
+      : null);
     const shuttleDemand = agents.length-metroRiders.length;
     const remaining = shuttleDemand-boardTotal;
-    return {config, agents, buses, frames, duration, peak, cleared, shuttleDemand,
+    return {config, agents, buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
       peakTotal:Math.max(...frames.map(frame=>frame.queues.reduce((a,b)=>a+b,0)))};
   }

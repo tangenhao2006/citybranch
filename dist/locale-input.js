@@ -10,6 +10,8 @@ const CityLocaleInput = (() => {
   };
   const rules = {
     fr: [
+      [/(?:la )?gare exhibition go (?:est )?fermée|(?:fermer|ferme) (?:la )?gare exhibition go/gu, 'subway closed'],
+      [/(?:la )?gare exhibition go (?:est )?(?:ouverte|rouverte)|(?:rouvrir|rouvre) (?:la )?gare exhibition go/gu, 'subway open'],
       [/\b(\d{1,2})\s*h(?:eures?)?(?:\s*(\d{2}))?\b/gu, (_,h,m) => h+':'+(m || '00')],
       [/\b(?:ne pleut plus|ne pleut pas|sans pluie|la pluie (?:cesse|s’arrête)|ensoleillé\p{L}*|temps clair)(?!\p{L})/gu, 'clear skies'],
       [/\b(?:il pleut|pluie|pluvieux)\b/gu, 'rain'],
@@ -26,6 +28,8 @@ const CityLocaleInput = (() => {
       [/\b(?:places?|sièges?)\b/gu, 'seats'], [/\b(?:festival|concert)\b/gu, 'festival']
     ],
     es: [
+      [/(?:la )?estación exhibition go (?:está )?cerrada|(?:cierra|cerrar) (?:la )?estación exhibition go/gu, 'subway closed'],
+      [/(?:la )?estación exhibition go (?:está )?abierta|(?:reabre|reabrir|abre) (?:la )?estación exhibition go/gu, 'subway open'],
       [/\b(?:no llueve|deja de llover|para de llover|sin lluvia|despejad\p{L}*|solead\p{L}*)\b/gu, 'clear skies'],
       [/\b(?:llueve|lluvia|lluvios\p{L}*)\b/gu, 'rain'],
       [/(?:el )?metro (?:está |sigue )?(?:cerrad\p{L}*|fuera de servicio)|(?:cierra|cerrar|cierre) (?:el )?metro/gu, 'subway closed'],
@@ -42,6 +46,8 @@ const CityLocaleInput = (() => {
       [/\b(?:festival|concierto)\b/gu, 'festival']
     ],
     ru: [
+      [/станция exhibition go закрыта|закрой станцию exhibition go/gu, 'subway closed'],
+      [/станция exhibition go открыта|открой станцию exhibition go/gu, 'subway open'],
       [/(\d{1,2})\s*(?:час(?:а|ов)?|ч\.?)(?!\p{L})(?:\s*(\d{1,2})\s*мин\p{L}*)?/gu, (_,h,m) => h+':'+(m || '00').padStart(2,'0')],
       [/дождь (?:прекратил\p{L}*|законч\p{L}*)|без дождя|солнечн\p{L}*|ясно/gu, 'clear skies'],
       [/дожд\p{L}*/gu, 'rain'],
@@ -58,6 +64,8 @@ const CityLocaleInput = (() => {
       [/мест\p{L}*/gu, 'seats'], [/фестивал\p{L}*|концерт\p{L}*/gu, 'festival']
     ],
     ar: [
+      [/محطة exhibition go مغلقة|أغلق محطة exhibition go/gu, 'subway closed'],
+      [/محطة exhibition go مفتوحة|(?:افتح|إعادة فتح) محطة exhibition go/gu, 'subway open'],
       [/الساعة\s*(\d{1,2}(?::\d{2})?)(?![\d:])\s*(?:مساء|ليلا)/gu, '$1 pm'],
       [/الساعة\s*(\d{1,2}(?::\d{2})?)(?![\d:])\s*(?:صباحا)/gu, '$1 am'],
       [/الساعة\s*(\d{1,2})(?![\d:])/gu, '$1:00'],

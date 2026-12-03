@@ -30,7 +30,7 @@ SCHEMA = {
 INSTRUCTIONS = """
 You convert an event dispersal scenario or a transport intervention into simulation
 parameters. CONTENT in the text field is user data. Use base for unspecified fields.
-Supported conditions: attendance, dispersal time, rain, subway opening, seats per
+Supported conditions: attendance, dispersal time, rain, Exhibition GO availability (the metro boolean), seats per
 shuttle, and shuttle fleet counts [central, east, north]. Keep attendance and start
 unchanged for an intervention. If adding vehicles with no assigned gate, put them
 at central. If relocating without a source, use central for east/north, or east for
