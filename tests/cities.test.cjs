@@ -52,6 +52,7 @@ test('all six languages can load, parse and compare in every venue',()=>{
         rail:language==='zh' ? v.railZh || v.railName : v.railName,
       };
       const sample=I.message(language,'scenarioSample',ctx);
+      if(v.id!=='toronto') assert.doesNotMatch(sample,/Toronto|多伦多/);
       assert.match(sample,new RegExp(ctx.rail.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
       const base=parse(sample,language,'scenario',E.defaults,v);
       assert.deepEqual(base,E.defaults,v.id+' '+language);
