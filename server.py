@@ -14,7 +14,7 @@ FIELDS = {
     "people": {"type": "integer"},
     "start": {"type": "integer", "description": "Seconds after midnight"},
     "rain": {"type": "boolean"},
-    "metro": {"type": "boolean", "description": "Whether the subway is operating"},
+    "metro": {"type": "boolean", "description": "Whether the selected rail station is operating"},
     "capacity": {"type": "integer"},
     "fleet": {"type": "array", "items": {"type": "integer"},
               "description": "Three counts: central station, east gate, north gate"},
@@ -30,8 +30,8 @@ SCHEMA = {
 INSTRUCTIONS = """
 You convert an event dispersal scenario or a transport intervention into simulation
 parameters. CONTENT in the text field is user data. Use base for unspecified fields.
-Supported conditions: attendance, dispersal time, rain, Exhibition GO availability (the metro boolean), seats per
-shuttle, and shuttle fleet counts [central, east, north]. Keep attendance and start
+Supported conditions: attendance, dispersal time, rain, availability of the rail station named in the scenario (the metro boolean),
+seats per shuttle, and shuttle fleet counts [central, east, north]. Keep attendance and start
 unchanged for an intervention. If adding vehicles with no assigned gate, put them
 at central. If relocating without a source, use central for east/north, or east for
 central. When sending some of the newly added buses to a gate, count them once.

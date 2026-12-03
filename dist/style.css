@@ -25,3 +25,11 @@
 @media(max-width:570px){.command{grid-template-columns:1fr}.command button{justify-self:start}.top-actions{gap:5px}.top .ghost,.language select{padding-inline:6px}.map-badge{inset-inline-start:7px}.weather{inset-inline-end:7px}.work-head,.legend{flex-wrap:wrap}.queue{flex-wrap:wrap}}
 
 .inspector{white-space:pre-line;line-height:1.5}
+
+.venue-select{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:17px}
+.venue-select label{font-size:13px;font-weight:750;color:var(--ink)}
+.venue-icon{color:var(--accent);padding-inline-end:4px;font-size:16px}
+.venue-select select{background:#17212c;color:var(--ink);border:1px solid #3e5162;border-radius:8px;padding:8px 10px;font-size:14px;min-width:124px}
+.venue-note{color:var(--muted);font-size:12px;line-height:1.45}
+#venue-source{color:var(--mint);text-underline-offset:3px}
+@media(max-width:570px){.venue-select{gap:6px 10px;margin-top:13px}.venue-note{flex-basis:100%}}

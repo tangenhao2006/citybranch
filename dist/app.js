@@ -8,9 +8,17 @@ try {
   const saved = localStorage.getItem('citybranch-language');
   if (Object.hasOwn(CityI18n.names,saved)) language=saved;
 } catch {}
+let city = 'toronto';
+try {
+  const fromUrl=new URLSearchParams(location.search).get('city');
+  const saved=localStorage.getItem('citybranch-city');
+  if(Object.hasOwn(CityVenues.all,fromUrl)) city=fromUrl;
+  else if(Object.hasOwn(CityVenues.all,saved)) city=saved;
+} catch {}
+let venue = CityVenues.all[city];
 let config = CityEngine.defaults;
-let people = CityEngine.population(config.people);
-let baseline = CityEngine.simulate(config,people);
+let people = CityEngine.population(config.people,venue);
+let baseline = CityEngine.simulate(config,people,venue);
 let variant = null;
 let cards = [];
 let selected = null;
@@ -21,15 +29,35 @@ let frameRequest = 0;
 let llmEnabled = false;
 let feedback = {prefix:'A',config};
 let numbers = new Intl.NumberFormat(language);
-const msg = (key, values) => CityI18n.message(language,key,values);
+const context=site=>({
+  site:language==='zh' ? site.siteZh || site.siteName : site.siteName,
+  rail:language==='zh' ? site.railZh || site.railName : site.railName
+});
+const msg = (key, values) => CityI18n.message(language,key,{...context(venue),...values});
 const countLabel = count => msg('people',{n:numbers.format(count)});
 const joinNames = names => new Intl.ListFormat(language).format(names);
 
-function localizePage(previous) {
+function sample(kind,lang,site) {
+  const key=kind==='intervention' && site.id!=='toronto' ? 'cityInterventionSample' : kind+'Sample';
+  return CityI18n.message(lang,key,{site:lang==='zh' ? site.siteZh || site.siteName : site.siteName,
+    rail:lang==='zh' ? site.railZh || site.railName : site.railName});
+}
+
+function localizePage(previousLanguage,previousVenue=venue) {
   document.documentElement.lang=language === 'zh' ? 'zh-CN' : language;
   document.documentElement.dir=language === 'ar' ? 'rtl' : 'ltr';
   document.title='CityBranch · '+msg('title');
   $('language').value=language;
+  $('city').replaceChildren(...Object.values(CityVenues.all).map(site=>{
+    const option=document.createElement('option');
+    option.value=site.id;
+    option.textContent=CityVenues.name(site.id,language);
+    return option;
+  }));
+  $('city').value=city;
+  const site=context(venue).site, cityName=CityVenues.name(city,language);
+  $('venue-name').textContent=language==='zh' ? cityName+' · '+site : site+' · '+cityName;
+  $('venue-source').href=venue.source;
   for (const element of document.querySelectorAll('[data-copy]')) {
     element.textContent=msg(element.dataset.copy);
   }
@@ -40,8 +68,8 @@ function localizePage(previous) {
   }
   for (const kind of ['scenario','intervention']) {
     const field=$(kind);
-    const key=kind+'Sample';
-    if (!field.value.trim() || field.value === CityI18n.message(previous,key)) field.value=msg(key);
+    const oldSample=sample(kind,previousLanguage,previousVenue);
+    if (!field.value.trim() || field.value===oldSample) field.value=sample(kind,language,venue);
   }
 }
 
@@ -86,7 +114,7 @@ function createCard(run,index) {
     }
   });
   mapRegion.append(element);
-  const map=new CityMap(element.querySelector('canvas'),pins);
+  const map=new CityMap(element.querySelector('canvas'),pins,venue);
   return {element,map,run,inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
@@ -112,7 +140,7 @@ function routeDetails(run,index) {
     const min=Math.round(range.min),max=Math.round(range.max);
     walk=min===max ? formatDistance(min) : msg('metreRange',{min:numbers.format(min),max:numbers.format(max)});
   }
-  return msg('routeDetails',{people:countLabel(run.demand[index]),walk,loop:formatDistance(CityVenue.shuttles[index].metres)});
+  return msg('routeDetails',{people:countLabel(run.demand[index]),walk,loop:formatDistance(venue.shuttles[index].metres)});
 }
 function inspect(run,index,time,frame) {
   const station=CityEngine.stations[index];
@@ -223,13 +251,14 @@ async function parseInput(text,kind,base) {
     }
     return CityEngine.validate(payload.config);
   }
-  return CityEngine.parse(CityLocaleInput.normalize(text,language),kind,base);
+  return CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(text,venue),language),kind,base);
 }
 async function submit(event,kind) {
   event.preventDefault();
   const buttons=document.querySelectorAll('.command button');
   buttons.forEach(button=>button.disabled=true);
   $('language').disabled=true;
+  $('city').disabled=true;
   try {
     const isScenario=kind==='scenario';
     const input=$(kind).value.trim();
@@ -237,12 +266,12 @@ async function submit(event,kind) {
     const next=await parseInput(input,kind,isScenario?CityEngine.defaults:config);
     if(isScenario){
       config=next;
-      people=CityEngine.population(config.people);
-      baseline=CityEngine.simulate(config,people);
+      people=CityEngine.population(config.people,venue);
+      baseline=CityEngine.simulate(config,people,venue);
       variant=null;
     } else {
       if(next.people!==config.people || next.start!==config.start) throw new CityEngine.InputError('sameOrigin');
-      variant=CityEngine.simulate(next,people);
+      variant=CityEngine.simulate(next,people,venue);
     }
     time=0;
     rebuild();
@@ -257,6 +286,7 @@ async function submit(event,kind) {
   } finally {
     buttons.forEach(button=>button.disabled=false);
     $('language').disabled=false;
+    $('city').disabled=false;
   }
 }
 $('scenario-form').addEventListener('submit',event=>submit(event,'scenario'));
@@ -279,9 +309,33 @@ $('language').addEventListener('change',event=>{
   rebuild();
   renderFeedback();
 });
+$('city').addEventListener('change',event=>{
+  if(!Object.hasOwn(CityVenues.all,event.target.value)) return;
+  const previous=venue;
+  setPlaying(false);
+  city=event.target.value;
+  venue=CityVenues.all[city];
+  try {
+    localStorage.setItem('citybranch-city',city);
+    if(location.protocol!=='file:'){
+      const url=new URL(location.href);
+      url.searchParams.set('city',city);
+      history.replaceState(null,'',url);
+    }
+  } catch {}
+  selected=null;
+  time=0;
+  people=CityEngine.population(config.people,venue);
+  baseline=CityEngine.simulate(config,people,venue);
+  variant=null;
+  feedback={prefix:'A',config};
+  localizePage(language,previous);
+  rebuild();
+  renderFeedback();
+});
 $('model').addEventListener('click',()=>$('model-dialog').showModal());
 new ResizeObserver(()=>render()).observe(mapRegion);
-if(location.protocol==='http:' || location.protocol==='https:'){
+if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   fetch('/api/status').then(response=>response.ok?response.json():null)
     .then(status=>{llmEnabled=status?.llm===true;}).catch(()=>{});
 }

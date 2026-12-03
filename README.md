@@ -1,30 +1,40 @@
 # CityBranch
 
-Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator set at Exhibition Place in Toronto. Change a condition and compare the same crowd on one shared timeline.
+Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator set in nine real venue districts. Change a condition and compare the same crowd on one shared timeline.
 
 ## Run the demo
 
-Download [CityBranch.html](CityBranch.html) using GitHub's **Download raw file** button and open it in a browser. You can also open `dist/index.html` from a local checkout. Both work offline without dependencies or an API key.
+**[Open the live demo](https://tangenhao2006.github.io/citybranch/dist/)**, or download [CityBranch.html](CityBranch.html) using GitHub's **Download raw file** button and open it in a browser. You can also open `dist/index.html` from a local checkout. Both work offline without dependencies or an API key.
 
-1. Select **Run scenario** to simulate 600 people leaving a hypothetical music festival at 10 p.m. in the rain with Exhibition GO closed.
-2. Scrub the timeline and select **East Gate** near Princes’ Gates. The map highlights the pedestrian routes and shuttle circuit. The inspector shows the assigned crowd, walking distances, current queue and next shuttle.
-3. Select **Compare scenarios** to add three shuttles and send one of them to East Gate. Both branches use the same attendees and start at 22:00.
-4. Try another intervention, such as “Reopen Exhibition GO,” “Add two buses to the north gate,” or “Rain stops, switch to 40 seats.”
+1. Choose a city, then select **Run scenario** to simulate 600 people leaving a hypothetical evening event while it rains and the nearby rail station is closed.
+2. Scrub the timeline and select a shuttle stop. The map highlights walking paths and the shuttle circuit, and the inspector shows assigned passengers, distances, and the queue.
+3. Select **Compare scenarios**. Each city uses its own route network. Both branches use the same attendees and start time, and only the specified intervention changes.
+4. Try “Add two buses to the north gate” or “Rain stops, switch to 40 seats.” Switching cities preserves the original scenario parameters and resets the comparison.
 
-The default runs assign 303 people to the central stop, 107 to East Gate and 190 to North Gate. East Gate clears at 22:25:11 in the original run and 22:22:12 after the change. The final boarding moves from 22:25:11 to 22:23:44 because North Gate becomes the last stop to clear. These figures describe the illustrative model.
+The original Toronto example adds three shuttles and assigns one of those to East Gate. The Toronto baseline assigns 303 people to the central stop, 107 to East Gate and 190 to North Gate. East Gate clears at 22:25:11 in the original run and 22:22:12 after the change. The final boarding moves from 22:25:11 to 22:23:44 because North Gate becomes the last stop to clear. These figures describe the illustrative model.
 
 ## Geography and assumptions
 
-The map is a hand-built, approximate metric graph of Exhibition Place. The renderer and simulator share its geometry. It shows recognizable streets and landmarks, including Princes’ Boulevard, Manitoba Drive, Lake Shore Boulevard West, Bandshell Park, BMO Field, and Princes’ Gates. The North Gate pickup is modeled near Manitoba Drive. Exhibition GO represents the rail alternative in this scenario.
+Each map is a hand-built, approximate metric graph inspired by the venue district below. The renderer and simulation share the same graph: shorter walks affect stop selection, and each shuttle circuit's length affects return time.
 
-Street and site context comes from the [official Exhibition Place grounds map](https://www.explace.on.ca/visiting-us/ground-maps/) and [arrival information](https://www.explace.on.ca/visiting-us/getting-here/). Approximate landmark positions use published coordinates for [CNE Bandshell](https://en.wikipedia.org/wiki/CNE_Bandshell), [BMO Field](https://en.wikipedia.org/wiki/BMO_Field), [Enercare Centre](https://mapcarta.com/W227711309), [Princes’ Gates](https://mapcarta.com/W22952678), and [Exhibition GO](https://en.wikipedia.org/wiki/Exhibition_GO_Station).
+| City | Venue district | Rail alternative |
+| --- | --- | --- |
+| Toronto | [Exhibition Place](https://www.explace.on.ca/visiting-us/ground-maps/) | Exhibition GO |
+| Beijing | [National Stadium (Bird’s Nest)](https://english.beijing.gov.cn/specials/beijinglifeonthesubway/landmarksalongthesubwaylines/line8/202206/t20220624_2750396.html) | Olympic Sports Center |
+| Shanghai | [Shanghai Stadium / Xujiahui Sports Park](https://english.shanghai.gov.cn/en-SportsEvents/20261125/979927a76d514cf0a2c0866aa8f8bf2d.html) | Shanghai Indoor Stadium Station |
+| New York | [Citi Field](https://www.mlb.com/mets/ballpark/transportation/public) | Mets–Willets Point |
+| Tokyo | [Japan National Stadium](https://www.jpnsport.go.jp/corp_english/about/access.html) | Kokuritsu-Kyogijo |
+| Paris | [Stade de France, Saint-Denis](https://www.stadefrance.com/en/practical-information/how-to-get-there) | Saint-Denis – Porte de Paris |
+| London | [Wembley Stadium](https://www.wembleystadium.com/plan-your-visit/getting-to-wembley) | Wembley Park |
+| Hong Kong | [Kai Tak Stadium](https://kaitaksportspark.com.hk/getting-here) | Sung Wong Toi |
+| Los Angeles | [BMO Stadium / Exposition Park](https://www.metro.net/destinations/bmo-stadium/) | Expo Park / USC |
 
-Event exits, proposed pickups and service loops are hypothetical. The map simplifies street geometry, includes modeled access links, and assumes walking and driving speeds. It uses no live traffic, rail schedules, official shuttle routes or observed crowd counts.
+Shuttle stops, event exits, service loops and closures are fictional. Plotted locations and distances are approximate, not official directions. The model uses no live traffic, schedules or observed crowd counts. The 2.5D display models one venue district per city, not a citywide forecast.
 
 ## How it works
 
 - **Parsing.** Locale-specific rules normalize common phrases into a shared command grammar. Supported inputs include attendance, departure time, rain, rail availability, fleet size and shuttle capacity. Interventions can add, remove or reassign shuttles.
-- **Walking.** Each attendee has one of three modeled event exits. The simulator finds shortest paths through the pedestrian graph and weights pickup choice toward shorter routes. Distance, walking speed, weather and individual variation determine arrival time. The same seed keeps attendee choices consistent between runs. Opening Exhibition GO diverts a seeded share of attendees to rail.
+- **Walking.** Each attendee has one of three modeled event exits. The simulator finds shortest paths through the pedestrian graph and weights pickup choice toward shorter routes. Distance, walking speed, weather and individual variation determine arrival time. The same seed keeps attendee choices consistent between runs. Opening the modeled rail station diverts a seeded share of attendees to rail.
 - **Shuttles.** Each pickup has a modeled circuit. Circuit length and driving speed determine travel time. A turnaround allowance is added between trips. Vehicles take riders in arrival order up to their seating capacity.
 - **Comparison.** Native Canvas animates both runs. The shared timeline supports playback, pause, speed changes and scrubbing. The app reports the final shuttle boarding time, first stop to clear, peak combined queue and total shuttle passengers. Runs are capped at two simulated hours.
 
@@ -42,3 +52,13 @@ python3 server.py
 ```
 
 Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Set `OPENAI_MODEL` to override the default model. In this mode, the server sends the prompt, scenario parameters and selected language to the OpenAI API. This can incur API usage. The client validates the structured response and runs it through the same simulation engine.
+
+
+## Build and test
+
+```sh
+python3 scripts/build_offline.py
+node --test tests/cities.test.cjs
+```
+
+Edit the browser source in `dist/`, then regenerate the single-file download. To link directly to a city, add a query such as `?city=tokyo` to the live demo URL.

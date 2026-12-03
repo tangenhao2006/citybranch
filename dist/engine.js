@@ -107,15 +107,16 @@ const CityEngine = (() => {
       return seed / 4294967296;
     };
   }
-  const stopWeights=venue.walks.map(routes=>routes.slice(0,stations.length)
-    .map(route=>Math.exp(-route.metres/390)));
-  function selectStop(exit,choice) {
-    const weights=stopWeights[exit];
+  const walkWeights=new WeakMap();
+  function selectStop(site,exit,choice) {
+    if(!walkWeights.has(site)) walkWeights.set(site,site.walks.map(routes=>routes.slice(0,stations.length)
+      .map(route=>Math.exp(-route.metres/390))));
+    const weights=walkWeights.get(site)[exit];
     let remaining=choice*weights.reduce((sum,weight)=>sum+weight,0);
     return weights.findIndex(weight=>(remaining-=weight)<0);
   }
 
-  function population(count) {
+  function population(count,site=venue) {
     const rng = random(20271209);
     return Array.from({length:count}, (_,id) => {
       const choice = rng(), metro = rng() < .26;
@@ -123,20 +124,21 @@ const CityEngine = (() => {
       const jitter = Math.floor(rng() * 30);
       const location=rng();
       const exit=location<.50?0:location<.82?1:2;
-      return {id, stop:selectStop(exit,choice), exit, metro, start, jitter};
+      return {id, stop:selectStop(site,exit,choice), exit, metro, start, jitter};
     });
   }
-  function simulate(config, people = population(config.people)) {
+  function simulate(config, people, site=venue) {
+    people ??= population(config.people,site);
     const traffic = config.rain ? 1.23 : 1;
     const agents = people.map(p => {
       const stop = config.metro && p.metro ? 3 : p.stop;
-      const route=venue.walks[p.exit][stop];
+      const route=site.walks[p.exit][stop];
       const walk=route.metres/walkSpeed;
       return {...p, stop, route, arrival:p.start+Math.max(1,Math.round((walk+p.jitter)*traffic)), boarded:null};
     });
     const arrivals = stations.map((_, i) => agents.filter(p=>p.stop===i).sort((a,b)=>a.arrival-b.arrival || a.id-b.id));
     const buses = stations.flatMap((station,i) => {
-      const route=venue.shuttles[i];
+      const route=site.shuttles[i];
       const drive=Math.max(1,Math.round(route.metres/shuttleSpeed*traffic));
       const loop=drive+turnaround;
       const first=Math.round(drive/2);

@@ -6,6 +6,7 @@
 <title>CityBranch · Simulate a city in one sentence</title>
 <link rel="stylesheet" href="./style.css">
 <script defer src="./venue.js"></script>
+<script defer src="./venues.js"></script>
 <script defer src="./engine.js"></script>
 <script defer src="./i18n.js"></script>
 <script defer src="./locale-input.js"></script>
@@ -32,6 +33,11 @@
 <div class="eyebrow"><span></span> <b data-copy="eyebrow"></b></div>
 <h1><span class="hero-title" data-copy="title"></span><span data-copy="punctuation"></span></h1>
 <p data-copy="subtitle"></p>
+<div class="venue-select">
+  <label for="city"><span class="venue-icon" aria-hidden="true">◎</span> <span data-copy="city"></span></label>
+  <select id="city"></select>
+  <span class="venue-note" data-copy="cityNote"></span>
+</div>
 </section>
 <section class="commands" data-aria="inputs">
 <form id="scenario-form" class="command">
@@ -47,7 +53,7 @@
 </section>
 <p id="feedback" role="status" aria-live="polite"></p>
 <section class="workspace" data-aria="workspace">
-<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 data-copy="venueName"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
+<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 id="venue-name"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
 <div class="maps" id="maps"></div>
 <div class="transport" dir="ltr">
 <button class="play" id="play" type="button">▶</button>
@@ -64,5 +70,5 @@
 </section>
 <footer><span>CityBranch</span><span data-copy="footer"></span></footer>
 </main>
-<dialog id="model-dialog"><form method="dialog"><button class="icon-button close" data-aria="close">×</button></form><h2 data-copy="rules"></h2><p data-copy="rule1"></p><p data-copy="rule2"></p><p data-copy="rule3"></p></dialog>
+<dialog id="model-dialog"><form method="dialog"><button class="icon-button close" data-aria="close">×</button></form><h2 data-copy="rules"></h2><p data-copy="rule1"></p><p data-copy="rule2"></p><p data-copy="rule3"></p><p><a id="venue-source" target="_blank" rel="noopener noreferrer" data-copy="citySource"></a></p></dialog>
 </body></html>

@@ -96,8 +96,18 @@ const CityLocaleInput = (() => {
       result = result.replace(number, String(value));
     });
     for (const [pattern, replacement] of rules[language]) result = result.replace(pattern,replacement);
+    if(language==='ar') result=result.replace(/\bbuses\s+(\d+)\b/g,'$1 buses');
     return result.replace(/،|؛|。/g,';');
   }
-  return {normalize};
+  function replaceRailName(text,venue) {
+    const aliases=[venue.railName,venue.railZh].filter(Boolean).sort((a,b)=>b.length-a.length);
+    let result=text.normalize('NFKC');
+    for(const alias of aliases){
+      const escaped=alias.normalize('NFKC').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      result=result.replace(new RegExp(escaped,'giu'),'Exhibition GO');
+    }
+    return result;
+  }
+  return {normalize,replaceRailName};
 })();
 if (typeof module !== 'undefined') module.exports=CityLocaleInput;

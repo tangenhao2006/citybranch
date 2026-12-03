@@ -33,6 +33,13 @@
 
 .inspector{white-space:pre-line;line-height:1.5}
 
+.venue-select{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:17px}
+.venue-select label{font-size:13px;font-weight:750;color:var(--ink)}
+.venue-icon{color:var(--accent);padding-inline-end:4px;font-size:16px}
+.venue-select select{background:#17212c;color:var(--ink);border:1px solid #3e5162;border-radius:8px;padding:8px 10px;font-size:14px;min-width:124px}
+.venue-note{color:var(--muted);font-size:12px;line-height:1.45}
+#venue-source{color:var(--mint);text-underline-offset:3px}
+@media(max-width:570px){.venue-select{gap:6px 10px;margin-top:13px}.venue-note{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -55,6 +62,11 @@
 <div class="eyebrow"><span></span> <b data-copy="eyebrow"></b></div>
 <h1><span class="hero-title" data-copy="title"></span><span data-copy="punctuation"></span></h1>
 <p data-copy="subtitle"></p>
+<div class="venue-select">
+  <label for="city"><span class="venue-icon" aria-hidden="true">◎</span> <span data-copy="city"></span></label>
+  <select id="city"></select>
+  <span class="venue-note" data-copy="cityNote"></span>
+</div>
 </section>
 <section class="commands" data-aria="inputs">
 <form id="scenario-form" class="command">
@@ -70,7 +82,7 @@
 </section>
 <p id="feedback" role="status" aria-live="polite"></p>
 <section class="workspace" data-aria="workspace">
-<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 data-copy="venueName"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
+<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 id="venue-name"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
 <div class="maps" id="maps"></div>
 <div class="transport" dir="ltr">
 <button class="play" id="play" type="button">▶</button>
@@ -87,12 +99,69 @@
 </section>
 <footer><span>CityBranch</span><span data-copy="footer"></span></footer>
 </main>
-<dialog id="model-dialog"><form method="dialog"><button class="icon-button close" data-aria="close">×</button></form><h2 data-copy="rules"></h2><p data-copy="rule1"></p><p data-copy="rule2"></p><p data-copy="rule3"></p></dialog>
+<dialog id="model-dialog"><form method="dialog"><button class="icon-button close" data-aria="close">×</button></form><h2 data-copy="rules"></h2><p data-copy="rule1"></p><p data-copy="rule2"></p><p data-copy="rule3"></p><p><a id="venue-source" target="_blank" rel="noopener noreferrer" data-copy="citySource"></a></p></dialog>
 <script>
 'use strict';
 
 // Approximate local metres east and south of BMO Field. See README for map sources.
 // The proposed event exits, shuttle stops, and service loops are simulation inputs.
+function makeVenue({nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,...metadata}) {
+  function distance(a,b) {
+    return Math.hypot(a[0]-b[0],a[1]-b[1]);
+  }
+  function route(ids) {
+    const points=ids.map(id=>nodes[id]);
+    const lengths=points.slice(1).map((point,i)=>distance(points[i],point));
+    return {points,lengths,metres:lengths.reduce((sum,length)=>sum+length,0)};
+  }
+
+  const neighbors=Object.fromEntries(Object.keys(nodes).map(id=>[id,[]]));
+  function connect(path) {
+    path.slice(1).forEach((id,i)=>{
+      const previous=path[i];
+      const metres=distance(nodes[previous],nodes[id]);
+      neighbors[id].push([previous,metres]);
+      neighbors[previous].push([id,metres]);
+    });
+  }
+  roads.filter(road=>!road.arterial).forEach(road=>connect(road.nodes));
+  pedestrianLinks.forEach(connect);
+
+  function shortestWalk(origin,destination) {
+    const scores=new Map([[origin,0]]);
+    const previous=new Map();
+    const remaining=new Set(Object.keys(nodes));
+    while(remaining.size) {
+      let current=null;
+      for(const id of remaining) {
+        if(scores.has(id) && (current===null || scores.get(id)<scores.get(current))) current=id;
+      }
+      if(current===null) break;
+      if(current===destination) {
+        const path=[current];
+        while(previous.has(path[0])) path.unshift(previous.get(path[0]));
+        return route(path);
+      }
+      remaining.delete(current);
+      for(const [next,metres] of neighbors[current]) {
+        const candidate=scores.get(current)+metres;
+        if(candidate<(scores.get(next) ?? Infinity)) {
+          scores.set(next,candidate);
+          previous.set(next,current);
+        }
+      }
+    }
+    throw new Error('Missing pedestrian connection from '+origin+' to '+destination);
+  }
+
+  const destinations=[...stops.map(stop=>stop.node),rail];
+  const walks=exits.map(origin=>destinations.map(destination=>shortestWalk(origin,destination)));
+  const shuttles=stops.map(stop=>route(stop.loop));
+  const stopPoints=destinations.map(id=>nodes[id]);
+  return {...metadata,nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,walks,shuttles,stopPoints,route,distance};
+}
+
+// Toronto's original Exhibition Place run is kept as the regression baseline.
 const CityVenue = (() => {
   const nodes = {
     west: [-465,105], westLake: [-490,365], westMid: [-455,228],
@@ -148,63 +217,144 @@ const CityVenue = (() => {
     {name:'Coca-Cola Coliseum',center:[229,-197],size:[120,84],height:21,kind:'hall'},
     {name:'Hotel X',center:[625,23],size:[64,60],height:77,kind:'hall'}
   ];
-
-  function distance(a,b) {
-    return Math.hypot(a[0]-b[0],a[1]-b[1]);
-  }
-  function route(ids) {
-    const points=ids.map(id=>nodes[id]);
-    const lengths=points.slice(1).map((point,i)=>distance(points[i],point));
-    return {points,lengths,metres:lengths.reduce((sum,length)=>sum+length,0)};
-  }
-
-  const neighbors=Object.fromEntries(Object.keys(nodes).map(id=>[id,[]]));
-  function connect(path) {
-    path.slice(1).forEach((id,i)=>{
-      const previous=path[i];
-      const metres=distance(nodes[previous],nodes[id]);
-      neighbors[id].push([previous,metres]);
-      neighbors[previous].push([id,metres]);
-    });
-  }
-  roads.filter(road=>!road.arterial).forEach(road=>connect(road.nodes));
-  pedestrianLinks.forEach(connect);
-
-  function shortestWalk(origin,destination) {
-    const scores=new Map([[origin,0]]);
-    const previous=new Map();
-    const remaining=new Set(Object.keys(nodes));
-    while(remaining.size) {
-      let current=null;
-      for(const id of remaining) {
-        if(scores.has(id) && (current===null || scores.get(id)<scores.get(current))) current=id;
-      }
-      if(current===null) break;
-      if(current===destination) {
-        const path=[current];
-        while(previous.has(path[0])) path.unshift(previous.get(path[0]));
-        return route(path);
-      }
-      remaining.delete(current);
-      for(const [next,metres] of neighbors[current]) {
-        const candidate=scores.get(current)+metres;
-        if(candidate<(scores.get(next) ?? Infinity)) {
-          scores.set(next,candidate);
-          previous.set(next,current);
-        }
-      }
-    }
-    throw new Error('Missing pedestrian connection from '+origin+' to '+destination);
-  }
-
-  const destinations=[...stops.map(stop=>stop.node),rail];
-  const walks=exits.map(origin=>destinations.map(destination=>shortestWalk(origin,destination)));
-  const shuttles=stops.map(stop=>route(stop.loop));
-  const stopPoints=destinations.map(id=>nodes[id]);
-  return {nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,walks,shuttles,stopPoints,route,distance};
+  return makeVenue({id:'toronto',siteName:'Exhibition Place',railName:'Exhibition GO',
+    source:'https://www.explace.on.ca/visiting-us/ground-maps/',
+    nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks});
 })();
-if (typeof module !== 'undefined') module.exports=CityVenue;
+if (typeof module !== 'undefined') module.exports=Object.assign(CityVenue,{makeVenue});
+</script>
+<script>
+'use strict';
 
+// Real venue, landmark and station names; all plotted offsets, paths, exits,
+// pickup sites and shuttle circuits below are illustrative model geometry.
+const CityVenues = (() => {
+  const toronto=typeof module === 'undefined' ? CityVenue : require('./venue.js');
+  const compile=typeof module === 'undefined' ? makeVenue : toronto.makeVenue;
+  const cityNames={
+    toronto:['Toronto','多伦多','Toronto','Toronto','Торонто','تورونتو'],
+    beijing:['Beijing','北京','Pékin','Pekín','Пекин','بكين'],
+    shanghai:['Shanghai','上海','Shanghai','Shanghái','Шанхай','شنغهاي'],
+    newyork:['New York','纽约','New York','Nueva York','Нью-Йорк','نيويورك'],
+    tokyo:['Tokyo','东京','Tokyo','Tokio','Токио','طوكيو'],
+    paris:['Paris','巴黎','Paris','París','Париж','باريس'],
+    london:['London','伦敦','Londres','Londres','Лондон','لندن'],
+    hongkong:['Hong Kong','香港','Hong Kong','Hong Kong','Гонконг','هونغ كونغ'],
+    losangeles:['Los Angeles','洛杉矶','Los Angeles','Los Ángeles','Лос-Анджелес','لوس أنجلوس']
+  };
+  const languages=['en','zh','fr','es','ru','ar'];
+  function name(id,language){
+    return cityNames[id][Math.max(0,languages.indexOf(language))];
+  }
+
+  function stadium(id,siteName,siteZh,railName,source,spec) {
+    const {grid,entries,railTo,roads,width,depth,side,accent,loops,water,railZh}=spec;
+    const [nw,n,ne,w,m,e,sw,s,se,rail]=grid;
+    const nodes={nw,n,ne,w,m,e,sw,s,se,rail,westExit:entries[0][0],southExit:entries[1][0],eastExit:entries[2][0]};
+    const corridors=[
+      ['nw','n','ne'],['nw','w','sw'],['ne','e','se'],['sw','s','se'],['w','m','s']
+    ];
+    const roadPaths=corridors.map((nodes,i)=>{
+      return {name:roads[i] || 'Modeled service road',nodes};
+    });
+    // Offset road labels from their centre nodes to keep the 2.5D map legible.
+    roadPaths.forEach((r,i)=>{if(roads[i]) {const [x,y]=nodes[r.nodes[1]];r.label=[x+(i===1?-55:0),y+(i===3?32:-34)];}});
+    for(const connector of spec.connectors || []) roadPaths.push({name:'Modeled connector',nodes:connector});
+    const paths=[...entries.map(([,via],i)=>[['westExit','southExit','eastExit'][i],via]),['rail',railTo]];
+    for(const walk of spec.walks || []) paths.push(walk);
+    const stopIds=['main','east','north'];
+    const stopNodes=['m','e','n'];
+    const stops=stopIds.map((id,i)=>({id,node:stopNodes[i],loop:loops[i]}));
+    const [cx,cy]=spec.center ?? [15,-42];
+    const parks=spec.parks || [[-417,72,98,83],[112,147,116,66]];
+    const landmarks=[
+      {name:siteName,center:[cx,cy],size:[width,depth],height:32,kind:'stadium',label:[cx,cy-37]},
+      {name:railName,center:rail,size:[64,32],height:12,kind:'rail',label:[rail[0],rail[1]+(rail[1]>85?56:-43)]},
+      ...side.map(([title,x,y,w,d,h,kind='hall'])=>({name:title,center:[x,y],size:[w,d],height:h,kind,label:[x,y-27]}))
+    ];
+    return compile({id,siteName,siteZh,railName,railZh,source,nodes,roads:roadPaths,pedestrianLinks:paths,stops,
+      stage:[cx,cy],exits:['westExit','southExit','eastExit'],rail:'rail',landmarks,accent,parks,water});
+  }
+  const all={
+    toronto,
+    beijing:stadium('beijing','National Stadium (Bird’s Nest)','国家体育场（鸟巢）','Olympic Sports Center',
+      'https://english.beijing.gov.cn/specials/beijinglifeonthesubway/landmarksalongthesubwaylines/line8/202206/t20220624_2750396.html',{
+        railZh:'奥体中心',grid:[[-510,-265],[-40,-295],[595,-252],[-445,-24],[-220,169],[470,-34],[-493,277],[-48,245],[575,219],[-170,340]],
+        entries:[[[-172,-17],'w'],[[15,81],'m'],[[142,-12],'e']],railTo:'s',
+        roads:['','','','',''],connectors:[['m','e'],['m','n']],
+        walks:[['southExit','s'],['eastExit','n']],loops:[['m','s','se','e','m'],['e','ne','n','m','e'],['n','nw','w','m','n']],
+        center:[43,-73],width:228,depth:157,side:[['Water Cube',-319,-139,112,74,26],['Olympic Green',183,-229,80,55,0,'green']],
+        parks:[[-420,-220,122,81],[236,-200,151,121],[185,119,126,87]],accent:'#b96f75'
+      }),
+    shanghai:stadium('shanghai','Shanghai Stadium','上海体育场','Shanghai Indoor Stadium Station',
+      'https://english.shanghai.gov.cn/en-SportsEvents/20261125/979927a76d514cf0a2c0866aa8f8bf2d.html',{
+        railZh:'上海体育馆站',grid:[[-455,-265],[-94,-238],[462,-178],[-421,-29],[-213,106],[431,23],[-398,283],[38,239],[445,306],[-499,-196]],
+        entries:[[[-153,-41],'w'],[[41,79],'m'],[[155,9],'e']],railTo:'nw',
+        roads:['Lingling Road','North Caoxi Road','','',''],connectors:[['m','n'],['w','n'],['m','e']],
+        walks:[['westExit','m'],['eastExit','se']],loops:[['m','w','n','m'],['e','se','s','m','e'],['n','ne','e','m','n']],
+        center:[37,-62],width:190,depth:139,side:[['Shanghai Indoor Stadium',-302,-129,118,76,21],['Xujiahui Sports Park',203,118,110,54,0,'green']],
+        parks:[[-319,162,100,93],[156,111,159,91]],accent:'#7a99bc'
+      }),
+    newyork:stadium('newyork','Citi Field','花旗球场','Mets–Willets Point',
+      'https://www.mlb.com/mets/ballpark/transportation/public',{
+        grid:[[-548,-226],[14,-290],[569,-212],[-505,-11],[-166,139],[475,24],[-450,236],[-12,279],[575,280],[-98,221]],
+        entries:[[[-171,-46],'w'],[[7,89],'m'],[[140,6],'e']],railTo:'s',
+        roads:['','','','Roosevelt Avenue',''],connectors:[['n','m'],['s','e']],
+        walks:[['southExit','rail'],['eastExit','n']],loops:[['m','w','nw','n','m'],['e','se','s','e'],['n','ne','e','s','m','n']],
+        center:[24,-72],width:178,depth:151,side:[['Flushing Meadows Corona Park',163,324,86,42,0,'green'],['Jackie Robinson Rotunda',62,21,33,27,15,'gate']],
+        parks:[[-325,213,136,76],[113,292,184,83]],accent:'#859add'
+      }),
+    tokyo:stadium('tokyo','Japan National Stadium','日本国立竞技场','Kokuritsu-Kyogijo',
+      'https://www.jpnsport.go.jp/corp_english/about/access.html',{
+        railZh:'国立竞技场站',grid:[[-499,-255],[-147,-268],[428,-219],[-377,3],[-98,126],[375,-19],[-450,252],[101,193],[456,254],[-285,-178]],
+        entries:[[[-133,-36],'w'],[[40,70],'m'],[[146,-9],'e']],railTo:'n',
+        roads:['','','Gaien Nishi-dori','',''],connectors:[['m','e'],['w','n'],['s','ne']],
+        walks:[['westExit','rail'],['eastExit','s']],loops:[['m','s','se','e','m'],['e','ne','s','m','e'],['n','nw','w','n']],
+        center:[30,-58],width:177,depth:131,side:[['Tokyo Metropolitan Gymnasium',-335,-128,100,66,20],['Meiji Jingu Gaien',240,101,85,55,0,'green']],
+        parks:[[-271,158,118,59],[170,68,142,96]],accent:'#8aa98b'
+      }),
+    paris:stadium('paris','Stade de France','法兰西体育场','Saint-Denis – Porte de Paris',
+      'https://www.stadefrance.com/en/practical-information/how-to-get-there',{
+        railZh:'圣但尼·巴黎门站',grid:[[-452,-255],[26,-251],[494,-155],[-421,27],[-184,94],[450,41],[-348,260],[24,226],[552,265],[-560,-184]],
+        entries:[[[-154,-47],'w'],[[34,80],'m'],[[160,3],'e']],railTo:'nw',
+        roads:['','','','',''],connectors:[['m','e'],['n','w'],['n','m']],
+        walks:[['eastExit','ne'],['southExit','s']],loops:[['m','w','n','m'],['e','se','s','m','e'],['n','ne','e','m','w','n']],
+        center:[39,-47],width:196,depth:134,side:[['Canal Saint-Denis',-585,111,75,35,0,'water']],
+        water:{points:[[-700,-370],[-555,-320],[-529,-71],[-477,146],[-432,345],[-575,401],[-624,180],[-666,-39]],label:[-547,172],name:'Canal Saint-Denis'},
+        parks:[[207,121,123,60],[-336,140,92,63]],accent:'#a999c8'
+      }),
+    london:stadium('london','Wembley Stadium','温布利球场','Wembley Park',
+      'https://www.wembleystadium.com/plan-your-visit/getting-to-wembley',{
+        railZh:'温布利公园站',grid:[[-503,-289],[28,-252],[522,-224],[-421,-26],[-138,128],[423,-22],[-422,264],[10,263],[469,255],[18,-345]],
+        entries:[[[-169,-27],'w'],[[32,91],'m'],[[145,-19],'e']],railTo:'n',
+        roads:['','','','',''],connectors:[['m','e'],['w','n'],['m','n']],
+        walks:[['rail','westExit'],['eastExit','ne']],loops:[['m','s','sw','w','m'],['e','se','s','m','e'],['n','ne','e','m','n']],
+        center:[22,-40],width:195,depth:142,side:[['OVO Arena Wembley',-228,-123,106,70,20],['Olympic Way',38,-162,45,93,0,'green']],
+        parks:[[-268,152,99,72],[149,105,100,70]],accent:'#b6a780'
+      }),
+    hongkong:stadium('hongkong','Kai Tak Stadium','启德主场馆','Sung Wong Toi',
+      'https://kaitaksportspark.com.hk/getting-here',{
+        railZh:'宋皇臺',grid:[[-511,-228],[44,-264],[498,-181],[-449,-16],[-142,129],[469,-14],[-390,232],[17,244],[538,181],[-567,-95]],
+        entries:[[[-160,-15],'w'],[[49,84],'m'],[[159,-4],'e']],railTo:'w',
+        roads:['','','Shing Kai Road','',''],connectors:[['w','n'],['m','n'],['m','e']],
+        walks:[['westExit','rail'],['southExit','s']],loops:[['m','w','n','m'],['e','ne','n','m','e'],['n','nw','w','sw','s','m','n']],
+        center:[45,-50],width:204,depth:137,side:[['Kai Tak Arena',-223,-118,107,77,26],['Kai Tak Sports Ground',248,82,112,65,12,'stadium']],
+        water:{points:[[-640,329],[-340,314],[-28,327],[211,291],[540,258],[880,227],[900,605],[-650,605]],label:[474,395],name:'Kowloon Bay'},
+        parks:[[90,171,150,62],[-340,146,120,60]],accent:'#6db2ac'
+      }),
+    losangeles:stadium('losangeles','BMO Stadium','BMO 体育场','Expo Park / USC',
+      'https://www.metro.net/destinations/bmo-stadium/',{
+        railZh:'博览公园／南加大站',grid:[[-488,-245],[-75,-257],[505,-256],[-438,-1],[-123,133],[476,-16],[-456,268],[32,257],[510,245],[-170,-340]],
+        entries:[[[-103,-14],'w'],[[48,80],'m'],[[184,0],'e']],railTo:'n',
+        roads:['Exposition Boulevard','','Figueroa Street','MLK Jr. Boulevard',''],connectors:[['m','n'],['e','s'],['m','e']],
+        walks:[['westExit','m'],['eastExit','ne']],loops:[['m','w','sw','s','m'],['e','ne','n','m','e'],['n','nw','w','m','s','e','ne','n']],
+        center:[86,-44],width:140,depth:101,side:[['Memorial Coliseum',-222,-61,156,95,20,'stadium'],['Exposition Park Rose Garden',-154,-165,112,64,0,'green']],
+        parks:[[-350,148,139,88],[-207,-207,105,62],[167,104,106,71]],accent:'#c19e7d'
+      })
+  };
+  return {all,name};
+})();
+if (typeof module !== 'undefined') module.exports=CityVenues;
 </script>
 <script>
 'use strict';
@@ -316,15 +466,16 @@ const CityEngine = (() => {
       return seed / 4294967296;
     };
   }
-  const stopWeights=venue.walks.map(routes=>routes.slice(0,stations.length)
-    .map(route=>Math.exp(-route.metres/390)));
-  function selectStop(exit,choice) {
-    const weights=stopWeights[exit];
+  const walkWeights=new WeakMap();
+  function selectStop(site,exit,choice) {
+    if(!walkWeights.has(site)) walkWeights.set(site,site.walks.map(routes=>routes.slice(0,stations.length)
+      .map(route=>Math.exp(-route.metres/390))));
+    const weights=walkWeights.get(site)[exit];
     let remaining=choice*weights.reduce((sum,weight)=>sum+weight,0);
     return weights.findIndex(weight=>(remaining-=weight)<0);
   }
 
-  function population(count) {
+  function population(count,site=venue) {
     const rng = random(20271209);
     return Array.from({length:count}, (_,id) => {
       const choice = rng(), metro = rng() < .26;
@@ -332,20 +483,21 @@ const CityEngine = (() => {
       const jitter = Math.floor(rng() * 30);
       const location=rng();
       const exit=location<.50?0:location<.82?1:2;
-      return {id, stop:selectStop(exit,choice), exit, metro, start, jitter};
+      return {id, stop:selectStop(site,exit,choice), exit, metro, start, jitter};
     });
   }
-  function simulate(config, people = population(config.people)) {
+  function simulate(config, people, site=venue) {
+    people ??= population(config.people,site);
     const traffic = config.rain ? 1.23 : 1;
     const agents = people.map(p => {
       const stop = config.metro && p.metro ? 3 : p.stop;
-      const route=venue.walks[p.exit][stop];
+      const route=site.walks[p.exit][stop];
       const walk=route.metres/walkSpeed;
       return {...p, stop, route, arrival:p.start+Math.max(1,Math.round((walk+p.jitter)*traffic)), boarded:null};
     });
     const arrivals = stations.map((_, i) => agents.filter(p=>p.stop===i).sort((a,b)=>a.arrival-b.arrival || a.id-b.id));
     const buses = stations.flatMap((station,i) => {
-      const route=venue.shuttles[i];
+      const route=site.shuttles[i];
       const drive=Math.max(1,Math.round(route.metres/shuttleSpeed*traffic));
       const loop=drive+turnaround;
       const first=Math.round(drive/2);
@@ -405,7 +557,6 @@ const CityEngine = (() => {
   return {stations, defaults, InputError, parse, validate, population, simulate, nextBus};
 })();
 if (typeof module !== 'undefined') module.exports=CityEngine;
-
 </script>
 <script>
 'use strict';
@@ -413,21 +564,23 @@ if (typeof module !== 'undefined') module.exports=CityEngine;
 const CityI18n = (() => {
   const locales = {
     en: {
-      venueName:'Exhibition Place · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Assigned: {people} · Walk: {walk} · Shuttle loop: {loop}',
+      city:'City', cityNote:'One venue district per city · Switching cities resets the comparison', citySource:'Venue and transit reference',
+      venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Assigned: {people} · Walk: {walk} · Shuttle loop: {loop}',
       title:'Simulate a city in one sentence', punctuation:'.', subtitle:'Describe an event, change one condition, and see how the same city responds.',
       lab:'City simulation lab', eyebrow:'City scenario simulator', language:'Language', rules:'Model rules',
       inputs:'Scenario and intervention', scenario:'Set the scenario', scenarioTag:'Scenario', intervention:'Change a condition', interventionTag:'What if',
       run:'Run scenario', compare:'Compare scenarios', workspace:'Simulation workspace', sandbox:'City sandbox',
       attendees:'Attendees', shuttle:'Shuttle', stop:'Stop', play:'Play', pause:'Pause', replay:'Replay', reset:'Back to start',
       timeline:'Simulation timeline', speed:'Playback speed', results:'Results', fullRun:'Calculated from the full simulation',
-      footer:'Real streets · Hypothetical event and shuttle service', close:'Close',
-      rule1:'Describe departure time, attendance, rain, Exhibition GO availability, fleet size, or shuttle seats. You can add or reassign shuttles to a gate.',
+      footer:'Real venues · Approximate maps and hypothetical operations', close:'Close',
+      rule1:'Describe departure time, attendance, rain, {rail} availability, fleet size, or shuttle seats. You can add or reassign shuttles to a gate.',
       rule2:'Both branches use the same attendees. Walking follows the shortest modeled paths. Shorter routes are more likely to be chosen, and shuttle cycle times depend on route length. Rain slows travel.',
       rule3:'The offline parser recognizes common phrases in all six languages. The figures use model assumptions. The optional LLM service supports more flexible phrasing.',
-      scenarioSample:'A music festival at Exhibition Place ends at 10 pm. It starts raining. Exhibition GO is closed. 600 people need a shuttle.',
+      scenarioSample:'A music festival at {site} ends at 10 pm. It starts raining. {rail} is closed. 600 people need a shuttle.',
       interventionSample:'Add three buses and move one of them to the east gate.',
+      cityInterventionSample:'Add one bus to the east gate; add one bus to the north gate.',
       main:'Central shuttle hub', east:'East Gate', north:'North Gate', original:'Original', adjusted:'Adjusted',
-      canvas:'2.5D city map for {name}', queues:'Live queues', rain:'Rain', clear:'Clear', metroClosed:'Exhibition GO closed', metroOpen:'Exhibition GO open',
+      canvas:'2.5D city map for {name}', queues:'Live queues', rain:'Rain', clear:'Clear', metroClosed:'{rail} closed', metroOpen:'{rail} open',
       ready:'Ready', running:'Running', paused:'Paused', finished:'Finished', minutes:'{m} min {s} sec', people:'{n} people',
       noBus:'No shuttles assigned', nextBus:'Next shuttle in {time}', overload:'The queue exceeds one shuttle’s capacity. Multiple trips are needed.',
       waiting:'Attendees are waiting for the next shuttle.', stranded:'Attendees are waiting and there is no shuttle assigned to this stop.',
@@ -447,21 +600,23 @@ const CityI18n = (() => {
       timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
-      venueName:'多伦多 · Exhibition Place', metres:'{n} 米', metreRange:'{min}–{max} 米', kilometres:'{n} 公里', routeDetails:'分配 {people} · 步行 {walk} · 车辆环线 {loop}',
+      city:'选择城市', cityNote:'每座城市取一个活动街区 · 切换城市会重置对比', citySource:'场馆与交通参考资料',
+      venueName:'多伦多 · {site}', metres:'{n} 米', metreRange:'{min}–{max} 米', kilometres:'{n} 公里', routeDetails:'分配 {people} · 步行 {walk} · 车辆环线 {loop}',
       title:'一句话，模拟一座城市', punctuation:'。', subtitle:'用一句话设定突发状况，再改变一个条件，看看同一座城会发生什么。',
       lab:'城市模拟实验室', eyebrow:'城市情景模拟器', language:'语言', rules:'模拟规则',
       inputs:'场景与干预', scenario:'设置场景', scenarioTag:'场景', intervention:'改变条件', interventionTag:'假如',
       run:'运行场景', compare:'创建对比', workspace:'模拟工作台', sandbox:'城市沙盘',
       attendees:'观众', shuttle:'接驳车', stop:'站点', play:'播放', pause:'暂停', replay:'重新播放', reset:'回到起点',
       timeline:'模拟时间轴', speed:'播放速度', results:'结果对比', fullRun:'按完整模拟计算',
-      footer:'真实街区 · 活动与接驳调度为假设', close:'关闭',
-      rule1:'可以指定散场时间、人数、天气、Exhibition GO 是否开放、车队规模和单车座位数，也可以为某个站点增派或调配车辆。',
+      footer:'真实场馆 · 近似地图与假设调度', close:'关闭',
+      rule1:'可以指定散场时间、人数、天气、{rail} 是否开放、车队规模和单车座位数，也可以为某个站点增派或调配车辆。',
       rule2:'两边使用同一批观众。观众沿模型中的最短步行路线前往站点，步行距离较短的站点更容易被选中。车辆按环线长度计算回站时间，下雨会拖慢通行。',
       rule3:'离线模式支持六种语言的常见句式。运力、路程和人群分配均为模拟参数。可选 LLM 服务支持更灵活的表达。',
-      scenarioSample:'多伦多 Exhibition Place 的音乐节晚上 10 点散场。突然下雨，Exhibition GO 站临时关闭。600 人要坐接驳车离开。',
+      scenarioSample:'多伦多 {site} 的音乐节晚上 10 点散场。突然下雨，{rail} 站临时关闭。600 人要坐接驳车离开。',
       interventionSample:'加三辆车，把其中一辆调到东门。',
+      cityInterventionSample:'给东门加一辆车；给北门加一辆车。',
       main:'中央接驳站', east:'东门', north:'北门', original:'原始场景', adjusted:'调整方案',
-      canvas:'{name}的 2.5D 城市地图', queues:'站点实时排队人数', rain:'降雨', clear:'晴朗', metroClosed:'Exhibition GO 关闭', metroOpen:'Exhibition GO 开放',
+      canvas:'{name}的 2.5D 城市地图', queues:'站点实时排队人数', rain:'降雨', clear:'晴朗', metroClosed:'{rail} 关闭', metroOpen:'{rail} 开放',
       ready:'就绪', running:'模拟中', paused:'已暂停', finished:'模拟结束', minutes:'{m} 分 {s} 秒', people:'{n} 人',
       noBus:'本站没有车辆', nextBus:'预计 {time} 后下一辆车到站', overload:'排队人数超过一辆车的座位数，需要等待多班车。',
       waiting:'观众正等待下一班接驳车。', stranded:'队伍正在积压，本站没有接驳车。',
@@ -481,21 +636,23 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
-      venueName:'Exhibition Place · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Affectation : {people} · Marche : {walk} · Circuit : {loop}',
+      city:'Ville', cityNote:'Un quartier par ville · Changer de ville réinitialise la comparaison', citySource:'Sources sur le lieu et les transports',
+      venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Affectation : {people} · Marche : {walk} · Circuit : {loop}',
       title:'Simulez une ville en une phrase', punctuation:'.', subtitle:'Décrivez un événement, changez une condition et observez la réaction de la même ville.',
       lab:'Laboratoire de simulation urbaine', eyebrow:'Simulation de scénarios urbains', language:'Langue', rules:'Règles du modèle',
       inputs:'Scénario et intervention', scenario:'Définir le scénario', scenarioTag:'Scénario', intervention:'Changer une condition', interventionTag:'Et si',
       run:'Lancer le scénario', compare:'Comparer les scénarios', workspace:'Espace de simulation', sandbox:'Bac à sable urbain',
       attendees:'Participants', shuttle:'Navette', stop:'Arrêt', play:'Lire', pause:'Mettre en pause', replay:'Relancer', reset:'Revenir au début',
       timeline:'Chronologie de la simulation', speed:'Vitesse de lecture', results:'Résultats', fullRun:'Calculés sur toute la simulation',
-      footer:'Rues réelles · Événement et navettes hypothétiques', close:'Fermer',
-      rule1:'Indiquez l’heure de fin, la fréquentation, la météo, l’état de la gare Exhibition GO, le nombre de navettes ou le nombre de places. Vous pouvez affecter des navettes à une porte.',
+      footer:'Lieux réels · Cartes approximatives et opérations hypothétiques', close:'Fermer',
+      rule1:'Indiquez l’heure de fin, la fréquentation, la météo, l’état de la gare {rail}, le nombre de navettes ou le nombre de places. Vous pouvez affecter des navettes à une porte.',
       rule2:'Les deux scénarios partagent les mêmes participants. Ils empruntent les trajets à pied les plus courts du modèle et privilégient les arrêts proches. La durée de rotation dépend de la longueur du circuit. La pluie ralentit les déplacements.',
       rule3:'Le mode hors ligne reconnaît des formulations courantes dans les six langues. Les résultats dépendent des hypothèses du modèle. Le service LLM facultatif accepte des formulations plus libres.',
-      scenarioSample:'Le festival à Exhibition Place se termine à 22 h. Il pleut. La gare Exhibition GO est fermée. 600 personnes ont besoin d’une navette.',
+      scenarioSample:'Le festival à {site} se termine à 22 h. Il pleut. La gare {rail} est fermée. 600 personnes ont besoin d’une navette.',
       interventionSample:'Ajoute trois navettes et déplace l’une d’elles à la porte est.',
+      cityInterventionSample:'Ajoutez une navette à la porte est ; ajoutez une navette à la porte nord.',
       main:'Pôle central', east:'Porte est', north:'Porte nord', original:'Scénario initial', adjusted:'Scénario modifié',
-      canvas:'Carte 2,5D de la ville pour {name}', queues:'Files en temps réel', rain:'Pluie', clear:'Temps clair', metroClosed:'Gare Exhibition GO fermée', metroOpen:'Gare Exhibition GO ouverte',
+      canvas:'Carte 2,5D de la ville pour {name}', queues:'Files en temps réel', rain:'Pluie', clear:'Temps clair', metroClosed:'Gare {rail} fermée', metroOpen:'Gare {rail} ouverte',
       ready:'Prêt', running:'En cours', paused:'En pause', finished:'Terminé', minutes:'{m} min {s} s', people:'{n} pers.',
       noBus:'Aucune navette affectée', nextBus:'Prochaine navette dans {time}', overload:'La file dépasse la capacité d’une navette. Plusieurs trajets sont nécessaires.',
       waiting:'Le public attend la prochaine navette.', stranded:'Le public attend et aucune navette ne dessert cet arrêt.',
@@ -515,21 +672,23 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
-      venueName:'Exhibition Place · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Asignación: {people} · A pie: {walk} · Circuito: {loop}',
+      city:'Ciudad', cityNote:'Un barrio por ciudad · Cambiar de ciudad reinicia la comparación', citySource:'Referencia del recinto y el transporte',
+      venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Asignación: {people} · A pie: {walk} · Circuito: {loop}',
       title:'Simula una ciudad en una frase', punctuation:'.', subtitle:'Describe un evento, cambia una condición y observa cómo responde la misma ciudad.',
       lab:'Laboratorio de simulación urbana', eyebrow:'Simulador de escenarios urbanos', language:'Idioma', rules:'Reglas del modelo',
       inputs:'Escenario e intervención', scenario:'Define el escenario', scenarioTag:'Escenario', intervention:'Cambia una condición', interventionTag:'Y si',
       run:'Ejecutar escenario', compare:'Comparar escenarios', workspace:'Área de simulación', sandbox:'Simulación urbana',
       attendees:'Asistentes', shuttle:'Autobús', stop:'Parada', play:'Reproducir', pause:'Pausar', replay:'Volver a reproducir', reset:'Volver al inicio',
       timeline:'Cronología de la simulación', speed:'Velocidad de reproducción', results:'Resultados', fullRun:'Calculados con la simulación completa',
-      footer:'Calles reales · Evento y autobuses hipotéticos', close:'Cerrar',
-      rule1:'Indica la hora de salida, la asistencia, el tiempo, el estado de Exhibition GO, el tamaño de la flota o los asientos. Puedes reasignar autobuses a una puerta.',
+      footer:'Recintos reales · Mapas aproximados y operaciones hipotéticas', close:'Cerrar',
+      rule1:'Indica la hora de salida, la asistencia, el tiempo, el estado de {rail}, el tamaño de la flota o los asientos. Puedes reasignar autobuses a una puerta.',
       rule2:'Ambos escenarios comparten los mismos asistentes. Los trayectos a pie siguen la ruta más corta del modelo y se favorecen las paradas cercanas. El tiempo de vuelta depende del circuito. La lluvia ralentiza los desplazamientos.',
       rule3:'El modo sin conexión reconoce expresiones comunes en los seis idiomas. Las cifras dependen de los supuestos del modelo. El servicio LLM opcional admite frases más flexibles.',
-      scenarioSample:'El festival en Exhibition Place acaba a las 22:00. Llueve. La estación Exhibition GO está cerrada. 600 personas necesitan un autobús.',
+      scenarioSample:'El festival en {site} acaba a las 22:00. Llueve. La estación {rail} está cerrada. 600 personas necesitan un autobús.',
       interventionSample:'Añade tres autobuses y mueve uno de ellos a la puerta este.',
+      cityInterventionSample:'Añade un autobús a la puerta este; añade un autobús a la puerta norte.',
       main:'Parada central', east:'Puerta este', north:'Puerta norte', original:'Escenario original', adjusted:'Escenario ajustado',
-      canvas:'Mapa urbano 2,5D para {name}', queues:'Colas en tiempo real', rain:'Lluvia', clear:'Despejado', metroClosed:'Estación Exhibition GO cerrada', metroOpen:'Estación Exhibition GO abierta',
+      canvas:'Mapa urbano 2,5D para {name}', queues:'Colas en tiempo real', rain:'Lluvia', clear:'Despejado', metroClosed:'Estación {rail} cerrada', metroOpen:'Estación {rail} abierta',
       ready:'Listo', running:'En marcha', paused:'En pausa', finished:'Finalizado', minutes:'{m} min {s} s', people:'{n} pers.',
       noBus:'Sin autobuses asignados', nextBus:'Próximo autobús en {time}', overload:'La cola supera la capacidad de un autobús. Hacen falta varios viajes.',
       waiting:'Los asistentes esperan el próximo autobús.', stranded:'Hay gente esperando y ningún autobús asignado a esta parada.',
@@ -549,21 +708,23 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
-      venueName:'Exhibition Place · Торонто', metres:'{n} м', metreRange:'{min}–{max} м', kilometres:'{n} км', routeDetails:'Назначено: {people} · Пешком: {walk} · Кольцевой маршрут: {loop}',
+      city:'Город', cityNote:'Один район на город · Смена города сбрасывает сравнение', citySource:'Источник о площадке и транспорте',
+      venueName:'{site} · Торонто', metres:'{n} м', metreRange:'{min}–{max} м', kilometres:'{n} км', routeDetails:'Назначено: {people} · Пешком: {walk} · Кольцевой маршрут: {loop}',
       title:'Смоделируйте город одной фразой', punctuation:'.', subtitle:'Опишите событие, измените одно условие и посмотрите, как отреагирует тот же город.',
       lab:'Лаборатория городских симуляций', eyebrow:'Симулятор городских сценариев', language:'Язык', rules:'Правила модели',
       inputs:'Сценарий и изменение', scenario:'Задайте сценарий', scenarioTag:'Сценарий', intervention:'Измените условие', interventionTag:'Что если',
       run:'Запустить сценарий', compare:'Сравнить сценарии', workspace:'Панель симуляции', sandbox:'Модель города',
       attendees:'Посетители', shuttle:'Автобус', stop:'Остановка', play:'Воспроизвести', pause:'Пауза', replay:'Повторить', reset:'В начало',
       timeline:'Шкала времени симуляции', speed:'Скорость воспроизведения', results:'Результаты', fullRun:'Рассчитано за всё время симуляции',
-      footer:'Реальные улицы · Условные мероприятие и рейсы', close:'Закрыть',
-      rule1:'Укажите время окончания, число людей, погоду, состояние станции Exhibition GO, число автобусов или мест. Автобусы можно переназначать к выходам.',
+      footer:'Реальные площадки · Приблизительные карты и условные рейсы', close:'Закрыть',
+      rule1:'Укажите время окончания, число людей, погоду, состояние станции {rail}, число автобусов или мест. Автобусы можно переназначать к выходам.',
       rule2:'В обоих сценариях одни и те же посетители. Они выбирают короткие пешеходные маршруты модели и чаще идут к ближайшим остановкам. Время оборота автобуса зависит от длины маршрута. Дождь замедляет движение.',
       rule3:'Автономный режим распознаёт распространённые фразы на шести языках. Цифры зависят от допущений модели. Дополнительный сервис LLM понимает более свободные формулировки.',
-      scenarioSample:'Фестиваль в Exhibition Place заканчивается в 22:00. Идёт дождь. Станция Exhibition GO закрыта. 600 человек ждут автобусы.',
+      scenarioSample:'Фестиваль в {site} заканчивается в 22:00. Идёт дождь. Станция {rail} закрыта. 600 человек ждут автобусы.',
       interventionSample:'Добавь три автобуса и направь один из них к восточным воротам.',
+      cityInterventionSample:'Добавьте один автобус к восточным воротам; добавьте один автобус к северным воротам.',
       main:'Центральная остановка', east:'Восточные ворота', north:'Северные ворота', original:'Исходный сценарий', adjusted:'Изменённый сценарий',
-      canvas:'2,5D-карта города для сценария «{name}»', queues:'Очереди в реальном времени', rain:'Дождь', clear:'Ясно', metroClosed:'Станция Exhibition GO закрыта', metroOpen:'Станция Exhibition GO открыта',
+      canvas:'2,5D-карта города для сценария «{name}»', queues:'Очереди в реальном времени', rain:'Дождь', clear:'Ясно', metroClosed:'Станция {rail} закрыта', metroOpen:'Станция {rail} открыта',
       ready:'Готово', running:'Симуляция идёт', paused:'На паузе', finished:'Завершено', minutes:'{m} мин {s} сек', people:'{n} чел.',
       noBus:'Автобусы не назначены', nextBus:'Следующий автобус через {time}', overload:'Одному автобусу не хватит мест для всей очереди. Нужно несколько рейсов.',
       waiting:'Посетители ждут следующий автобус.', stranded:'Люди ждут, но к этой остановке не назначены автобусы.',
@@ -583,21 +744,23 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
-      venueName:'Exhibition Place · تورونتو', metres:'{n} م', metreRange:'{min}–{max} م', kilometres:'{n} كم', routeDetails:'المخصصون: {people} · المشي: {walk} · مسار الحافلة: {loop}',
+      city:'المدينة', cityNote:'حي واحد لكل مدينة · تغيير المدينة يعيد ضبط المقارنة', citySource:'مرجع الموقع والنقل',
+      venueName:'{site} · تورونتو', metres:'{n} م', metreRange:'{min}–{max} م', kilometres:'{n} كم', routeDetails:'المخصصون: {people} · المشي: {walk} · مسار الحافلة: {loop}',
       title:'حاكِ مدينة بجملة واحدة', punctuation:'.', subtitle:'صِف حدثًا، وغيّر شرطًا واحدًا، وشاهد كيف تتغير حركة المدينة نفسها.',
       lab:'مختبر محاكاة المدن', eyebrow:'محاكي السيناريوهات الحضرية', language:'اللغة', rules:'قواعد النموذج',
       inputs:'السيناريو والتعديل', scenario:'حدّد السيناريو', scenarioTag:'السيناريو', intervention:'غيّر أحد الشروط', interventionTag:'ماذا لو',
       run:'تشغيل السيناريو', compare:'مقارنة السيناريوهين', workspace:'مساحة المحاكاة', sandbox:'محاكاة المدينة',
       attendees:'الحضور', shuttle:'حافلة نقل', stop:'محطة', play:'تشغيل', pause:'إيقاف مؤقت', replay:'إعادة التشغيل', reset:'العودة إلى البداية',
       timeline:'الخط الزمني للمحاكاة', speed:'سرعة التشغيل', results:'النتائج', fullRun:'محسوبة على امتداد المحاكاة',
-      footer:'شوارع حقيقية · الفعالية وخدمة الحافلات افتراضيتان', close:'إغلاق',
-      rule1:'يمكنك تحديد وقت الانتهاء والعدد والطقس وحالة محطة Exhibition GO وعدد الحافلات أو المقاعد. ويمكنك تخصيص حافلات لبوابة معينة.',
+      footer:'مواقع حقيقية · خرائط تقريبية وخدمة افتراضية', close:'إغلاق',
+      rule1:'يمكنك تحديد وقت الانتهاء والعدد والطقس وحالة محطة {rail} وعدد الحافلات أو المقاعد. ويمكنك تخصيص حافلات لبوابة معينة.',
       rule2:'يشترك السيناريوهان في الحضور. يسلك المشاة أقصر مسار في النموذج ويفضلون المحطات القريبة. تعتمد مدة دورة الحافلة على طول المسار. ويبطئ المطر التنقل.',
       rule3:'يتعرف الوضع دون اتصال على الصيغ الشائعة باللغات الست. تعتمد النتائج على افتراضات النموذج. وتتيح خدمة النموذج اللغوي الاختيارية صياغات أكثر مرونة.',
-      scenarioSample:'ينتهي مهرجان الموسيقى في Exhibition Place عند الساعة ٢٢:٠٠. يهطل المطر. محطة Exhibition GO مغلقة. يحتاج ٦٠٠ شخص إلى حافلات نقل.',
+      scenarioSample:'ينتهي مهرجان الموسيقى في {site} عند الساعة ٢٢:٠٠. يهطل المطر. محطة {rail} مغلقة. يحتاج ٦٠٠ شخص إلى حافلات نقل.',
       interventionSample:'أضف ثلاث حافلات وانقل واحدة منها إلى البوابة الشرقية.',
+      cityInterventionSample:'أضف حافلة واحدة إلى البوابة الشرقية؛ أضف حافلة واحدة إلى البوابة الشمالية.',
       main:'محطة النقل المركزية', east:'البوابة الشرقية', north:'البوابة الشمالية', original:'السيناريو الأصلي', adjusted:'السيناريو المعدّل',
-      canvas:'خريطة المدينة ثنائية ونصف الأبعاد — {name}', queues:'الطوابير اللحظية', rain:'مطر', clear:'صحو', metroClosed:'محطة Exhibition GO مغلقة', metroOpen:'محطة Exhibition GO مفتوحة',
+      canvas:'خريطة المدينة ثنائية ونصف الأبعاد — {name}', queues:'الطوابير اللحظية', rain:'مطر', clear:'صحو', metroClosed:'محطة {rail} مغلقة', metroOpen:'محطة {rail} مفتوحة',
       ready:'جاهز', running:'قيد التشغيل', paused:'متوقف مؤقتًا', finished:'انتهت المحاكاة', minutes:'{m} د {s} ث', people:'{n} شخص',
       noBus:'لا توجد حافلات مخصصة', nextBus:'الحافلة التالية بعد {time}', overload:'عدد المنتظرين أكبر من سعة حافلة واحدة. يلزم أكثر من رحلة.',
       waiting:'ينتظر الحضور الحافلة التالية.', stranded:'هناك أشخاص ينتظرون ولم تُخصص حافلة لهذه المحطة.',
@@ -624,7 +787,6 @@ const CityI18n = (() => {
   return {locales,names,message};
 })();
 if (typeof module !== 'undefined') module.exports=CityI18n;
-
 </script>
 <script>
 'use strict';
@@ -725,22 +887,32 @@ const CityLocaleInput = (() => {
       result = result.replace(number, String(value));
     });
     for (const [pattern, replacement] of rules[language]) result = result.replace(pattern,replacement);
+    if(language==='ar') result=result.replace(/\bbuses\s+(\d+)\b/g,'$1 buses');
     return result.replace(/،|؛|。/g,';');
   }
-  return {normalize};
+  function replaceRailName(text,venue) {
+    const aliases=[venue.railName,venue.railZh].filter(Boolean).sort((a,b)=>b.length-a.length);
+    let result=text.normalize('NFKC');
+    for(const alias of aliases){
+      const escaped=alias.normalize('NFKC').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      result=result.replace(new RegExp(escaped,'giu'),'Exhibition GO');
+    }
+    return result;
+  }
+  return {normalize,replaceRailName};
 })();
 if (typeof module !== 'undefined') module.exports=CityLocaleInput;
-
 </script>
 <script>
 'use strict';
 
 class CityMap {
   static colors = ['#fce38f','#82d7fc','#c0a8fc','#87e8be'];
-  constructor(canvas, pins) {
+  constructor(canvas, pins, venue) {
     this.canvas=canvas;
     this.ctx=canvas.getContext('2d');
     this.pins=pins;
+    this.venue=venue;
     this.background=document.createElement('canvas');
   }
   project(x,y,z=0) {
@@ -760,7 +932,7 @@ class CityMap {
     this.bg.setTransform(ratio,0,0,ratio,0,0);
     this.drawLandscape();
     this.pins.forEach((pin,i)=>{
-      const [x,y]=this.project(...CityVenue.stopPoints[i],10);
+      const [x,y]=this.project(...this.venue.stopPoints[i],10);
       pin.style.left=x+'px'; pin.style.top=y+'px';
     });
     return true;
@@ -796,24 +968,31 @@ class CityMap {
     const shade=ctx.createLinearGradient(0,0,this.width,this.height);
     shade.addColorStop(0,'#0a1323');shade.addColorStop(.48,'#142a3b');shade.addColorStop(1,'#07121e');
     ctx.fillStyle=shade;ctx.fillRect(0,0,this.width,this.height);
+    const isToronto=this.venue.id==='toronto';
     const shore=[[-565,410],[-210,373],[116,322],[433,278],[797,211],[968,224]];
-    const land=[[-550,-406],[880,-406],[968,224],...shore.slice(0,-1).reverse()];
+    const land=isToronto
+      ? [[-550,-406],[880,-406],[968,224],...shore.slice(0,-1).reverse()]
+      : [[-690,-400],[785,-410],[930,260],[576,435],[-620,435],[-780,115]];
     ctx.lineWidth=1;
-    this.polygon(ctx,[...land.map(([x,y])=>[x,y,0])],'#172738','#4b6477');
-    this.polygon(ctx,[...shore,[1000,670],[-629,690]],'#112f47');
-    this.line(ctx,shore,'#7392a5',1.2);
-    for(let n=0;n<7;n++){
-      const shift=27+n*22;
-      this.line(ctx,shore.map(([x,y])=>[x,y+shift]),'#41769535',.8);
+    this.polygon(ctx,land,'#172738',this.venue.accent || '#4b6477');
+    if(isToronto){
+      this.polygon(ctx,[...shore,[1000,670],[-629,690]],'#112f47');
+      this.line(ctx,shore,'#7392a5',1.2);
+      for(let n=0;n<7;n++){
+        const shift=27+n*22;
+        this.line(ctx,shore.map(([x,y])=>[x,y+shift]),'#41769535',.8);
+      }
+      this.line(ctx,[[-534,-280],[100,-352],[834,-402]],'#536174',3.4);
+      this.line(ctx,[[-534,-271],[100,-343],[834,-393]],'#8995a866',1);
+    } else if(this.venue.water){
+      this.polygon(ctx,this.venue.water.points,'#112f47','#456982');
     }
-    for(const [x,y,w,d] of [[-429,148,163,132],[130,125,196,79],[395,132,123,61],[637,-90,95,57],[-367,-105,137,72]]){
+    for(const [x,y,w,d] of this.venue.parks || [[-429,148,163,132],[130,125,196,79],[395,132,123,61],[637,-90,95,57],[-367,-105,137,72]]){
       this.ground(ctx,x,y,w,d,'#204043','#3b585e');
       for(let i=0;i<Math.floor(w/21);i++) this.tree(ctx,x+10+i*20,y+11);
     }
-    this.line(ctx,[[-534,-280],[100,-352],[834,-402]],'#536174',3.4);
-    this.line(ctx,[[-534,-271],[100,-343],[834,-393]],'#8995a866',1);
-    for(const road of CityVenue.roads){
-      const {points}=CityVenue.route(road.nodes);
+    for(const road of this.venue.roads){
+      const {points}=this.venue.route(road.nodes);
       const width=Math.max(2,this.scale*(road.arterial?25:17));
       this.line(ctx,points,'#50647a',width+1.5);
       this.line(ctx,points,road.arterial?'#33465a':'#273b50',width);
@@ -821,23 +1000,25 @@ class CityMap {
       this.line(ctx,points,'#9bb2c252',.85);
       ctx.setLineDash([]);
     }
-    for(const path of CityVenue.pedestrianLinks) this.line(ctx,CityVenue.route(path).points,'#7796ad77',1.2);
-    CityVenue.shuttles.forEach((route,i)=>{
+    for(const path of this.venue.pedestrianLinks) this.line(ctx,this.venue.route(path).points,'#7796ad77',1.2);
+    this.venue.shuttles.forEach((route,i)=>{
       ctx.setLineDash([3,6]);
       ctx.lineDashOffset=i*3;
       this.line(ctx,route.points,CityMap.colors[i]+'76',1.3);
       ctx.setLineDash([]);
     });
     const objects=[
-      ...CityVenue.landmarks.map(landmark=>({depth:this.project(...landmark.center)[1],draw:()=>this.drawLandmark(ctx,landmark)})),
-      ...CityVenue.stopPoints.slice(0,3).map(([x,y],i)=>({depth:this.project(x,y)[1],draw:()=>this.shelter(ctx,x,y,i)}))
+      ...this.venue.landmarks.map(landmark=>({depth:this.project(...landmark.center)[1],draw:()=>this.drawLandmark(ctx,landmark)})),
+      ...this.venue.stopPoints.slice(0,3).map(([x,y],i)=>({depth:this.project(x,y)[1],draw:()=>this.shelter(ctx,x,y,i)}))
     ];
     objects.sort((a,b)=>a.depth-b.depth).forEach(object=>object.draw());
     if(this.width>=510){
-      CityVenue.roads.filter(road=>road.label).forEach(road=>this.label(ctx,road.label,road.name,'#8fa7b8',10));
+      this.venue.roads.filter(road=>road.label).forEach(road=>this.label(ctx,road.label,road.name,'#8fa7b8',10));
     }
-    CityVenue.landmarks.filter(place=>place.label).forEach(place=>this.label(ctx,place.label,place.name,'#ccdcea',this.width>=510?11:9));
-    this.label(ctx,[585,425],'Lake Ontario','#8cbece',12);
+    this.venue.landmarks.filter(place=>place.label).forEach(place=>this.label(ctx,place.label,place.name,'#ccdcea',this.width>=510?11:9));
+    if(isToronto) this.label(ctx,[585,425],'Lake Ontario','#8cbece',12);
+    else if(this.venue.water) this.label(ctx,this.venue.water.label,this.venue.water.name,'#8cbece',11);
+    if(!isToronto) return;
     const [sx,sy]=[this.width-27,this.height-23];
     ctx.fillStyle='#9db3c5';ctx.font='10px system-ui';ctx.textAlign='center';ctx.direction='ltr';
     ctx.fillText('N',sx+6,sy-10);
@@ -858,8 +1039,9 @@ class CityMap {
       return;
     }
     const left=x-w/2,top=y-d/2;
+    if(kind==='green' || kind==='water') return;
     const colors=kind==='gate' ? ['#74644b','#594f41','#c7ac79','#bda77c'] :
-      ['#304960','#233751','#4c657a','#688397'];
+      ['#304960','#233751','#4c657a',this.venue.accent || '#688397'];
     this.ground(ctx,left-6,top-5,w+12,d+10,'#203346');
     this.block(ctx,left,top,w,d,h,colors);
     if(kind==='stadium'){
@@ -897,19 +1079,19 @@ class CityMap {
     ctx.drawImage(this.background,0,0,this.width,this.height);
     if(selected!==null){
       ctx.setLineDash([4,5]);
-      for(const routes of CityVenue.walks) this.line(ctx,routes[selected].points,'#e2eff88c',1.4);
+      for(const routes of this.venue.walks) this.line(ctx,routes[selected].points,'#e2eff88c',1.4);
       ctx.setLineDash([]);
-      this.line(ctx,CityVenue.shuttles[selected].points,CityMap.colors[selected]+'a8',2);
+      this.line(ctx,this.venue.shuttles[selected].points,CityMap.colors[selected]+'a8',2);
     }
     if(!run.config.metro){
-      const [x,y]=this.project(...CityVenue.stopPoints[3],4);
+      const [x,y]=this.project(...this.venue.stopPoints[3],4);
       ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y+13);
     }
     const queues=[0,0,0,0];
     const sample=Math.max(1,Math.ceil(run.agents.length/760));
     for(const p of run.agents){
       if(p.id%sample || p.start>time || (p.boarded!==null && p.boarded<=time)) continue;
-      const end=CityVenue.stopPoints[p.stop];
+      const end=this.venue.stopPoints[p.stop];
       let x,y;
       if(time>=p.arrival){
         const row=queues[p.stop]++;
@@ -947,7 +1129,6 @@ class CityMap {
     }
   }
 }
-
 </script>
 <script>
 'use strict';
@@ -960,9 +1141,17 @@ try {
   const saved = localStorage.getItem('citybranch-language');
   if (Object.hasOwn(CityI18n.names,saved)) language=saved;
 } catch {}
+let city = 'toronto';
+try {
+  const fromUrl=new URLSearchParams(location.search).get('city');
+  const saved=localStorage.getItem('citybranch-city');
+  if(Object.hasOwn(CityVenues.all,fromUrl)) city=fromUrl;
+  else if(Object.hasOwn(CityVenues.all,saved)) city=saved;
+} catch {}
+let venue = CityVenues.all[city];
 let config = CityEngine.defaults;
-let people = CityEngine.population(config.people);
-let baseline = CityEngine.simulate(config,people);
+let people = CityEngine.population(config.people,venue);
+let baseline = CityEngine.simulate(config,people,venue);
 let variant = null;
 let cards = [];
 let selected = null;
@@ -973,15 +1162,35 @@ let frameRequest = 0;
 let llmEnabled = false;
 let feedback = {prefix:'A',config};
 let numbers = new Intl.NumberFormat(language);
-const msg = (key, values) => CityI18n.message(language,key,values);
+const context=site=>({
+  site:language==='zh' ? site.siteZh || site.siteName : site.siteName,
+  rail:language==='zh' ? site.railZh || site.railName : site.railName
+});
+const msg = (key, values) => CityI18n.message(language,key,{...context(venue),...values});
 const countLabel = count => msg('people',{n:numbers.format(count)});
 const joinNames = names => new Intl.ListFormat(language).format(names);
 
-function localizePage(previous) {
+function sample(kind,lang,site) {
+  const key=kind==='intervention' && site.id!=='toronto' ? 'cityInterventionSample' : kind+'Sample';
+  return CityI18n.message(lang,key,{site:lang==='zh' ? site.siteZh || site.siteName : site.siteName,
+    rail:lang==='zh' ? site.railZh || site.railName : site.railName});
+}
+
+function localizePage(previousLanguage,previousVenue=venue) {
   document.documentElement.lang=language === 'zh' ? 'zh-CN' : language;
   document.documentElement.dir=language === 'ar' ? 'rtl' : 'ltr';
   document.title='CityBranch · '+msg('title');
   $('language').value=language;
+  $('city').replaceChildren(...Object.values(CityVenues.all).map(site=>{
+    const option=document.createElement('option');
+    option.value=site.id;
+    option.textContent=CityVenues.name(site.id,language);
+    return option;
+  }));
+  $('city').value=city;
+  const site=context(venue).site, cityName=CityVenues.name(city,language);
+  $('venue-name').textContent=language==='zh' ? cityName+' · '+site : site+' · '+cityName;
+  $('venue-source').href=venue.source;
   for (const element of document.querySelectorAll('[data-copy]')) {
     element.textContent=msg(element.dataset.copy);
   }
@@ -992,8 +1201,8 @@ function localizePage(previous) {
   }
   for (const kind of ['scenario','intervention']) {
     const field=$(kind);
-    const key=kind+'Sample';
-    if (!field.value.trim() || field.value === CityI18n.message(previous,key)) field.value=msg(key);
+    const oldSample=sample(kind,previousLanguage,previousVenue);
+    if (!field.value.trim() || field.value===oldSample) field.value=sample(kind,language,venue);
   }
 }
 
@@ -1038,7 +1247,7 @@ function createCard(run,index) {
     }
   });
   mapRegion.append(element);
-  const map=new CityMap(element.querySelector('canvas'),pins);
+  const map=new CityMap(element.querySelector('canvas'),pins,venue);
   return {element,map,run,inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
@@ -1064,7 +1273,7 @@ function routeDetails(run,index) {
     const min=Math.round(range.min),max=Math.round(range.max);
     walk=min===max ? formatDistance(min) : msg('metreRange',{min:numbers.format(min),max:numbers.format(max)});
   }
-  return msg('routeDetails',{people:countLabel(run.demand[index]),walk,loop:formatDistance(CityVenue.shuttles[index].metres)});
+  return msg('routeDetails',{people:countLabel(run.demand[index]),walk,loop:formatDistance(venue.shuttles[index].metres)});
 }
 function inspect(run,index,time,frame) {
   const station=CityEngine.stations[index];
@@ -1175,13 +1384,14 @@ async function parseInput(text,kind,base) {
     }
     return CityEngine.validate(payload.config);
   }
-  return CityEngine.parse(CityLocaleInput.normalize(text,language),kind,base);
+  return CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(text,venue),language),kind,base);
 }
 async function submit(event,kind) {
   event.preventDefault();
   const buttons=document.querySelectorAll('.command button');
   buttons.forEach(button=>button.disabled=true);
   $('language').disabled=true;
+  $('city').disabled=true;
   try {
     const isScenario=kind==='scenario';
     const input=$(kind).value.trim();
@@ -1189,12 +1399,12 @@ async function submit(event,kind) {
     const next=await parseInput(input,kind,isScenario?CityEngine.defaults:config);
     if(isScenario){
       config=next;
-      people=CityEngine.population(config.people);
-      baseline=CityEngine.simulate(config,people);
+      people=CityEngine.population(config.people,venue);
+      baseline=CityEngine.simulate(config,people,venue);
       variant=null;
     } else {
       if(next.people!==config.people || next.start!==config.start) throw new CityEngine.InputError('sameOrigin');
-      variant=CityEngine.simulate(next,people);
+      variant=CityEngine.simulate(next,people,venue);
     }
     time=0;
     rebuild();
@@ -1209,6 +1419,7 @@ async function submit(event,kind) {
   } finally {
     buttons.forEach(button=>button.disabled=false);
     $('language').disabled=false;
+    $('city').disabled=false;
   }
 }
 $('scenario-form').addEventListener('submit',event=>submit(event,'scenario'));
@@ -1231,15 +1442,38 @@ $('language').addEventListener('change',event=>{
   rebuild();
   renderFeedback();
 });
+$('city').addEventListener('change',event=>{
+  if(!Object.hasOwn(CityVenues.all,event.target.value)) return;
+  const previous=venue;
+  setPlaying(false);
+  city=event.target.value;
+  venue=CityVenues.all[city];
+  try {
+    localStorage.setItem('citybranch-city',city);
+    if(location.protocol!=='file:'){
+      const url=new URL(location.href);
+      url.searchParams.set('city',city);
+      history.replaceState(null,'',url);
+    }
+  } catch {}
+  selected=null;
+  time=0;
+  people=CityEngine.population(config.people,venue);
+  baseline=CityEngine.simulate(config,people,venue);
+  variant=null;
+  feedback={prefix:'A',config};
+  localizePage(language,previous);
+  rebuild();
+  renderFeedback();
+});
 $('model').addEventListener('click',()=>$('model-dialog').showModal());
 new ResizeObserver(()=>render()).observe(mapRegion);
-if(location.protocol==='http:' || location.protocol==='https:'){
+if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   fetch('/api/status').then(response=>response.ok?response.json():null)
     .then(status=>{llmEnabled=status?.llm===true;}).catch(()=>{});
 }
 localizePage(language);
 rebuild();
 renderFeedback();
-
 </script>
 </body></html>

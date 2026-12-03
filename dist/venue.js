@@ -2,6 +2,63 @@
 
 // Approximate local metres east and south of BMO Field. See README for map sources.
 // The proposed event exits, shuttle stops, and service loops are simulation inputs.
+function makeVenue({nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,...metadata}) {
+  function distance(a,b) {
+    return Math.hypot(a[0]-b[0],a[1]-b[1]);
+  }
+  function route(ids) {
+    const points=ids.map(id=>nodes[id]);
+    const lengths=points.slice(1).map((point,i)=>distance(points[i],point));
+    return {points,lengths,metres:lengths.reduce((sum,length)=>sum+length,0)};
+  }
+
+  const neighbors=Object.fromEntries(Object.keys(nodes).map(id=>[id,[]]));
+  function connect(path) {
+    path.slice(1).forEach((id,i)=>{
+      const previous=path[i];
+      const metres=distance(nodes[previous],nodes[id]);
+      neighbors[id].push([previous,metres]);
+      neighbors[previous].push([id,metres]);
+    });
+  }
+  roads.filter(road=>!road.arterial).forEach(road=>connect(road.nodes));
+  pedestrianLinks.forEach(connect);
+
+  function shortestWalk(origin,destination) {
+    const scores=new Map([[origin,0]]);
+    const previous=new Map();
+    const remaining=new Set(Object.keys(nodes));
+    while(remaining.size) {
+      let current=null;
+      for(const id of remaining) {
+        if(scores.has(id) && (current===null || scores.get(id)<scores.get(current))) current=id;
+      }
+      if(current===null) break;
+      if(current===destination) {
+        const path=[current];
+        while(previous.has(path[0])) path.unshift(previous.get(path[0]));
+        return route(path);
+      }
+      remaining.delete(current);
+      for(const [next,metres] of neighbors[current]) {
+        const candidate=scores.get(current)+metres;
+        if(candidate<(scores.get(next) ?? Infinity)) {
+          scores.set(next,candidate);
+          previous.set(next,current);
+        }
+      }
+    }
+    throw new Error('Missing pedestrian connection from '+origin+' to '+destination);
+  }
+
+  const destinations=[...stops.map(stop=>stop.node),rail];
+  const walks=exits.map(origin=>destinations.map(destination=>shortestWalk(origin,destination)));
+  const shuttles=stops.map(stop=>route(stop.loop));
+  const stopPoints=destinations.map(id=>nodes[id]);
+  return {...metadata,nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,walks,shuttles,stopPoints,route,distance};
+}
+
+// Toronto's original Exhibition Place run is kept as the regression baseline.
 const CityVenue = (() => {
   const nodes = {
     west: [-465,105], westLake: [-490,365], westMid: [-455,228],
@@ -57,59 +114,8 @@ const CityVenue = (() => {
     {name:'Coca-Cola Coliseum',center:[229,-197],size:[120,84],height:21,kind:'hall'},
     {name:'Hotel X',center:[625,23],size:[64,60],height:77,kind:'hall'}
   ];
-
-  function distance(a,b) {
-    return Math.hypot(a[0]-b[0],a[1]-b[1]);
-  }
-  function route(ids) {
-    const points=ids.map(id=>nodes[id]);
-    const lengths=points.slice(1).map((point,i)=>distance(points[i],point));
-    return {points,lengths,metres:lengths.reduce((sum,length)=>sum+length,0)};
-  }
-
-  const neighbors=Object.fromEntries(Object.keys(nodes).map(id=>[id,[]]));
-  function connect(path) {
-    path.slice(1).forEach((id,i)=>{
-      const previous=path[i];
-      const metres=distance(nodes[previous],nodes[id]);
-      neighbors[id].push([previous,metres]);
-      neighbors[previous].push([id,metres]);
-    });
-  }
-  roads.filter(road=>!road.arterial).forEach(road=>connect(road.nodes));
-  pedestrianLinks.forEach(connect);
-
-  function shortestWalk(origin,destination) {
-    const scores=new Map([[origin,0]]);
-    const previous=new Map();
-    const remaining=new Set(Object.keys(nodes));
-    while(remaining.size) {
-      let current=null;
-      for(const id of remaining) {
-        if(scores.has(id) && (current===null || scores.get(id)<scores.get(current))) current=id;
-      }
-      if(current===null) break;
-      if(current===destination) {
-        const path=[current];
-        while(previous.has(path[0])) path.unshift(previous.get(path[0]));
-        return route(path);
-      }
-      remaining.delete(current);
-      for(const [next,metres] of neighbors[current]) {
-        const candidate=scores.get(current)+metres;
-        if(candidate<(scores.get(next) ?? Infinity)) {
-          scores.set(next,candidate);
-          previous.set(next,current);
-        }
-      }
-    }
-    throw new Error('Missing pedestrian connection from '+origin+' to '+destination);
-  }
-
-  const destinations=[...stops.map(stop=>stop.node),rail];
-  const walks=exits.map(origin=>destinations.map(destination=>shortestWalk(origin,destination)));
-  const shuttles=stops.map(stop=>route(stop.loop));
-  const stopPoints=destinations.map(id=>nodes[id]);
-  return {nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,walks,shuttles,stopPoints,route,distance};
+  return makeVenue({id:'toronto',siteName:'Exhibition Place',railName:'Exhibition GO',
+    source:'https://www.explace.on.ca/visiting-us/ground-maps/',
+    nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks});
 })();
-if (typeof module !== 'undefined') module.exports=CityVenue;
+if (typeof module !== 'undefined') module.exports=Object.assign(CityVenue,{makeVenue});
