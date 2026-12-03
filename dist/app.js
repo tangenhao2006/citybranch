@@ -16,7 +16,11 @@ try {
   else if(Object.hasOwn(CityVenues.all,saved)) city=saved;
 } catch {}
 let venue = CityVenues.all[city];
-let config = CityEngine.defaults;
+let scenarioSource=CityEngine.defaults;
+let comparisonSource=null;
+let rainOverride=null;
+let rainFrame=0;
+let config = scenarioSource;
 let people = CityEngine.population(config.people,venue);
 let baseline = CityEngine.simulate(config,people,venue);
 let variant = null;
@@ -27,8 +31,10 @@ let playing = false;
 let lastTick = 0;
 let frameRequest = 0;
 let llmEnabled = false;
-let feedback = {prefix:'A',config};
+let feedback = {prefix:'A'};
 let numbers = new Intl.NumberFormat(language);
+const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
+let percentages=percentFormat(language);
 const context=site=>({
   site:language==='zh' ? site.siteZh || site.siteName : site.siteName,
   rail:language==='zh' ? site.railZh || site.railName : site.railName
@@ -80,11 +86,36 @@ function clock(seconds) {
 function duration(seconds) {
   return msg('minutes',{m:numbers.format(Math.floor(seconds/60)),s:numbers.format(seconds%60)});
 }
+function weatherLabel(level) {
+  return level===0 ? msg('rainDry') : '☂ '+percentages.format(level);
+}
+function phaseLabel(level) {
+  return level===0 ? msg('rainDry') : level===1 ? msg('rainHeavy') :
+    level===CityRain.light ? msg('rainLight') : level===CityRain.regular ? msg('rainRegular') : weatherLabel(level);
+}
+const effectiveConfig=source=>rainOverride===null ? source : CityRain.withIntensity(source,rainOverride);
+function renderRainControl() {
+  const level=rainOverride ?? CityRain.initial(scenarioSource);
+  const input=$('rain-intensity');
+  if(Math.abs(Number(input.value)-level*100)>1e-8) input.value=String(level*100);
+  input.style.setProperty('--rain-fill',level*100+'%');
+  const label=percentages.format(level);
+  $('rain-value').value=label;
+  input.setAttribute('aria-valuetext',label+(level===0?' · '+msg('rainDry'):level===1?' · '+msg('rainHeavy'):''));
+  $('rain-follow').disabled=rainOverride===null;
+  const active=[baseline,variant].filter(Boolean);
+  const lines=active.flatMap((run,j)=>!run.config.rainPlan?.length ? [] :
+    [msg(j?'adjusted':'original')+': '+run.config.rainPlan.map(change=>
+      msg('rainOffset',{time:duration(change.at)})+' → '+phaseLabel(change.intensity ?? CityRain.initial(run.config))).join(' · ')]);
+  $('rain-schedule').hidden=!lines.length;
+  $('rain-schedule').textContent=lines.join(' | ');
+}
 function renderFeedback() {
-  const {error, prefix, parsed, config, detail, sourceLanguage}=feedback;
+  const {error, prefix, parsed, detail, sourceLanguage}=feedback;
+  const current=prefix==='B' && variant ? variant.config : config;
   $('feedback').textContent=error
     ? (language===sourceLanguage && detail ? detail : msg(error))
-    : prefix+' / '+configSummary(config)+(parsed?' · '+msg('llm'):'');
+    : prefix+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
   $('feedback').classList.toggle('error',Boolean(error));
 }
 function createCard(run,index) {
@@ -95,7 +126,7 @@ function createCard(run,index) {
   element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues"></div><div class="inspector" hidden></div>';
   element.querySelector('canvas').setAttribute('aria-label',msg('canvas',{name}));
   element.querySelector('.map-badge').textContent=(index?'B / ':'A / ')+name;
-  element.querySelector('.weather').textContent=run.config.rain?'☂ '+msg('rain'):'☼ '+msg('clear');
+  const weather=element.querySelector('.weather');
   const viewport=element.querySelector('.map-viewport');
   const queues=element.querySelector('.queues');
   queues.setAttribute('aria-label',msg('queues'));
@@ -115,7 +146,7 @@ function createCard(run,index) {
   });
   mapRegion.append(element);
   const map=new CityMap(element.querySelector('canvas'),pins,venue);
-  return {element,map,run,inspector:element.querySelector('.inspector'),queueButtons,pins};
+  return {element,map,run,weather,inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
   mapRegion.replaceChildren();
@@ -123,6 +154,7 @@ function rebuild() {
   cards=[createCard(baseline,0)];
   if(variant) cards.push(createCard(variant,1));
   transport.timeline.max=Math.max(1,endTime());
+  renderRainControl();
   renderMetrics();
   render();
 }
@@ -169,7 +201,10 @@ function render() {
   $('live-dot').classList.toggle('active',playing);
   for(const card of cards){
     const frame=card.run.frames[Math.min(card.run.duration,t)];
-    card.map.draw(card.run,Math.min(time,card.run.duration),msg('metroClosed'),selected);
+    // Weather is shown on the shared clock, even when one queue clears early.
+    const label=weatherLabel(card.run.weather.at(time));
+    if(card.weather.textContent!==label) card.weather.textContent=label;
+    card.map.draw(card.run,time,msg('metroClosed'),selected);
     frame.queues.forEach((count,i)=>{
       for(const button of [card.queueButtons[i],card.pins[i]]){
         button.lastElementChild.textContent=countLabel(count);
@@ -232,15 +267,20 @@ function setPlaying(active) {
 }
 function configSummary(c) {
   return msg('summary',{
-    people:countLabel(c.people),weather:msg(c.rain?'rain':'clear'),metro:msg(c.metro?'metroOpen':'metroClosed'),
+    people:countLabel(c.people),weather:weatherLabel(CityRain.initial(c)),metro:msg(c.metro?'metroOpen':'metroClosed'),
     fleet:c.fleet.map(n=>numbers.format(n)).join(' / '),
     stops:CityEngine.stations.map(station=>msg(station.id)).join(' / ')
   });
 }
 async function parseInput(text,kind,base) {
-  if(llmEnabled){
+  const schedule=CityRainInput.parse(text,language);
+  const rest=schedule ? schedule.rest.trim() : text;
+  let next;
+  if(schedule && !/[\p{L}\p{N}]/u.test(rest)){
+    next={...base,fleet:[...base.fleet]};
+  } else if(llmEnabled){
     const response=await fetch('/api/parse',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,kind,base,language}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:rest,kind,base,language}),
       signal:AbortSignal.timeout(16000)
     });
     const payload=await response.json();
@@ -249,9 +289,27 @@ async function parseInput(text,kind,base) {
       if(payload.code==='unsupported' && typeof payload.error==='string') error.detail=payload.error;
       throw error;
     }
-    return CityEngine.validate(payload.config);
+    next=payload.config;
+    if(base.rainPlan && CityRain.initial(base)===CityRain.initial(next)) next.rainPlan=base.rainPlan;
+  } else {
+    next=CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(rest,venue),language),kind,base);
   }
-  return CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(text,venue),language),kind,base);
+  if(schedule) next.rainPlan=schedule.plan;
+  return CityEngine.validate(next);
+}
+function refreshRain(){
+  rainFrame=0;
+  config=effectiveConfig(scenarioSource);
+  baseline=CityEngine.simulate(config,people,venue);
+  if(comparisonSource) variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
+  cards[0].run=baseline;
+  if(variant) cards[1].run=variant;
+  time=Math.min(time,endTime());
+  transport.timeline.max=Math.max(1,endTime());
+  renderRainControl();
+  renderMetrics();
+  renderFeedback();
+  render();
 }
 async function submit(event,kind) {
   event.preventDefault();
@@ -263,23 +321,26 @@ async function submit(event,kind) {
     const isScenario=kind==='scenario';
     const input=$(kind).value.trim();
     if(!input) throw new CityEngine.InputError('empty');
-    const next=await parseInput(input,kind,isScenario?CityEngine.defaults:config);
+    const next=await parseInput(input,kind,isScenario?CityEngine.defaults:scenarioSource);
     if(isScenario){
-      config=next;
+      scenarioSource=next;
+      config=effectiveConfig(scenarioSource);
+      comparisonSource=null;
       people=CityEngine.population(config.people,venue);
       baseline=CityEngine.simulate(config,people,venue);
       variant=null;
     } else {
       if(next.people!==config.people || next.start!==config.start) throw new CityEngine.InputError('sameOrigin');
-      variant=CityEngine.simulate(next,people,venue);
+      comparisonSource=next;
+      variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
     }
     time=0;
     rebuild();
     setPlaying(true);
-    feedback={prefix:isScenario?'A':'B',config:next,parsed:llmEnabled};
+    feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
     renderFeedback();
   } catch(error) {
-    const code=error instanceof CityEngine.InputError ? error.code : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
+    const code=error instanceof CityEngine.InputError || error.code==='weatherSchedule' ? error.code : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
     feedback={error:code,
       detail:error.detail,sourceLanguage:language};
     renderFeedback();
@@ -300,10 +361,25 @@ transport.timeline.addEventListener('input',()=>{
   time=Number(transport.timeline.value);setPlaying(false);
 });
 transport.speed.addEventListener('change',()=>{lastTick=0;});
+$('rain-intensity').addEventListener('input',event=>{
+  rainOverride=Number(event.target.value)/100;
+  renderRainControl();
+  if(!rainFrame) rainFrame=requestAnimationFrame(refreshRain);
+});
+$('rain-follow').addEventListener('click',()=>{
+  if(rainFrame) cancelAnimationFrame(rainFrame);
+  rainOverride=null;
+  refreshRain();
+});
+$('rain-example').addEventListener('click',()=>{
+  $('intervention').value=msg('rainExample');
+  $('intervention').focus();
+});
 $('language').addEventListener('change',event=>{
   const previous=language;
   language=event.target.value;
   numbers=new Intl.NumberFormat(language);
+  percentages=percentFormat(language);
   try {localStorage.setItem('citybranch-language',language);} catch {}
   localizePage(previous);
   rebuild();
@@ -327,8 +403,9 @@ $('city').addEventListener('change',event=>{
   time=0;
   people=CityEngine.population(config.people,venue);
   baseline=CityEngine.simulate(config,people,venue);
+  comparisonSource=null;
   variant=null;
-  feedback={prefix:'A',config};
+  feedback={prefix:'A'};
   localizePage(language,previous);
   rebuild();
   renderFeedback();

@@ -13,6 +13,14 @@ Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator 
 
 The original Toronto example adds three shuttles and assigns one of those to East Gate. The Toronto baseline assigns 303 people to the central stop, 107 to East Gate and 190 to North Gate. East Gate clears at 22:25:11 in the original run and 22:22:12 after the change. The final boarding moves from 22:25:11 to 22:23:44 because North Gate becomes the last stop to clear. These figures describe the illustrative model.
 
+## Rain intensity and timed weather
+
+Drag **Starting rain** anywhere between 0% (dry) and 100% (heavy rain). No preset stops are required. The slider overrides the starting intensity in both runs, while any scheduled changes still happen at their planned times. **Use text weather** restores the starting intensity from the instructions.
+
+Enter **“In 30 minutes, heavy rain for 10 minutes, then light rain”** in either the original scenario or the comparison box. Times are elapsed since the simulation started, not wall-clock reminders. The timeline shows heavy rain from +30:00 through +39:59 and light rain from +40:00 onward. Use the scrubber to jump straight to a transition. The timeline continues after boarding if needed to show scheduled weather; it is still capped at two simulated hours.
+
+Rain continuously slows walking and shuttle travel in this model. Walks and bus trips that cross a transition use both speeds for the appropriate parts of their journeys. Rain is an illustrative input, not a forecast.
+
 ## Geography and assumptions
 
 Each map is a hand-built, approximate metric graph inspired by the venue district below. The renderer and simulation share the same graph: shorter walks affect stop selection, and each shuttle circuit's length affects return time.
@@ -58,7 +66,7 @@ Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Set `OPENAI_MODEL` to overr
 
 ```sh
 python3 scripts/build_offline.py
-node --test tests/cities.test.cjs
+node --test tests/*.test.cjs
 ```
 
 Edit the browser source in `dist/`, then regenerate the single-file download. To link directly to a city, add a query such as `?city=tokyo` to the live demo URL.

@@ -40,6 +40,23 @@
 .venue-note{color:var(--muted);font-size:12px;line-height:1.45}
 #venue-source{color:var(--mint);text-underline-offset:3px}
 @media(max-width:570px){.venue-select{gap:6px 10px;margin-top:13px}.venue-note{flex-basis:100%}}
+
+.rain-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.82fr);align-items:center;gap:20px;padding:12px 15px;margin-top:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+.rain-heading,.rain-ends,.rain-actions{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.rain-heading label{font-size:14px;font-weight:750}
+.rain-heading output{color:#9ee4ff;font:700 14px ui-monospace,monospace}
+.rain-ends,.rain-tools p,#rain-schedule{color:var(--muted);font-size:12px;line-height:1.5}
+.rain-tools p{margin:0 0 6px}
+.rain-actions{justify-content:flex-start;flex-wrap:wrap;gap:6px 8px}
+.rain-actions .ghost{font-size:12px;padding:5px 8px}
+.rain-actions .ghost[disabled]{cursor:default}
+#rain-intensity{display:block;appearance:none;-webkit-appearance:none;width:100%;height:28px;margin:1px 0;background:transparent;cursor:ew-resize;touch-action:pan-y}
+#rain-intensity::-webkit-slider-runnable-track{height:7px;border-radius:99px;background:linear-gradient(90deg,#82d5f3 var(--rain-fill,50%),#344b61 var(--rain-fill,50%))}
+#rain-intensity::-moz-range-track{height:7px;border-radius:99px;background:linear-gradient(90deg,#82d5f3 var(--rain-fill,50%),#344b61 var(--rain-fill,50%))}
+#rain-intensity::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-6.5px;border-radius:50%;background:#ddf7ff;border:2px solid #305d77;box-shadow:0 0 8px #64b4d477}
+#rain-intensity::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#ddf7ff;border:2px solid #305d77;box-shadow:0 0 8px #64b4d477}
+#rain-schedule{margin:7px 2px 1px}
+@media(max-width:570px){.rain-panel{grid-template-columns:minmax(0,1fr);gap:9px}#rain-intensity{height:36px}}
 </style>
 </head>
 <body>
@@ -80,6 +97,21 @@
 <button class="secondary" type="submit"><span aria-hidden="true">◈</span> <span class="button-label" data-copy="compare"></span></button>
 </form>
 </section>
+<section class="rain-panel" aria-labelledby="rain-title">
+  <div class="rain-control">
+    <div class="rain-heading"><label id="rain-title" for="rain-intensity" data-copy="rainIntensity"></label><output id="rain-value" for="rain-intensity"></output></div>
+    <input id="rain-intensity" type="range" min="0" max="100" step="any" value="50" dir="ltr" aria-describedby="rain-hint">
+    <div class="rain-ends" dir="ltr"><span dir="auto" data-copy="rainDry"></span><span dir="auto" data-copy="rainHeavy"></span></div>
+  </div>
+  <div class="rain-tools">
+    <p id="rain-hint" data-copy="rainHint"></p>
+    <div class="rain-actions">
+      <button id="rain-example" type="button" class="ghost" data-copy="rainTry"></button>
+      <button id="rain-follow" type="button" class="ghost" data-copy="rainFromText" disabled></button>
+    </div>
+  </div>
+</section>
+<p id="rain-schedule" hidden></p>
 <p id="feedback" role="status" aria-live="polite"></p>
 <section class="workspace" data-aria="workspace">
 <div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 id="venue-name"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
@@ -359,14 +391,237 @@ if (typeof module !== 'undefined') module.exports=CityVenues;
 <script>
 'use strict';
 
+const CityRain = (() => {
+  const limit=7200;
+  const regular=.5;
+  const light=.25;
+  const slowdown=.46;
+  const initial=config=>config.rainIntensity ?? (config.rain?regular:0);
+  const withIntensity=(config,value)=>({...config,rain:value>0,rainIntensity:value});
+  function valid(config) {
+    const v=config.rainIntensity, plan=config.rainPlan;
+    if(v!==undefined && (!Number.isFinite(v) || v<0 || v>1 || (v>0)!==config.rain)) return false;
+    return plan===undefined || (Array.isArray(plan) && plan.length<=24 && plan.every((change,i)=>{
+      if(!change || !Number.isInteger(change.at) || change.at<0 || change.at>=limit ||
+          (i>0 && change.at<=plan[i-1].at)) return false;
+      const n=change.intensity;
+      return n===null || (Number.isFinite(n) && n>=0 && n<=1);
+    }));
+  }
+  function create(config) {
+    const base=initial(config);
+    const factor=level=>1+slowdown*level;
+    const plan=config.rainPlan || [];
+    const segments=[{at:0,level:base,slope:1/factor(base),effort:0}];
+    for(const change of plan) {
+      const prev=segments.at(-1);
+      const level=change.intensity ?? base;
+      segments.push({at:change.at,level,slope:1/factor(level),
+        effort:prev.effort+(change.at-prev.at)*prev.slope});
+    }
+    function segment(value,key) {
+      for(let i=segments.length-1;i>0;i--) if(segments[i][key]<=value) return segments[i];
+      return segments[0];
+    }
+    function effort(time) {
+      const s=segment(time,'at');
+      return s.effort+(time-s.at)*s.slope;
+    }
+    function advance(from,drySeconds) {
+      if(!plan.length) return from+drySeconds*factor(base);
+      const done=effort(from)+drySeconds;
+      const s=segment(done,'effort');
+      return s.at+(done-s.effort)/s.slope;
+    }
+    function progress(from,to,t) {
+      if(t<=from) return 0;
+      if(t>=to) return 1;
+      if(!plan.length) return (t-from)/(to-from);
+      const start=effort(from);
+      return (effort(t)-start)/(effort(to)-start);
+    }
+    const end=plan.length ? Math.min(limit,plan.at(-1).at+180) : 0;
+    return {at:time=>segment(time,'at').level,advance,progress,end};
+  }
+  return {initial,withIntensity,valid,create,light,regular,limit};
+})();
+if(typeof module !== 'undefined') module.exports=CityRain;
+</script>
+<script>
+'use strict';
+
+const CityRainInput = (() => {
+  const limit = 7200;
+  const maxTransitions = 24;
+  const zhNumber='[0-9]+(?:[.][0-9]+)?|[零〇一二两兩三四五六七八九十百]+|半';
+  const enWords={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,ninety:90,half:0.5};
+  const enNumber='[0-9]+(?:[.][0-9]+)?|(?:twenty|thirty|forty|fifty|sixty|ninety)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|'+Object.keys(enWords).join('|')+'|an?';
+  const configs={
+    zh:{
+      after:new RegExp('(?<![\\p{N}.+-])('+zhNumber+')\\s*(分钟|分鐘|分|小时|小時|钟头|鐘頭)\\s*(?:以|之)?[后後]','giu'),
+      duration:new RegExp('^(?:(?:持[续續]|[维維]持|[长長][达達])\\s*)?('+zhNumber+')\\s*(分钟|分鐘|分|小时|小時|钟头|鐘頭)','iu'),
+      connectors:/^(?:然后|然後|接着|接著|随后|隨後|再(?:然后|然後)?|之后|之後|过后|過後)/iu,
+      prefix:/^(?:(?:[将將]会|[将將]|会|會|下起|下|[开開]始|保持|持[续續]|[变變]成|[变變][为為]|[转轉][为為]|改[为為]|[转轉]成|[转轉])\s*)+/iu,
+      weather:/^(?:(大暴雨|特大暴雨|暴雨|大雨)|(毛毛雨|小雨|微雨|细雨|細雨)|(不下雨|停止下雨|停雨|雨停|无雨|無雨|没雨|沒雨|放晴|晴天|晴朗)|(中雨|降雨|下雨|雨))/iu,
+      weatherHint:/(?:暴雨|大雨|中雨|小雨|毛毛雨|下雨|无雨|無雨|没雨|沒雨|雨停|停雨|降雨|放晴|晴天)/iu,
+      durationHint:/^(?:持[续續]|[维維]持|[长長][达達]|[+-]?\d)/iu
+    },
+    en:{
+      after:new RegExp('(?<![\\p{L}\\p{N}.+-])(?:in|after)\\s+(?:about\\s+)?('+enNumber+')\\s*(minutes?|mins?|hours?|hrs?)\\b|(?<![\\p{L}\\p{N}.+-])('+enNumber+')\\s*(minutes?|mins?|hours?|hrs?)\\b\\s+(?:later|after(?:\\s+(?:the\\s+)?start)?)','giu'),
+      duration:new RegExp('^(?:(?:for|lasting(?:\\s+for)?|last(?:s)?(?:\\s+for)?|continue(?:s)?(?:\\s+for)?|duration)\\s+)?('+enNumber+')\\s*(minutes?|mins?|hours?|hrs?)\\b','iu'),
+      connectors:/^(?:and\s+then|then|followed\s+by|after\s+that|afterwards)\b\s*/iu,
+      prefix:/^(?:(?:there\s+(?:will\s+be|is)|it\s+(?:will\s+be|will)|(?:switch|change|turn|shift)\s+to|(?:starts?|keeps?|stays?|remains?|becomes?|continues?)(?:\s+(?:to|with|as))?|a)\s+)+/iu,
+      weather:/^(?:(downpours?|heavy\s+rain(?:fall)?|rain(?:s|ing)?\s+heavily|(?:rain)?storms?|torrential\s+rain(?:fall)?)|(drizzl(?:e|es|ing)|light\s+rain(?:fall)?|rain(?:s|ing)?\s+lightly)|(no\s+(?:more\s+)?rain|stop(?:s)?\s+rain(?:ing)?|rain\s+stops?|dry(?:\s+weather)?|clear(?:\s+skies)?)|(steady\s+rain|moderate\s+rain(?:fall)?|rain(?:s|ing|fall)?))\b/iu,
+      weatherHint:/\b(?:rain\w*|storms?|downpours?|drizzl\w*|dry\s+weather|clear\s+skies)\b/iu,
+      durationHint:/^(?:for\b|last\w*\b|duration\b|[+-]?\d)/iu
+    },
+    fr:{
+      after:/(?:dans|après)\s+(\d+(?:[.,]\d+)?)\s*(minutes?|mins?|heures?|h)\b|(\d+(?:[.,]\d+)?)\s*(minutes?|mins?|heures?|h)\s+plus\s+tard/giu,
+      duration:/^(?:(?:pendant|durant)\s+)?(\d+(?:[.,]\d+)?)\s*(minutes?|mins?|heures?|h)\b/iu,
+      connectors:/^(?:et\s+puis|puis|ensuite|suivi[e]?\s+de)\b\s*/iu, prefix:/^(?:(?:une?|des?|il\s+y\s+aura|passer\s+à)\s+)+/iu,
+      weather:/^(?:(fortes?\s+pluies?|pluies?\s+fortes?|orages?|averses?\s+intenses?)|(pluies?\s+(?:légères?|faibles?)|bruine)|(sans\s+pluie|arrêt\s+de\s+la\s+pluie|temps\s+sec)|(pluies?(?:\s+modérées?)?|il\s+pleut))\b/iu,
+      weatherHint:/\b(?:pluies?|pleut|averses?|orages?|bruine)\b/iu,durationHint:/^(?:pendant\b|durant\b|[+-]?\d)/iu
+    },
+    es:{
+      after:/(?:en|dentro\s+de|despu[eé]s\s+de)\s+(\d+(?:[.,]\d+)?)\s*(minutos?|mins?|horas?|h)\b|(\d+(?:[.,]\d+)?)\s*(minutos?|mins?|horas?|h)\s+despu[eé]s/giu,
+      duration:/^(?:(?:por|durante)\s+)?(\d+(?:[.,]\d+)?)\s*(minutos?|mins?|horas?|h)\b/iu,
+      connectors:/^(?:y\s+luego|luego|despu[eé]s|seguido\s+de)\b\s*/iu, prefix:/^(?:(?:una?|habr[aá]|mantener|pasar\s+a)\s+)+/iu,
+      weather:/^(?:(lluvias?\s+(?:intensas?|fuertes?|torrenciales?)|tormentas?|llueve\s+fuerte)|(lluvias?\s+(?:ligeras?|leves?|d[eé]biles?)|llovizna)|(sin\s+lluvia|deja\s+de\s+llover|tiempo\s+seco)|(lluvias?(?:\s+moderadas?)?|llueve))\b/iu,
+      weatherHint:/\b(?:lluvias?|llueve|llovizna|tormentas?)\b/iu,durationHint:/^(?:por\b|durante\b|[+-]?\d)/iu
+    },
+    ru:{
+      after:/(?:через|спустя)\s+(\d+(?:[.,]\d+)?)\s*(минут\p{L}*|мин|час\p{L}*|ч)(?!\p{L})/giu,
+      duration:/^(?:(?:на|в\s+течение)\s+)?(\d+(?:[.,]\d+)?)\s*(минут\p{L}*|мин|час\p{L}*|ч)(?!\p{L})/iu,
+      connectors:/^(?:и\s+затем|затем|потом|после\s+этого)(?!\p{L})\s*/iu,prefix:/^(?:(?:пойд[её]т|начн[её]тся|будет|останется)\s+)+/iu,
+      weather:/^(?:(лив(?:ень|ня)|сильный\s+дождь|гроза)|(слабый\s+дождь|небольшой\s+дождь|морось)|(без\s+дождя|дождь\s+прекратится|сухо)|(умеренный\s+дождь|дождь))(?!\p{L})/iu,
+      weatherHint:/(?:дожд\p{L}*|ливень|гроза|морось)/iu,durationHint:/^(?:на\s|в\s+течение\s|[+-]?\d)/iu
+    },
+    ar:{
+      after:/بعد\s+(\d+(?:[.,]\d+)?)\s*(دقيق\p{L}*|دقائق|ساع\p{L}*)(?!\p{L})/giu,
+      duration:/^(?:لمدة\s+)?(\d+(?:[.,]\d+)?)\s*(دقيق\p{L}*|دقائق|ساع\p{L}*)(?!\p{L})/iu,
+      connectors:/^(?:ثم|وبعدها|بعد\s+ذلك)(?!\p{L})\s*/iu,prefix:/^(?:(?:تهطل|يهطل|سوف|يستمر|تستمر|يتحول\s+إلى)\s+)+/iu,
+      weather:/^(?:(أمطار\s+غزيرة|مطر\s+غزير|عاصفة)|(أمطار\s+خفيفة|مطر\s+خفيف|رذاذ)|(بدون\s+مطر|بلا\s+مطر|يتوقف\s+المطر)|(أمطار\s+معتدلة|مطر\s+معتدل|أمطار|مطر))(?!\p{L})/iu,
+      weatherHint:/(?:مطر|أمطار|عاصفة|رذاذ)/iu,durationHint:/^(?:لمدة\s|[+-]?\d)/iu
+    }
+  };
+  const hours=/^(?:小时|小時|钟头|鐘頭|h|hour|hr|heure|hora|час|ч|ساع)/iu;
+  const marks=/^[\s,，、:：،;；.!?。！？]+/u;
+  const edgeMarks=/^[\s,，、:：،;；.!?。！？]+|[\s,，、:：،;；.!?。！？]+$/gu;
+  const bad=()=>Object.assign(new Error('Unsupported timed rain command. Use minutes or hours within the two-hour simulation.'),{code:'weatherSchedule'});
+
+  function toSeconds(number,unit){
+    let value;
+    if(/^\d+(?:[.,]\d+)?$/.test(number)) value=Number(number.replace(',','.'));
+    else if(number==='半') value=.5;
+    else if(number==='a'||number==='an') value=1;
+    else if(/^[a-z -]+$/i.test(number)) value=number.split(/[- ]+/).reduce((sum,word)=>sum+enWords[word.toLowerCase()],0);
+    else {
+      const digits='零一二三四五六七八九';
+      let current=0;
+      value=0;
+      for(const ch of number) {
+        if(ch==='十'||ch==='百') {
+          value+=(current||1)*(ch==='十'?10:100);
+          current=0;
+        } else current=ch==='〇'?0:'两兩'.includes(ch)?2:digits.indexOf(ch);
+      }
+      value+=current;
+    }
+    const seconds=value*(hours.test(unit)?3600:60);
+    if(!Number.isFinite(seconds)||seconds<0||Math.abs(seconds-Math.round(seconds))>1e-7||seconds>=limit) throw bad();
+    return Math.round(seconds);
+  }
+
+  function parse(source,language) {
+    if(typeof source!=='string') return null;
+    // These substitutions preserve UTF-16 length for the remaining command.
+    const text=source.replace(/[０-９٠-٩۰-۹]/g,ch=>String(ch.charCodeAt(0)&15))
+      .replace(/[．]/g,'.').replace(/[＋]/g,'+').replace(/[－]/g,'-');
+    const choices=[...new Set([language,/[\u3400-\u9fff]/u.test(text)?'zh':'en','en','zh'])].filter(key=>configs[key]);
+    for(const lang of choices) {
+      const {after,duration,connectors,prefix,weather,weatherHint,durationHint}=configs[lang];
+      for(const delayed of text.matchAll(after)) {
+        const headEnd=delayed.index+delayed[0].length;
+        const tail=text.slice(headEnd);
+        let consumed=0;
+        const next=pattern=>{
+          const found=pattern.exec(tail.slice(consumed));
+          if(found) consumed+=found[0].length;
+          return found;
+        };
+        const readWeather=()=>{
+          next(marks);
+          next(prefix);
+          const result=next(weather);
+          return result?[1,.25,0,.5][result.slice(1).findIndex(part=>part!==undefined)]:undefined;
+        };
+        let intensity=readWeather();
+        if(intensity===undefined) {
+          // Another dated instruction, such as "in 30 minutes, add buses", is not rain.
+          const clause=tail.split(/[.!?。！？;；]/u,1)[0];
+          if(weatherHint.test(clause)) throw bad();
+          continue;
+        }
+        let at=toSeconds(delayed[1]||delayed[3],delayed[2]||delayed[4]);
+        const plan=[];
+        for(;;) {
+          plan.push({at,intensity});
+          const phaseEnd=consumed;
+          next(marks);
+          const span=next(duration);
+          if(span){
+            const length=toSeconds(span[1],span[2]);
+            if(length<=0||at+length>=limit||plan.length>=maxTransitions) throw bad();
+            at+=length;
+            const spanEnd=consumed;
+            next(marks);
+            if(next(connectors)){
+              const to=readWeather();
+              if(to===undefined) {
+                const nextClause=tail.slice(consumed).split(/[.!?。！？;；]/u,1)[0];
+                if(!nextClause.trim()||weatherHint.test(nextClause)) throw bad();
+                // Leave a subsequent non-weather instruction intact.
+                consumed=spanEnd;
+                plan.push({at,intensity:null});
+                break;
+              }
+              intensity=to;
+              continue;
+            }
+            consumed=spanEnd;
+            plan.push({at,intensity:null});
+            break;
+          }
+          if(durationHint.test(tail.slice(consumed))) throw bad();
+          if(next(connectors)&&readWeather()!==undefined) throw bad();
+          consumed=phaseEnd;
+          break;
+        }
+        const prefixText=source.slice(0,delayed.index).replace(edgeMarks,'');
+        const suffixText=source.slice(headEnd+consumed).replace(edgeMarks,'');
+        if([...suffixText.matchAll(after)].some(item=>weatherHint.test(suffixText.slice(item.index+item[0].length).split(/[.!?。！？;；]/u,1)[0]))) throw bad();
+        return {plan,rest:[prefixText,suffixText].filter(Boolean).join('; ')};
+      }
+    }
+    return null;
+  }
+
+  return {parse};
+})();
+if (typeof module !== 'undefined') module.exports=CityRainInput;
+</script>
+<script>
+'use strict';
+
 const CityEngine = (() => {
   const venue=typeof module === 'undefined' ? CityVenue : require('./venue.js');
+  const rain=typeof module === 'undefined' ? CityRain : require('./rain.js');
   const stations=venue.stops;
   const walkSpeed=1.34;
   const shuttleSpeed=8.3;
   const turnaround=22;
   const defaults = {people:600, start:22*3600, rain:true, metro:false, capacity:24, fleet:[3,1,1]};
-  const limit = 7200;
+  const limit = rain.limit;
   class InputError extends Error {
     constructor(code) {
       super(code);
@@ -396,7 +651,7 @@ const CityEngine = (() => {
     if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
         config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
         config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
-        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean') {
+        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config)) {
       throw new InputError('range');
     }
     return config;
@@ -418,8 +673,18 @@ const CityEngine = (() => {
       config.start = ((pm && hour < 12 ? hour + 12 : am && hour === 12 ? 0 : hour) * 60 + minute) * 60;
       matched = true;
     }
-    if (/(?:不再?下雨|没下雨|雨停|晴天|晴朗|no rain|clear skies|dry weather|rain stops)/.test(text)) {config.rain = false; matched = true;}
-    else if (/下雨|降雨|暴雨|\brain(?:ing|y|fall)?\b/.test(text)) {config.rain = true; matched = true;}
+    let intensity;
+    if (/(?:不再?下雨|没下雨|无雨|雨停|晴天|晴朗|no rain|clear skies|dry weather|rain stops)/.test(text)) intensity=0;
+    else if (/暴雨|大雨|heavy rain|downpour|rainstorm/.test(text)) intensity=1;
+    else if (/小雨|毛毛雨|light rain|drizzle/.test(text)) intensity=rain.light;
+    else if (/下雨|降雨|\brain(?:ing|y|fall)?\b/.test(text)) intensity=rain.regular;
+    if(intensity!==undefined){
+      config.rain=intensity>0;
+      if(intensity===0 || intensity===rain.regular) delete config.rainIntensity;
+      else config.rainIntensity=intensity;
+      delete config.rainPlan;
+      matched=true;
+    }
     if (/(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,20}(?:关闭|停运|停用|closed|shut|suspend)/.test(text)) {config.metro = false; matched = true;}
     else if (/(?:开放|恢复|重开|open|reopen)[^，。,.；;]{0,12}(?:地铁|go (?:train|station)|exhibition go|metro|subway)|(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,18}(?:开放|恢复|重开|\bopen\b|reopen)/.test(text)) {config.metro = true; matched = true;}
     if (kind === 'scenario') {
@@ -488,21 +753,39 @@ const CityEngine = (() => {
   }
   function simulate(config, people, site=venue) {
     people ??= population(config.people,site);
-    const traffic = config.rain ? 1.23 : 1;
+    const weather=rain.create(config);
     const agents = people.map(p => {
       const stop = config.metro && p.metro ? 3 : p.stop;
       const route=site.walks[p.exit][stop];
       const walk=route.metres/walkSpeed;
-      return {...p, stop, route, arrival:p.start+Math.max(1,Math.round((walk+p.jitter)*traffic)), boarded:null};
+      return {...p,stop,route,arrival:Math.max(p.start+1,Math.round(weather.advance(p.start,walk+p.jitter))),boarded:null};
     });
     const arrivals = stations.map((_, i) => agents.filter(p=>p.stop===i).sort((a,b)=>a.arrival-b.arrival || a.id-b.id));
-    const buses = stations.flatMap((station,i) => {
+    // Integrate progress over each weather segment instead of picking the
+    // weather at departure. Precompute stops so boarding stays deterministic.
+    const departures=new Map();
+    const buses=stations.flatMap((_,i)=>{
       const route=site.shuttles[i];
-      const drive=Math.max(1,Math.round(route.metres/shuttleSpeed*traffic));
-      const loop=drive+turnaround;
-      const first=Math.round(drive/2);
-      const count = config.fleet[i];
-      return Array.from({length:count}, (_,j)=>({stop:i,index:j,first:first+Math.round(j*loop/count),loop,drive,route}));
+      const dryDrive=route.metres/shuttleSpeed;
+      const baseDrive=Math.max(1,Math.round(dryDrive*(1+.46*weather.at(-1))));
+      const loop=baseDrive+turnaround;
+      const count=config.fleet[i];
+      return Array.from({length:count},(_,j)=>{
+        const bus={stop:i,route,trips:[]};
+        const nominal=Math.round(baseDrive/2)+Math.round(j*loop/count);
+        let start=nominal-baseDrive;
+        // The lead buses are already on the circuit when the clock begins.
+        // Use their rounded dry-equivalent approach to preserve the constant-weather model.
+        let arrive=Math.max(start+1,Math.round(weather.advance(start,baseDrive/(1+.46*weather.at(-1)))));
+        while(arrive<=limit){
+          bus.trips.push({start,arrive});
+          if(!departures.has(arrive)) departures.set(arrive,[]);
+          departures.get(arrive).push(bus);
+          start=arrive+turnaround;
+          arrive=Math.max(start+1,Math.round(weather.advance(start,dryDrive)));
+        }
+        return bus;
+      });
     });
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
@@ -522,8 +805,7 @@ const CityEngine = (() => {
           waiting[i].push(arrivals[i][cursor[i]++]);
         }
       }
-      for (const bus of buses) {
-        if (t < bus.first || (t-bus.first)%bus.loop !== 0) continue;
+      for (const bus of departures.get(t) || []) {
         const boarding = waiting[bus.stop].splice(0,config.capacity);
         boarding.forEach(p=>{p.boarded=t;});
         boardTotal += boarding.length;
@@ -535,7 +817,7 @@ const CityEngine = (() => {
         return line.length;
       });
       frames.push({queues, boarded:boardTotal, metro:metroTotal});
-      if (t>=finalArrival && (boardTotal+metroTotal===agents.length ||
+      if (t>=Math.max(finalArrival,weather.end) && (boardTotal+metroTotal===agents.length ||
           waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
     }
     const duration = frames.length-1;
@@ -545,13 +827,13 @@ const CityEngine = (() => {
       : null);
     const shuttleDemand = agents.length-metroRiders.length;
     const remaining = shuttleDemand-boardTotal;
-    return {config, agents, buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
+    return {config, weather, agents, buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
       peakTotal:Math.max(...frames.map(frame=>frame.queues.reduce((a,b)=>a+b,0)))};
   }
   function nextBus(run,index,time) {
-    const times = run.buses.filter(bus=>bus.stop===index).map(bus=>
-      time<=bus.first ? bus.first : bus.first+Math.ceil((time-bus.first)/bus.loop)*bus.loop);
+    const times=run.buses.filter(bus=>bus.stop===index).map(bus=>bus.trips.find(trip=>trip.arrive>=time)?.arrive)
+      .filter(t=>t!==undefined);
     return times.length ? Math.min(...times) : null;
   }
   return {stations, defaults, InputError, parse, validate, population, simulate, nextBus};
@@ -564,6 +846,7 @@ if (typeof module !== 'undefined') module.exports=CityEngine;
 const CityI18n = (() => {
   const locales = {
     en: {
+      rainIntensity:"Starting rain", rainDry:"No rain", rainHeavy:"Heavy rain", rainLight:"Light rain", rainRegular:"Rain", rainHint:"Drag anywhere to adjust the starting rain in both scenarios. Timed changes still run.", rainTry:"Try a timed command", rainFromText:"Use text weather", rainExample:"In 30 minutes, heavy rain for 10 minutes, then light rain", weatherSchedule:"Use a timed instruction such as “In 30 minutes, heavy rain for 10 minutes, then light rain.” Keep changes within two simulated hours.", rainOffset:"+{time}",
       city:'City', cityNote:'One venue district per city · Switching cities resets the comparison', citySource:'Venue and transit reference',
       venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Assigned: {people} · Walk: {walk} · Shuttle loop: {loop}',
       title:'Simulate a city in one sentence', punctuation:'.', subtitle:'Describe an event, change one condition, and see how the same city responds.',
@@ -600,6 +883,7 @@ const CityI18n = (() => {
       timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
+      rainIntensity:"开场雨势", rainDry:"无雨", rainHeavy:"暴雨", rainLight:"小雨", rainRegular:"中雨", rainHint:"拖动可调两边的开场雨势，之后的天气变化仍按指令执行。", rainTry:"试试定时天气", rainFromText:"按文本设定", rainExample:"30分钟后下暴雨维持10分钟，然后保持小雨", weatherSchedule:"请输入类似「30分钟后下暴雨维持10分钟，然后保持小雨」的指令。天气变化需在模拟开始后的两小时内。", rainOffset:"+{time}",
       city:'选择城市', cityNote:'每座城市取一个活动街区 · 切换城市会重置对比', citySource:'场馆与交通参考资料',
       venueName:'多伦多 · {site}', metres:'{n} 米', metreRange:'{min}–{max} 米', kilometres:'{n} 公里', routeDetails:'分配 {people} · 步行 {walk} · 车辆环线 {loop}',
       title:'一句话，模拟一座城市', punctuation:'。', subtitle:'用一句话设定突发状况，再改变一个条件，看看同一座城会发生什么。',
@@ -636,6 +920,7 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
+      rainIntensity:"Pluie au départ", rainDry:"Pas de pluie", rainHeavy:"Fortes pluies", rainLight:"Pluie légère", rainRegular:"Pluie", rainHint:"Glissez pour régler la pluie initiale dans les deux scénarios. Les changements programmés sont conservés.", rainTry:"Essayer une commande", rainFromText:"Suivre le texte", rainExample:"Dans 30 minutes, fortes pluies pendant 10 minutes, puis pluie légère", weatherSchedule:"Essayez « Dans 30 minutes, fortes pluies pendant 10 minutes, puis pluie légère ». Limitez les changements aux deux premières heures.", rainOffset:"+{time}",
       city:'Ville', cityNote:'Un quartier par ville · Changer de ville réinitialise la comparaison', citySource:'Sources sur le lieu et les transports',
       venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Affectation : {people} · Marche : {walk} · Circuit : {loop}',
       title:'Simulez une ville en une phrase', punctuation:'.', subtitle:'Décrivez un événement, changez une condition et observez la réaction de la même ville.',
@@ -672,6 +957,7 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
+      rainIntensity:"Lluvia inicial", rainDry:"Sin lluvia", rainHeavy:"Lluvia intensa", rainLight:"Lluvia ligera", rainRegular:"Lluvia", rainHint:"Desliza para ajustar la lluvia inicial de ambos escenarios. Los cambios programados se conservan.", rainTry:"Probar una instrucción", rainFromText:"Usar el texto", rainExample:"En 30 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera", weatherSchedule:"Prueba «En 30 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera». Los cambios deben ocurrir durante las dos primeras horas.", rainOffset:"+{time}",
       city:'Ciudad', cityNote:'Un barrio por ciudad · Cambiar de ciudad reinicia la comparación', citySource:'Referencia del recinto y el transporte',
       venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Asignación: {people} · A pie: {walk} · Circuito: {loop}',
       title:'Simula una ciudad en una frase', punctuation:'.', subtitle:'Describe un evento, cambia una condición y observa cómo responde la misma ciudad.',
@@ -708,6 +994,7 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
+      rainIntensity:"Дождь в начале", rainDry:"Без дождя", rainHeavy:"Ливень", rainLight:"Слабый дождь", rainRegular:"Дождь", rainHint:"Перетащите ползунок, чтобы изменить дождь в начале обоих сценариев. Изменения по расписанию сохраняются.", rainTry:"Пример расписания", rainFromText:"По тексту", rainExample:"Через 30 минут ливень на 10 минут, затем слабый дождь", weatherSchedule:"Пример: «Через 30 минут ливень на 10 минут, затем слабый дождь». Изменения должны быть в пределах первых двух часов.", rainOffset:"+{time}",
       city:'Город', cityNote:'Один район на город · Смена города сбрасывает сравнение', citySource:'Источник о площадке и транспорте',
       venueName:'{site} · Торонто', metres:'{n} м', metreRange:'{min}–{max} м', kilometres:'{n} км', routeDetails:'Назначено: {people} · Пешком: {walk} · Кольцевой маршрут: {loop}',
       title:'Смоделируйте город одной фразой', punctuation:'.', subtitle:'Опишите событие, измените одно условие и посмотрите, как отреагирует тот же город.',
@@ -744,6 +1031,7 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      rainIntensity:"المطر عند البداية", rainDry:"بلا مطر", rainHeavy:"أمطار غزيرة", rainLight:"أمطار خفيفة", rainRegular:"أمطار", rainHint:"حرّك المؤشر لضبط المطر عند بداية السيناريوهين. تبقى تغيّرات الطقس المجدولة سارية.", rainTry:"جرّب أمرًا موقّتًا", rainFromText:"اتّبع النص", rainExample:"بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة", weatherSchedule:"جرّب «بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة». يجب أن تكون التغيّرات خلال أول ساعتين.", rainOffset:"+{time}",
       city:'المدينة', cityNote:'حي واحد لكل مدينة · تغيير المدينة يعيد ضبط المقارنة', citySource:'مرجع الموقع والنقل',
       venueName:'{site} · تورونتو', metres:'{n} م', metreRange:'{min}–{max} م', kilometres:'{n} كم', routeDetails:'المخصصون: {people} · المشي: {walk} · مسار الحافلة: {loop}',
       title:'حاكِ مدينة بجملة واحدة', punctuation:'.', subtitle:'صِف حدثًا، وغيّر شرطًا واحدًا، وشاهد كيف تتغير حركة المدينة نفسها.',
@@ -1097,7 +1385,7 @@ class CityMap {
         const row=queues[p.stop]++;
         x=end[0]-9-(row%12)*3.6; y=end[1]+10+Math.floor(row/12)*3.4;
       } else {
-        const progress=(time-p.start)/(p.arrival-p.start);
+        const progress=run.weather.progress(p.start,p.arrival,time);
         [x,y]=this.routePosition(p.route,progress);
         x+=((p.id%13)-6)*.85; y+=((p.jitter%11)-5)*.9;
       }
@@ -1107,9 +1395,8 @@ class CityMap {
     }
     ctx.globalAlpha=1;
     run.buses.forEach(bus=>{
-      const elapsed=time-bus.first;
-      const progress=elapsed<0 ? 1+elapsed/bus.drive :
-        (elapsed%bus.loop-(bus.loop-bus.drive))/bus.drive;
+      const trip=bus.trips.find(leg=>leg.arrive>time);
+      const progress=trip ? run.weather.progress(trip.start,trip.arrive,time) : 1;
       const [x,y,dx,dy]=this.routePosition(bus.route,progress);
       const [sx,sy]=this.project(x,y,4),[tx,ty]=this.project(x+dx,y+dy,4);
       ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.atan2(ty-sy,tx-sx));
@@ -1119,11 +1406,16 @@ class CityMap {
       ctx.shadowBlur=0;ctx.fillStyle='#24475b';ctx.fillRect(width*.09,-2,width*.20,4);
       ctx.fillStyle='#ecfff3';ctx.fillRect(width*.42,-2,2,4);ctx.restore();
     });
-    if(run.config.rain){
-      ctx.strokeStyle='#88bafd29';ctx.lineWidth=.8;ctx.beginPath();
-      for(let i=0;i<74;i++){
-        const x=(i*73.117+time*1.43)%this.width,y=(i*34.443+time*4.8)%this.height;
-        ctx.moveTo(x,y);ctx.lineTo(x-4,y+9);
+    const level=run.weather.at(time);
+    if(level>0){
+      ctx.strokeStyle='rgba(136,186,253,'+(.08+level*.23)+')';
+      ctx.lineWidth=.6+level*.55;ctx.beginPath();
+      const count=Math.ceil((12+this.width*.17)*level);
+      const length=4+level*11;
+      for(let i=0;i<count;i++){
+        const x=(i*73.117+time*(1.2+level*1.3))%this.width;
+        const y=(i*34.443+time*(3+level*6))%this.height;
+        ctx.moveTo(x,y);ctx.lineTo(x-length*.42,y+length);
       }
       ctx.stroke();
     }
@@ -1149,7 +1441,11 @@ try {
   else if(Object.hasOwn(CityVenues.all,saved)) city=saved;
 } catch {}
 let venue = CityVenues.all[city];
-let config = CityEngine.defaults;
+let scenarioSource=CityEngine.defaults;
+let comparisonSource=null;
+let rainOverride=null;
+let rainFrame=0;
+let config = scenarioSource;
 let people = CityEngine.population(config.people,venue);
 let baseline = CityEngine.simulate(config,people,venue);
 let variant = null;
@@ -1160,8 +1456,10 @@ let playing = false;
 let lastTick = 0;
 let frameRequest = 0;
 let llmEnabled = false;
-let feedback = {prefix:'A',config};
+let feedback = {prefix:'A'};
 let numbers = new Intl.NumberFormat(language);
+const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
+let percentages=percentFormat(language);
 const context=site=>({
   site:language==='zh' ? site.siteZh || site.siteName : site.siteName,
   rail:language==='zh' ? site.railZh || site.railName : site.railName
@@ -1213,11 +1511,36 @@ function clock(seconds) {
 function duration(seconds) {
   return msg('minutes',{m:numbers.format(Math.floor(seconds/60)),s:numbers.format(seconds%60)});
 }
+function weatherLabel(level) {
+  return level===0 ? msg('rainDry') : '☂ '+percentages.format(level);
+}
+function phaseLabel(level) {
+  return level===0 ? msg('rainDry') : level===1 ? msg('rainHeavy') :
+    level===CityRain.light ? msg('rainLight') : level===CityRain.regular ? msg('rainRegular') : weatherLabel(level);
+}
+const effectiveConfig=source=>rainOverride===null ? source : CityRain.withIntensity(source,rainOverride);
+function renderRainControl() {
+  const level=rainOverride ?? CityRain.initial(scenarioSource);
+  const input=$('rain-intensity');
+  if(Math.abs(Number(input.value)-level*100)>1e-8) input.value=String(level*100);
+  input.style.setProperty('--rain-fill',level*100+'%');
+  const label=percentages.format(level);
+  $('rain-value').value=label;
+  input.setAttribute('aria-valuetext',label+(level===0?' · '+msg('rainDry'):level===1?' · '+msg('rainHeavy'):''));
+  $('rain-follow').disabled=rainOverride===null;
+  const active=[baseline,variant].filter(Boolean);
+  const lines=active.flatMap((run,j)=>!run.config.rainPlan?.length ? [] :
+    [msg(j?'adjusted':'original')+': '+run.config.rainPlan.map(change=>
+      msg('rainOffset',{time:duration(change.at)})+' → '+phaseLabel(change.intensity ?? CityRain.initial(run.config))).join(' · ')]);
+  $('rain-schedule').hidden=!lines.length;
+  $('rain-schedule').textContent=lines.join(' | ');
+}
 function renderFeedback() {
-  const {error, prefix, parsed, config, detail, sourceLanguage}=feedback;
+  const {error, prefix, parsed, detail, sourceLanguage}=feedback;
+  const current=prefix==='B' && variant ? variant.config : config;
   $('feedback').textContent=error
     ? (language===sourceLanguage && detail ? detail : msg(error))
-    : prefix+' / '+configSummary(config)+(parsed?' · '+msg('llm'):'');
+    : prefix+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
   $('feedback').classList.toggle('error',Boolean(error));
 }
 function createCard(run,index) {
@@ -1228,7 +1551,7 @@ function createCard(run,index) {
   element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues"></div><div class="inspector" hidden></div>';
   element.querySelector('canvas').setAttribute('aria-label',msg('canvas',{name}));
   element.querySelector('.map-badge').textContent=(index?'B / ':'A / ')+name;
-  element.querySelector('.weather').textContent=run.config.rain?'☂ '+msg('rain'):'☼ '+msg('clear');
+  const weather=element.querySelector('.weather');
   const viewport=element.querySelector('.map-viewport');
   const queues=element.querySelector('.queues');
   queues.setAttribute('aria-label',msg('queues'));
@@ -1248,7 +1571,7 @@ function createCard(run,index) {
   });
   mapRegion.append(element);
   const map=new CityMap(element.querySelector('canvas'),pins,venue);
-  return {element,map,run,inspector:element.querySelector('.inspector'),queueButtons,pins};
+  return {element,map,run,weather,inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
   mapRegion.replaceChildren();
@@ -1256,6 +1579,7 @@ function rebuild() {
   cards=[createCard(baseline,0)];
   if(variant) cards.push(createCard(variant,1));
   transport.timeline.max=Math.max(1,endTime());
+  renderRainControl();
   renderMetrics();
   render();
 }
@@ -1302,7 +1626,10 @@ function render() {
   $('live-dot').classList.toggle('active',playing);
   for(const card of cards){
     const frame=card.run.frames[Math.min(card.run.duration,t)];
-    card.map.draw(card.run,Math.min(time,card.run.duration),msg('metroClosed'),selected);
+    // Weather is shown on the shared clock, even when one queue clears early.
+    const label=weatherLabel(card.run.weather.at(time));
+    if(card.weather.textContent!==label) card.weather.textContent=label;
+    card.map.draw(card.run,time,msg('metroClosed'),selected);
     frame.queues.forEach((count,i)=>{
       for(const button of [card.queueButtons[i],card.pins[i]]){
         button.lastElementChild.textContent=countLabel(count);
@@ -1365,15 +1692,20 @@ function setPlaying(active) {
 }
 function configSummary(c) {
   return msg('summary',{
-    people:countLabel(c.people),weather:msg(c.rain?'rain':'clear'),metro:msg(c.metro?'metroOpen':'metroClosed'),
+    people:countLabel(c.people),weather:weatherLabel(CityRain.initial(c)),metro:msg(c.metro?'metroOpen':'metroClosed'),
     fleet:c.fleet.map(n=>numbers.format(n)).join(' / '),
     stops:CityEngine.stations.map(station=>msg(station.id)).join(' / ')
   });
 }
 async function parseInput(text,kind,base) {
-  if(llmEnabled){
+  const schedule=CityRainInput.parse(text,language);
+  const rest=schedule ? schedule.rest.trim() : text;
+  let next;
+  if(schedule && !/[\p{L}\p{N}]/u.test(rest)){
+    next={...base,fleet:[...base.fleet]};
+  } else if(llmEnabled){
     const response=await fetch('/api/parse',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,kind,base,language}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:rest,kind,base,language}),
       signal:AbortSignal.timeout(16000)
     });
     const payload=await response.json();
@@ -1382,9 +1714,27 @@ async function parseInput(text,kind,base) {
       if(payload.code==='unsupported' && typeof payload.error==='string') error.detail=payload.error;
       throw error;
     }
-    return CityEngine.validate(payload.config);
+    next=payload.config;
+    if(base.rainPlan && CityRain.initial(base)===CityRain.initial(next)) next.rainPlan=base.rainPlan;
+  } else {
+    next=CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(rest,venue),language),kind,base);
   }
-  return CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(text,venue),language),kind,base);
+  if(schedule) next.rainPlan=schedule.plan;
+  return CityEngine.validate(next);
+}
+function refreshRain(){
+  rainFrame=0;
+  config=effectiveConfig(scenarioSource);
+  baseline=CityEngine.simulate(config,people,venue);
+  if(comparisonSource) variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
+  cards[0].run=baseline;
+  if(variant) cards[1].run=variant;
+  time=Math.min(time,endTime());
+  transport.timeline.max=Math.max(1,endTime());
+  renderRainControl();
+  renderMetrics();
+  renderFeedback();
+  render();
 }
 async function submit(event,kind) {
   event.preventDefault();
@@ -1396,23 +1746,26 @@ async function submit(event,kind) {
     const isScenario=kind==='scenario';
     const input=$(kind).value.trim();
     if(!input) throw new CityEngine.InputError('empty');
-    const next=await parseInput(input,kind,isScenario?CityEngine.defaults:config);
+    const next=await parseInput(input,kind,isScenario?CityEngine.defaults:scenarioSource);
     if(isScenario){
-      config=next;
+      scenarioSource=next;
+      config=effectiveConfig(scenarioSource);
+      comparisonSource=null;
       people=CityEngine.population(config.people,venue);
       baseline=CityEngine.simulate(config,people,venue);
       variant=null;
     } else {
       if(next.people!==config.people || next.start!==config.start) throw new CityEngine.InputError('sameOrigin');
-      variant=CityEngine.simulate(next,people,venue);
+      comparisonSource=next;
+      variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
     }
     time=0;
     rebuild();
     setPlaying(true);
-    feedback={prefix:isScenario?'A':'B',config:next,parsed:llmEnabled};
+    feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
     renderFeedback();
   } catch(error) {
-    const code=error instanceof CityEngine.InputError ? error.code : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
+    const code=error instanceof CityEngine.InputError || error.code==='weatherSchedule' ? error.code : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
     feedback={error:code,
       detail:error.detail,sourceLanguage:language};
     renderFeedback();
@@ -1433,10 +1786,25 @@ transport.timeline.addEventListener('input',()=>{
   time=Number(transport.timeline.value);setPlaying(false);
 });
 transport.speed.addEventListener('change',()=>{lastTick=0;});
+$('rain-intensity').addEventListener('input',event=>{
+  rainOverride=Number(event.target.value)/100;
+  renderRainControl();
+  if(!rainFrame) rainFrame=requestAnimationFrame(refreshRain);
+});
+$('rain-follow').addEventListener('click',()=>{
+  if(rainFrame) cancelAnimationFrame(rainFrame);
+  rainOverride=null;
+  refreshRain();
+});
+$('rain-example').addEventListener('click',()=>{
+  $('intervention').value=msg('rainExample');
+  $('intervention').focus();
+});
 $('language').addEventListener('change',event=>{
   const previous=language;
   language=event.target.value;
   numbers=new Intl.NumberFormat(language);
+  percentages=percentFormat(language);
   try {localStorage.setItem('citybranch-language',language);} catch {}
   localizePage(previous);
   rebuild();
@@ -1460,8 +1828,9 @@ $('city').addEventListener('change',event=>{
   time=0;
   people=CityEngine.population(config.people,venue);
   baseline=CityEngine.simulate(config,people,venue);
+  comparisonSource=null;
   variant=null;
-  feedback={prefix:'A',config};
+  feedback={prefix:'A'};
   localizePage(language,previous);
   rebuild();
   renderFeedback();

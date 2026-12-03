@@ -3,6 +3,7 @@
 const CityI18n = (() => {
   const locales = {
     en: {
+      rainIntensity:"Starting rain", rainDry:"No rain", rainHeavy:"Heavy rain", rainLight:"Light rain", rainRegular:"Rain", rainHint:"Drag anywhere to adjust the starting rain in both scenarios. Timed changes still run.", rainTry:"Try a timed command", rainFromText:"Use text weather", rainExample:"In 30 minutes, heavy rain for 10 minutes, then light rain", weatherSchedule:"Use a timed instruction such as “In 30 minutes, heavy rain for 10 minutes, then light rain.” Keep changes within two simulated hours.", rainOffset:"+{time}",
       city:'City', cityNote:'One venue district per city · Switching cities resets the comparison', citySource:'Venue and transit reference',
       venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Assigned: {people} · Walk: {walk} · Shuttle loop: {loop}',
       title:'Simulate a city in one sentence', punctuation:'.', subtitle:'Describe an event, change one condition, and see how the same city responds.',
@@ -39,6 +40,7 @@ const CityI18n = (() => {
       timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
+      rainIntensity:"开场雨势", rainDry:"无雨", rainHeavy:"暴雨", rainLight:"小雨", rainRegular:"中雨", rainHint:"拖动可调两边的开场雨势，之后的天气变化仍按指令执行。", rainTry:"试试定时天气", rainFromText:"按文本设定", rainExample:"30分钟后下暴雨维持10分钟，然后保持小雨", weatherSchedule:"请输入类似「30分钟后下暴雨维持10分钟，然后保持小雨」的指令。天气变化需在模拟开始后的两小时内。", rainOffset:"+{time}",
       city:'选择城市', cityNote:'每座城市取一个活动街区 · 切换城市会重置对比', citySource:'场馆与交通参考资料',
       venueName:'多伦多 · {site}', metres:'{n} 米', metreRange:'{min}–{max} 米', kilometres:'{n} 公里', routeDetails:'分配 {people} · 步行 {walk} · 车辆环线 {loop}',
       title:'一句话，模拟一座城市', punctuation:'。', subtitle:'用一句话设定突发状况，再改变一个条件，看看同一座城会发生什么。',
@@ -75,6 +77,7 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
+      rainIntensity:"Pluie au départ", rainDry:"Pas de pluie", rainHeavy:"Fortes pluies", rainLight:"Pluie légère", rainRegular:"Pluie", rainHint:"Glissez pour régler la pluie initiale dans les deux scénarios. Les changements programmés sont conservés.", rainTry:"Essayer une commande", rainFromText:"Suivre le texte", rainExample:"Dans 30 minutes, fortes pluies pendant 10 minutes, puis pluie légère", weatherSchedule:"Essayez « Dans 30 minutes, fortes pluies pendant 10 minutes, puis pluie légère ». Limitez les changements aux deux premières heures.", rainOffset:"+{time}",
       city:'Ville', cityNote:'Un quartier par ville · Changer de ville réinitialise la comparaison', citySource:'Sources sur le lieu et les transports',
       venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Affectation : {people} · Marche : {walk} · Circuit : {loop}',
       title:'Simulez une ville en une phrase', punctuation:'.', subtitle:'Décrivez un événement, changez une condition et observez la réaction de la même ville.',
@@ -111,6 +114,7 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
+      rainIntensity:"Lluvia inicial", rainDry:"Sin lluvia", rainHeavy:"Lluvia intensa", rainLight:"Lluvia ligera", rainRegular:"Lluvia", rainHint:"Desliza para ajustar la lluvia inicial de ambos escenarios. Los cambios programados se conservan.", rainTry:"Probar una instrucción", rainFromText:"Usar el texto", rainExample:"En 30 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera", weatherSchedule:"Prueba «En 30 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera». Los cambios deben ocurrir durante las dos primeras horas.", rainOffset:"+{time}",
       city:'Ciudad', cityNote:'Un barrio por ciudad · Cambiar de ciudad reinicia la comparación', citySource:'Referencia del recinto y el transporte',
       venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Asignación: {people} · A pie: {walk} · Circuito: {loop}',
       title:'Simula una ciudad en una frase', punctuation:'.', subtitle:'Describe un evento, cambia una condición y observa cómo responde la misma ciudad.',
@@ -147,6 +151,7 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
+      rainIntensity:"Дождь в начале", rainDry:"Без дождя", rainHeavy:"Ливень", rainLight:"Слабый дождь", rainRegular:"Дождь", rainHint:"Перетащите ползунок, чтобы изменить дождь в начале обоих сценариев. Изменения по расписанию сохраняются.", rainTry:"Пример расписания", rainFromText:"По тексту", rainExample:"Через 30 минут ливень на 10 минут, затем слабый дождь", weatherSchedule:"Пример: «Через 30 минут ливень на 10 минут, затем слабый дождь». Изменения должны быть в пределах первых двух часов.", rainOffset:"+{time}",
       city:'Город', cityNote:'Один район на город · Смена города сбрасывает сравнение', citySource:'Источник о площадке и транспорте',
       venueName:'{site} · Торонто', metres:'{n} м', metreRange:'{min}–{max} м', kilometres:'{n} км', routeDetails:'Назначено: {people} · Пешком: {walk} · Кольцевой маршрут: {loop}',
       title:'Смоделируйте город одной фразой', punctuation:'.', subtitle:'Опишите событие, измените одно условие и посмотрите, как отреагирует тот же город.',
@@ -183,6 +188,7 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      rainIntensity:"المطر عند البداية", rainDry:"بلا مطر", rainHeavy:"أمطار غزيرة", rainLight:"أمطار خفيفة", rainRegular:"أمطار", rainHint:"حرّك المؤشر لضبط المطر عند بداية السيناريوهين. تبقى تغيّرات الطقس المجدولة سارية.", rainTry:"جرّب أمرًا موقّتًا", rainFromText:"اتّبع النص", rainExample:"بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة", weatherSchedule:"جرّب «بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة». يجب أن تكون التغيّرات خلال أول ساعتين.", rainOffset:"+{time}",
       city:'المدينة', cityNote:'حي واحد لكل مدينة · تغيير المدينة يعيد ضبط المقارنة', citySource:'مرجع الموقع والنقل',
       venueName:'{site} · تورونتو', metres:'{n} م', metreRange:'{min}–{max} م', kilometres:'{n} كم', routeDetails:'المخصصون: {people} · المشي: {walk} · مسار الحافلة: {loop}',
       title:'حاكِ مدينة بجملة واحدة', punctuation:'.', subtitle:'صِف حدثًا، وغيّر شرطًا واحدًا، وشاهد كيف تتغير حركة المدينة نفسها.',

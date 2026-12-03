@@ -191,7 +191,7 @@ class CityMap {
         const row=queues[p.stop]++;
         x=end[0]-9-(row%12)*3.6; y=end[1]+10+Math.floor(row/12)*3.4;
       } else {
-        const progress=(time-p.start)/(p.arrival-p.start);
+        const progress=run.weather.progress(p.start,p.arrival,time);
         [x,y]=this.routePosition(p.route,progress);
         x+=((p.id%13)-6)*.85; y+=((p.jitter%11)-5)*.9;
       }
@@ -201,9 +201,8 @@ class CityMap {
     }
     ctx.globalAlpha=1;
     run.buses.forEach(bus=>{
-      const elapsed=time-bus.first;
-      const progress=elapsed<0 ? 1+elapsed/bus.drive :
-        (elapsed%bus.loop-(bus.loop-bus.drive))/bus.drive;
+      const trip=bus.trips.find(leg=>leg.arrive>time);
+      const progress=trip ? run.weather.progress(trip.start,trip.arrive,time) : 1;
       const [x,y,dx,dy]=this.routePosition(bus.route,progress);
       const [sx,sy]=this.project(x,y,4),[tx,ty]=this.project(x+dx,y+dy,4);
       ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.atan2(ty-sy,tx-sx));
@@ -213,11 +212,16 @@ class CityMap {
       ctx.shadowBlur=0;ctx.fillStyle='#24475b';ctx.fillRect(width*.09,-2,width*.20,4);
       ctx.fillStyle='#ecfff3';ctx.fillRect(width*.42,-2,2,4);ctx.restore();
     });
-    if(run.config.rain){
-      ctx.strokeStyle='#88bafd29';ctx.lineWidth=.8;ctx.beginPath();
-      for(let i=0;i<74;i++){
-        const x=(i*73.117+time*1.43)%this.width,y=(i*34.443+time*4.8)%this.height;
-        ctx.moveTo(x,y);ctx.lineTo(x-4,y+9);
+    const level=run.weather.at(time);
+    if(level>0){
+      ctx.strokeStyle='rgba(136,186,253,'+(.08+level*.23)+')';
+      ctx.lineWidth=.6+level*.55;ctx.beginPath();
+      const count=Math.ceil((12+this.width*.17)*level);
+      const length=4+level*11;
+      for(let i=0;i<count;i++){
+        const x=(i*73.117+time*(1.2+level*1.3))%this.width;
+        const y=(i*34.443+time*(3+level*6))%this.height;
+        ctx.moveTo(x,y);ctx.lineTo(x-length*.42,y+length);
       }
       ctx.stroke();
     }

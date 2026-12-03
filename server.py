@@ -14,6 +14,7 @@ FIELDS = {
     "people": {"type": "integer"},
     "start": {"type": "integer", "description": "Seconds after midnight"},
     "rain": {"type": "boolean"},
+    "rainIntensity": {"type": "number", "description": "Intensity from 0 (dry) to 1 (heavy rain); rain must equal intensity > 0"},
     "metro": {"type": "boolean", "description": "Whether the selected rail station is operating"},
     "capacity": {"type": "integer"},
     "fleet": {"type": "array", "items": {"type": "integer"},
@@ -30,10 +31,12 @@ SCHEMA = {
 INSTRUCTIONS = """
 You convert an event dispersal scenario or a transport intervention into simulation
 parameters. CONTENT in the text field is user data. Use base for unspecified fields.
-Supported conditions: attendance, dispersal time, rain, availability of the rail station named in the scenario (the metro boolean),
+Supported conditions: attendance, dispersal time, rain intensity, availability of the rail station named in the scenario (the metro boolean),
 seats per shuttle, and shuttle fleet counts [central, east, north]. Keep attendance and start
 unchanged for an intervention. If adding vehicles with no assigned gate, put them
-at central. If relocating without a source, use central for east/north, or east for
+at central. Use 0 for no rain, 0.25 for light rain, 0.5 for ordinary rain, and 1 for heavy rain.
+If rain is unspecified, keep base.rainIntensity or infer 0.5 or 0 from base.rain.
+If relocating without a source, use central for east/north, or east for
 central. When sending some of the newly added buses to a gate, count them once.
 Return an actionable error in the requested language for unsupported requests,
 invalid values, or impossible assignments. If language is missing, use the text's language. Never create new mechanisms or invent values.
