@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1017">
+<title>CityBranch · 一句话，模拟一座城市</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1017;--panel:#111923;--line:#263444;--muted:#a4b1c1;--soft:#7f92a7;--ink:#f2f6fb;--accent:#f2fb94;--blue:#9bbcff;--mint:#71e1c5;font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 48% -25%,#243848 0,transparent 53%),var(--bg);color:var(--ink)}button,textarea,select,input{font:inherit}button{cursor:pointer}button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.top{height:67px;display:flex;align-items:center;justify-content:space-between;padding:0 max(24px,calc((100% - 1280px)/2));border-bottom:1px solid #253241;background:#0c121baf}.brand{display:flex;align-items:center;gap:10px;font-size:20px;letter-spacing:-.04em}.logo{display:grid;place-items:center;width:34px;height:34px;background:var(--accent);color:#172314;border-radius:9px;font-size:25px}.brand-sub{font-size:13px;color:var(--muted);letter-spacing:0;margin-left:9px;padding-left:16px;border-left:1px solid #344150}.ghost,.icon-button{background:#17212c;color:var(--ink);border:1px solid #324252;border-radius:8px;padding:8px 11px}.ghost{font-size:14px}.ghost span{margin-left:5px;color:var(--accent)}main{width:min(1280px,100% - 48px);margin:auto}.hero{padding:32px 0 24px}.eyebrow{color:var(--accent);font:700 11px/1.2 ui-monospace,monospace;letter-spacing:.17em;display:flex;align-items:center;gap:8px}.eyebrow span{width:13px;height:1px;background:currentColor}h1{font-size:clamp(34px,5.4vw,65px);letter-spacing:-.07em;line-height:1.12;margin:10px 0 12px}h1 span{color:var(--accent)}.hero p{margin:0;color:var(--muted);font-size:16px;line-height:1.6}.commands{display:grid;grid-template-columns:1fr 1fr;gap:12px}.command{display:grid;grid-template-columns:1fr auto;gap:8px 12px;background:var(--panel);border:1px solid var(--line);padding:13px;border-radius:12px;align-items:end}.command label{grid-column:1/-1;display:flex;align-items:center;gap:9px;font-size:15px;font-weight:700}.command small{font:10px ui-monospace,monospace;color:var(--soft);letter-spacing:.12em}.step{font:700 12px ui-monospace,monospace;display:grid;place-items:center;width:23px;height:23px;border-radius:5px;background:#d6e3fb22;color:#c6d6f0}.intervention .step{background:#e2f18323;color:var(--accent)}textarea{display:block;width:100%;resize:vertical;min-height:57px;max-height:160px;padding:8px 10px;background:#0b121b;border:1px solid #2b3a4b;border-radius:7px;color:#e0e9f5;font-size:14px;line-height:1.35}.primary,.secondary{min-height:42px;padding:0 13px;border-radius:7px;font-weight:750;font-size:14px;white-space:nowrap}.primary{background:var(--accent);color:#1a2416;border:1px solid var(--accent)}.secondary{background:#26312c;color:var(--accent);border:1px solid #536047}.primary span,.secondary span{margin-right:4px}.primary:hover,.secondary:hover,.ghost:hover,.icon-button:hover,.play:hover{filter:brightness(1.18)}button:disabled{cursor:wait;opacity:.6}#feedback{min-height:17px;margin:6px 2px;font-size:12px;color:var(--muted)}#feedback.error{color:#ffb1a4}.workspace{background:#101823;border:1px solid #2d3c4e;border-radius:13px;overflow:hidden}.work-head,.transport,.results-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.work-head{padding:12px 15px}.work-title,.legend{display:flex;gap:10px;align-items:center}.work-title h2,.results-title h2{font-size:16px;margin:0}.live-dot{width:8px;height:8px;background:#92a7ba;border-radius:50%}.live-dot.active{background:var(--mint);box-shadow:0 0 11px var(--mint)}#run-status,.legend,.results-title span{color:var(--muted);font-size:12px}.legend span{display:flex;gap:5px;align-items:center;white-space:nowrap}.legend i{width:8px;height:8px;display:inline-block}.person{background:#ffe99b;border-radius:50%}.bus{background:var(--mint);border-radius:2px}.station{border:1px solid var(--blue);transform:rotate(45deg)}.maps{display:grid;grid-template-columns:minmax(0,1fr);border-block:1px solid #273548;background:#080e18}.maps.compare{grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#34465a}.map-card{min-width:0;background:#0a111d}.map-viewport{aspect-ratio:2.9;min-height:295px;position:relative;overflow:hidden;background:#0a111d}.compare .map-viewport{aspect-ratio:1.55;min-height:260px}.map-viewport canvas{width:100%;height:100%;display:block}.map-badge{position:absolute;top:13px;left:13px;padding:6px 9px;background:#101b2cde;border:1px solid #43596d;border-radius:6px;font-size:13px;font-weight:750;pointer-events:none}.map-card.variant .map-badge{border-color:#63917a;color:#b2f5d6}.weather{position:absolute;right:12px;top:14px;font:12px ui-monospace,monospace;color:#bfcee2;background:#0e1928da;border:1px solid #36495f;padding:6px 8px;border-radius:5px;pointer-events:none}.map-pin{position:absolute;transform:translate(-50%,-100%);padding:4px 7px;border-radius:5px;background:#152236ee;color:#e1ebfb;border:1px solid #57718b;font-size:12px;white-space:nowrap;box-shadow:0 3px 11px #0009}.map-pin strong{color:var(--accent);margin-left:5px;font:700 12px ui-monospace,monospace}.map-pin:hover,.map-pin[aria-pressed=true]{background:#344a5e;border-color:#bbd4ff}.queues{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#273548;border-top:1px solid #273548}.queue{background:#111c2b;color:var(--muted);text-align:left;border:0;padding:8px 11px;font-size:12px;display:flex;gap:6px;align-items:center;justify-content:space-between;min-width:0}.queue strong{color:#f1f6ff;font:700 15px ui-monospace,monospace}.queue:hover,.queue[aria-pressed=true]{background:#213146}.inspector{padding:10px 12px;color:#bdcadb;background:#182638;font-size:13px;min-height:42px}.inspector[hidden]{display:none}.inspector b{color:var(--ink)}.transport{justify-content:flex-start;padding:10px 14px}.play{border:0;min-width:40px;height:35px;background:var(--accent);color:#142014;border-radius:7px;font-weight:900}.icon-button{height:35px;min-width:35px;padding:1px 7px;font-size:17px}.transport output,.elapsed{font:12px ui-monospace,monospace;white-space:nowrap}.elapsed{color:var(--muted)}.transport input{flex:1;min-width:30px;accent-color:var(--accent)}.speed select{background:#17212c;color:var(--ink);border:1px solid #324252;border-radius:7px;padding:6px}.results{margin-top:18px}.results-title{margin-bottom:9px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.metric{padding:11px 12px;border:1px solid var(--line);background:#111923;border-radius:8px;min-width:0}.metric p{color:var(--muted);font-size:12px;margin:0 0 5px}.metric strong{display:block;font:700 clamp(13px,2vw,23px) ui-monospace,monospace;overflow-wrap:anywhere}.metric small{display:block;margin-top:5px;font-size:12px;color:var(--mint);min-height:17px}footer{display:flex;justify-content:space-between;padding:19px 0 15px;font-size:12px;color:var(--soft)}dialog{width:min(520px,calc(100% - 28px));background:#152131;color:var(--ink);border:1px solid #4b5f76;border-radius:13px;padding:21px}dialog::backdrop{background:#000a}dialog h2{margin-top:0}dialog p{color:var(--muted);line-height:1.7}.close{float:right}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:820px){.command{grid-template-columns:1fr}.command button{justify-self:start}.compare .map-viewport{aspect-ratio:1.2}.top{padding-inline:16px}main{width:calc(100% - 30px)}}@media(max-width:570px){.brand-sub,.command small,.elapsed{display:none}.hero{padding-top:23px}.commands,.maps.compare,.metrics{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.command{grid-template-columns:1fr auto}.compare .map-viewport,.map-viewport{min-height:220px;aspect-ratio:1.65}.transport,.work-head{gap:7px;padding-inline:8px}.work-title,.legend{gap:5px}.map-badge,.weather{top:7px}.map-badge{left:7px}.weather{right:7px}.legend span{gap:3px}#run-status{font-size:10px}}
+
+</style>
+
+
+
+</head>
+<body>
+<header class="top"><div class="brand"><span class="logo" aria-hidden="true">◈</span><strong>CityBranch</strong><span class="brand-sub">城市模拟实验室</span></div><button class="ghost" id="model">模拟规则 <span aria-hidden="true">ⓘ</span></button></header>
+<main>
+<section class="hero">
+<div class="eyebrow"><span></span> CITY SCENARIO SIMULATOR</div>
+<h1>一句话，模拟一座城市<span>。</span></h1>
+<p>用一句话设定突发状况，再改变一个条件，看看同一座城会发生什么。</p>
+</section>
+<section class="commands" aria-label="场景与干预">
+<form id="scenario-form" class="command">
+<label for="scenario"><span class="step">A</span> 设置场景 <small>SCENARIO</small></label>
+<textarea id="scenario" rows="2" maxlength="240" required>音乐节晚上 10 点散场，突然下雨，地铁站临时关闭。600 人要坐接驳车离开。</textarea>
+<button class="primary" type="submit"><span aria-hidden="true">▶</span> 运行场景</button>
+</form>
+<form id="intervention-form" class="command intervention">
+<label for="intervention"><span class="step">B</span> 改变条件 <small>WHAT IF</small></label>
+<textarea id="intervention" rows="2" maxlength="240" required>加三辆车，把其中一辆调到东门。</textarea>
+<button class="secondary" type="submit"><span aria-hidden="true">◈</span> 创建对比</button>
+</form>
+</section>
+<p id="feedback" role="status" aria-live="polite"></p>
+<section class="workspace" aria-label="模拟工作台">
+<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2>城市沙盘</h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i>观众</span><span><i class="bus"></i>接驳车</span><span><i class="station"></i>站点</span></div></div>
+<div class="maps" id="maps"></div>
+<div class="transport">
+<button class="play" id="play" type="button" aria-label="播放">▶</button>
+<button class="icon-button" id="reset" type="button" aria-label="回到起点" title="回到起点">↺</button>
+<output id="clock" for="timeline">22:00:00</output>
+<input id="timeline" type="range" min="0" max="1" value="0" aria-label="模拟时间轴">
+<span class="elapsed" id="elapsed"></span>
+<label class="speed"><span class="sr-only">播放速度</span><select id="speed"><option value="6">6×</option><option value="12" selected>12×</option><option value="30">30×</option><option value="60">60×</option></select></label>
+</div>
+</section>
+<section class="results" aria-label="模拟结果">
+<div class="results-title"><h2>结果对比</h2><span>按完整模拟计算</span></div>
+<div id="metrics" class="metrics"></div>
+</section>
+<footer><span>CityBranch</span><span>离散事件模拟 · 站点与路线为虚构示意</span></footer>
+</main>
+<dialog id="model-dialog"><form method="dialog"><button class="icon-button close" aria-label="关闭">×</button></form><h2>模拟规则</h2><p>当前沙盘支持音乐节等活动的散场交通。可用中文或英文指定散场时间、人数、天气、地铁状态、车队规模和单车座位数。干预还支持向东门或北门增派、调配车辆。</p><p>两边共用同一批观众和抵达时间。每秒更新步行、排队、车辆到站和上车事件。下雨会放慢步行和车速。地铁开放时，部分观众会改乘地铁。</p><p>页面使用本地指令解析。站点运力、路程和人群分配均为演示模型参数。需要 LLM 解析更自由的表达时，可以用项目附带的可选服务启动。</p></dialog>
+<script>
+'use strict';
+
+const CityEngine = (() => {
+  const stations = [
+    {id:'main', name:'中央接驳站', walk:54, first:82, loop:181},
+    {id:'east', name:'东门', walk:75, first:101, loop:164},
+    {id:'north', name:'北门', walk:93, first:121, loop:196}
+  ];
+  const defaults = {people:600, start:22*3600, rain:true, metro:false, capacity:24, fleet:[3,1,1]};
+  const limit = 7200;
+  const numberPattern = '[0-9零〇一二两三四五六七八九十百千]+';
+  const digits = '零一二三四五六七八九';
+  const english = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+  const quantity = numberPattern + '|' + Object.keys(english).join('|');
+  function number(value) {
+    if (/^\d+$/.test(value)) return Number(value);
+    if (Object.hasOwn(english, value)) return english[value];
+    let total = 0, digit = 0;
+    for (const char of value) {
+      if ('十百千'.includes(char)) {
+        total += (digit || 1) * ({十:10,百:100,千:1000}[char]);
+        digit = 0;
+      } else digit = char === '两' ? 2 : char === '〇' ? 0 : digits.indexOf(char);
+    }
+    return total + digit;
+  }
+  const match = (text, pattern) => text.match(new RegExp(pattern.replaceAll('{n}', '(' + quantity + ')'), 'iu'));
+  function validate(config) {
+    const integers = [config.people, config.start, config.capacity, ...config.fleet];
+    if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
+        config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
+        config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
+        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean') {
+      throw new Error('参数超出范围。人数支持 1–2500，座位数支持 5–100，车队最多 30 辆。');
+    }
+    return config;
+  }
+  function parse(text, kind, base = defaults) {
+    text = text.toLowerCase().normalize('NFKC');
+    const config = {...base, fleet:[...base.fleet]};
+    let matched = false, totalAdd = 0;
+    const people = match(text, '{n}\\s*(?:名?\\s*(?:人|观众)|people|attendees)');
+    const capacity = match(text, '{n}\\s*(?:个?\\s*(?:座位|座)|seats?)');
+    const clock = text.match(/(?:(晚上|下午|早上|上午)\s*)?(\d{1,2})\s*(?::\s*(\d{2})|点\s*(\d{1,2})?\s*(?:分)?|(?=\s*(?:pm|am)\b))\s*(pm|am)?/i);
+    if (kind === 'scenario' && people) {config.people = number(people[1]); matched = true;}
+    if (capacity) {config.capacity = number(capacity[1]); matched = true;}
+    if (kind === 'scenario' && clock) {
+      const hour = Number(clock[2]), minute = Number(clock[3] || clock[4] || 0);
+      if (hour > 23 || minute > 59) throw new Error('请输入有效的散场时间。');
+      const pm = /晚上|下午/.test(clock[1] || '') || clock[5] === 'pm';
+      const am = /早上|上午/.test(clock[1] || '') || clock[5] === 'am';
+      config.start = ((pm && hour < 12 ? hour + 12 : am && hour === 12 ? 0 : hour) * 60 + minute) * 60;
+      matched = true;
+    }
+    if (/(?:不再?下雨|没下雨|雨停|晴天|晴朗|no rain|clear skies|dry weather|rain stops)/.test(text)) {config.rain = false; matched = true;}
+    else if (/下雨|降雨|暴雨|\brain(?:ing|y|fall)?\b/.test(text)) {config.rain = true; matched = true;}
+    if (/(?:地铁|metro|subway)[^，。,.；;]{0,20}(?:关闭|停运|停用|closed|shut|suspend)/.test(text)) {config.metro = false; matched = true;}
+    else if (/(?:开放|恢复|重开|open|reopen)[^，。,.；;]{0,12}(?:地铁|metro|subway)|(?:地铁|metro|subway)[^，。,.；;]{0,18}(?:开放|恢复|重开|\bopen\b|reopen)/.test(text)) {config.metro = true; matched = true;}
+    if (kind === 'scenario') {
+      const buses = match(text, '{n}\\s*(?:辆\\s*(?:接驳车|公交车|巴士|车)?|(?:shuttle )?bus(?:es)?)');
+      if (buses) {
+        const fleet = number(buses[1]);
+        config.fleet = [fleet - Math.min(fleet, 2), Number(fleet > 0), Number(fleet > 1)];
+        matched = true;
+      }
+    } else {
+      const clauses = text.split(/[，,。；;]/);
+      for (const clause of clauses) {
+        const target = /东门|east gate/.test(clause) ? 1 : /北门|north gate/.test(clause) ? 2 : /中央|main (?:hub|station)/.test(clause) ? 0 : -1;
+        const add = match(clause, '(?:增加|增派|新增|加派|加|add|send)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
+        const remove = match(clause, '(?:减少|撤掉|撤走|减|remove)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
+        const move = match(clause, '{n}\\s*辆(?:车|接驳车)?[^，。,.；;]{0,8}(?:调|派|分配)(?:到|去|往|给)|(?:move|assign|reassign|调派|调|派)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
+        if (add) {
+          const count = number(add[1]);
+          config.fleet[Math.max(target,0)] += count;
+          if (target === -1) totalAdd += count;
+          matched = true;
+        } else if (remove) {
+          config.fleet[Math.max(target,0)] -= number(remove[1]);
+          matched = true;
+        } else if (move && target >= 0) {
+          const count = number(move[1] || move[2]);
+          if (target !== 0) {config.fleet[0] -= count; config.fleet[target] += count;}
+          else {config.fleet[1] -= count; config.fleet[0] += count;}
+          if (/其中|of (?:them|those)/.test(clause) && count > totalAdd) throw new Error('调配给其他站点的新增车辆超过了实际新增数量。');
+          matched = true;
+        }
+      }
+    }
+    if (!matched && !(kind === 'scenario' && /散场|音乐节|演唱会|festival|concert/.test(text))) {
+      throw new Error(kind === 'scenario' ? '请输入一个散场场景，例如 600 人、下雨、地铁关闭。' : '未识别到可模拟的调整。试试「加三辆车，把其中一辆调到东门」或「恢复地铁」。');
+    }
+    if (config.fleet.some(n => n < 0)) throw new Error('调走的车辆超过了该站可用车数。');
+    return validate(config);
+  }
+
+  function random(seed) {
+    return () => {
+      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  }
+  function population(count) {
+    const rng = random(20271209);
+    return Array.from({length:count}, (_,id) => {
+      const choice = rng(), metro = rng() < .26;
+      const start = Math.floor((rng() + rng()) * 51);
+      const jitter = Math.floor(rng() * 30);
+      return {id, stop:choice < .5 ? 0 : choice < .83 ? 1 : 2, metro, start, jitter};
+    });
+  }
+  function simulate(config, people = population(config.people)) {
+    const traffic = config.rain ? 1.23 : 1;
+    const agents = people.map(p => {
+      const stop = config.metro && p.metro ? 3 : p.stop;
+      const walk = stop === 3 ? 72 : stations[stop].walk;
+      return {...p, stop, arrival:p.start + Math.round((walk+p.jitter)*traffic), boarded:null};
+    });
+    const arrivals = stations.map((_, i) => agents.filter(p=>p.stop===i).sort((a,b)=>a.arrival-b.arrival || a.id-b.id));
+    const buses = stations.flatMap((station,i) => {
+      const first = Math.round(station.first*traffic);
+      const loop = Math.round(station.loop*traffic);
+      const count = config.fleet[i];
+      return Array.from({length:count}, (_,j)=>({stop:i,index:j,first:first+Math.round(j*loop/count),loop}));
+    });
+    const metroRiders = agents.filter(p=>p.stop===3);
+    metroRiders.forEach(p=>{p.boarded=p.arrival;});
+    const frames = [];
+    const waiting = stations.map(()=>[]);
+    const cursor = [0,0,0];
+    const peak = [0,0,0], cleared = [null,null,null];
+    const finalArrival = Math.max(0,...agents.map(p=>p.arrival));
+    let boardTotal = 0, lastBoard = null;
+    const metroArrivals = new Uint16Array(limit+1);
+    metroRiders.forEach(p=>metroArrivals[p.arrival]++);
+    let metroTotal = 0;
+    for (let t=0; t<=limit; t++) {
+      metroTotal += metroArrivals[t];
+      for (let i=0;i<stations.length;i++) {
+        while (cursor[i]<arrivals[i].length && arrivals[i][cursor[i]].arrival <= t) {
+          waiting[i].push(arrivals[i][cursor[i]++]);
+        }
+      }
+      for (const bus of buses) {
+        if (t < bus.first || (t-bus.first)%bus.loop !== 0) continue;
+        const boarding = waiting[bus.stop].splice(0,config.capacity);
+        boarding.forEach(p=>{p.boarded=t;});
+        boardTotal += boarding.length;
+        if (boarding.length) lastBoard=t;
+      }
+      const queues = waiting.map((line,i) => {
+        peak[i] = Math.max(peak[i],line.length);
+        if (!line.length && cursor[i] === arrivals[i].length && arrivals[i].length && cleared[i] === null) cleared[i]=t;
+        return line.length;
+      });
+      frames.push({queues, boarded:boardTotal, metro:metroTotal});
+      if (t>=finalArrival && (boardTotal+metroTotal===agents.length ||
+          waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
+    }
+    const duration = frames.length-1;
+    const shuttleDemand = agents.length-metroRiders.length;
+    const remaining = shuttleDemand-boardTotal;
+    return {config, agents, buses, frames, duration, peak, cleared, shuttleDemand,
+      lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
+      peakTotal:Math.max(...frames.map(frame=>frame.queues.reduce((a,b)=>a+b,0)))};
+  }
+  function nextBus(run,index,time) {
+    const times = run.buses.filter(bus=>bus.stop===index).map(bus=>
+      time<=bus.first ? bus.first : bus.first+Math.ceil((time-bus.first)/bus.loop)*bus.loop);
+    return times.length ? Math.min(...times) : null;
+  }
+  return {stations, defaults, parse, validate, population, simulate, nextBus};
+})();
+if (typeof module !== 'undefined') module.exports=CityEngine;
+
+</script>
+<script>
+'use strict';
+
+class CityMap {
+  static stage = [-1.9,-.4];
+  static stops = [[.2,2.45],[5.9,-.6],[-1.15,-3.75],[3.4,-3.65]];
+  static busRoutes = [
+    [[.2,2.45],[4.5,2.45],[6.6,2.45],[6.6,4.05],[-6.6,4.05],[-6.6,2.45],[.2,2.45]],
+    [[5.9,-.6],[6.6,-.6],[6.6,-3.75],[3.15,-3.75],[3.15,-.6],[5.9,-.6]],
+    [[-1.15,-3.75],[3.15,-3.75],[3.15,-5.15],[-6.6,-5.15],[-6.6,-3.75],[-1.15,-3.75]]
+  ];
+  static colors = ['#fce38f','#82d7fc','#c0a8fc','#87e8be'];
+  constructor(canvas, pins) {
+    this.canvas=canvas;
+    this.ctx=canvas.getContext('2d');
+    this.pins=pins;
+    this.background=document.createElement('canvas');
+  }
+  project(x,y,z=0) {
+    return [this.width*.5+(x-y*.73)*this.scale,this.height*.53+(x*.325+y*.54-z)*this.scale];
+  }
+  ready() {
+    const {width,height}=this.canvas.getBoundingClientRect();
+    if (!width || !height) return false;
+    const ratio=Math.min(window.devicePixelRatio || 1,2);
+    if (width===this.width && height===this.height && ratio===this.ratio) return true;
+    this.width=width; this.height=height; this.ratio=ratio;
+    this.scale=Math.min(width/24.2,height/11.5);
+    this.canvas.width=this.background.width=Math.ceil(width*ratio);
+    this.canvas.height=this.background.height=Math.ceil(height*ratio);
+    this.ctx.setTransform(ratio,0,0,ratio,0,0);
+    this.bg=this.background.getContext('2d');
+    this.bg.setTransform(ratio,0,0,ratio,0,0);
+    this.drawLandscape();
+    this.pins.forEach((pin,i)=>{
+      const [x,y]=this.project(...CityMap.stops[i],.16);
+      pin.style.left=x+'px'; pin.style.top=y+'px';
+    });
+    return true;
+  }
+  polygon(ctx,points,fill,stroke) {
+    ctx.beginPath();
+    points.forEach(([x,y,z],i)=>ctx[i?'lineTo':'moveTo'](...this.project(x,y,z)));
+    ctx.closePath();
+    if (fill) {ctx.fillStyle=fill;ctx.fill();}
+    if (stroke) {ctx.strokeStyle=stroke;ctx.stroke();}
+  }
+  ground(ctx,x,y,w,d,color,stroke) {
+    this.polygon(ctx,[[x,y],[x+w,y],[x+w,y+d],[x,y+d]],color,stroke);
+  }
+  block(ctx,x,y,w,d,h,colors) {
+    this.polygon(ctx,[[x,y+d,0],[x+w,y+d,0],[x+w,y+d,h],[x,y+d,h]],colors[0]);
+    this.polygon(ctx,[[x+w,y,0],[x+w,y+d,0],[x+w,y+d,h],[x+w,y,h]],colors[1]);
+    this.polygon(ctx,[[x,y,h],[x+w,y,h],[x+w,y+d,h],[x,y+d,h]],colors[2],colors[3]);
+  }
+  line(ctx,points,color,width) {
+    ctx.beginPath();
+    points.forEach(([x,y,z],i)=>ctx[i?'lineTo':'moveTo'](...this.project(x,y,z)));
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+  }
+  glow(ctx,x,y,z,r,color) {
+    const [sx,sy]=this.project(x,y,z);
+    const gradient=ctx.createRadialGradient(sx,sy,0,sx,sy,r);
+    gradient.addColorStop(0,color);gradient.addColorStop(1,'transparent');
+    ctx.fillStyle=gradient;ctx.fillRect(sx-r,sy-r,2*r,2*r);
+  }
+  drawLandscape() {
+    const ctx=this.bg;
+    const shade=ctx.createRadialGradient(this.width*.5,this.height*.53,0,this.width*.5,this.height*.52,this.width*.58);
+    shade.addColorStop(0,'#142538');shade.addColorStop(.6,'#0b1525');shade.addColorStop(1,'#070d17');
+    ctx.fillStyle=shade;ctx.fillRect(0,0,this.width,this.height);
+    ctx.lineWidth=1;
+    for(let n=-15;n<=15;n++){
+      this.line(ctx,[[n,-14],[n,14]],'#33476128',.7);
+      this.line(ctx,[[-14,n],[14,n]],'#33476128',.7);
+    }
+    this.block(ctx,-8.4,-5.85,16.8,11.7,-.36,['#12233a','#182a41','#0e1a2b']);
+    this.ground(ctx,-8.4,-5.85,16.8,11.7,'#152234','#40536b');
+    for(const x of [-6.6,-3.75,3.15,6.6]){
+      this.ground(ctx,x-.34,-5.55,.68,10.95,'#213247','#2e4259');
+      this.line(ctx,[[x,-5.45],[x,5.39]],'#6f819352',1);
+    }
+    for(const y of [-5.15,-3.75,-.6,2.45,4.05]){
+      this.ground(ctx,-8.1,y-.31,16.2,.62,'#213247','#2e4259');
+      this.line(ctx,[[-8.05,y],[8.05,y]],'#6f819352',1);
+    }
+    CityMap.busRoutes.forEach((path,i)=>{
+      ctx.setLineDash([4,6]);
+      this.line(ctx,path,CityMap.colors[i]+'68',1);
+      ctx.setLineDash([]);
+    });
+    this.ground(ctx,-3.37,-3.33,6.15,2.3,'#193244','#46627a');
+    this.ground(ctx,-3.37,-.22,6.15,2.26,'#1d3643','#47626e');
+    this.ground(ctx,-2.65,-1.15,2.25,1.25,'#32505d','#7290a3');
+    const buildings=[];
+    const addStrip=(x1,x2,y1,y2)=>{
+      for(let x=x1;x<x2-.30;x+=.85) for(let y=y1;y<y2-.30;y+=.92) {
+        const seed=Math.abs(Math.sin(x*28.67+y*43.37)*8387)%1;
+        if(seed>.16) buildings.push({x,y,w:.52+seed*.18,d:.55,h:.22+seed**2*1.66,seed});
+      }
+    };
+    for(const ys of [[-4.76,-4.02],[-3.27,-.96],[-.15,2.08],[2.85,3.77],[4.41,5.45]]) {
+      addStrip(-8.03,-6.99,...ys);addStrip(-6.13,-4.12,...ys);
+      addStrip(3.65,6.29,...ys);addStrip(7.04,8.13,...ys);
+    }
+    addStrip(-3.25,2.75,-4.76,-4.05);
+    addStrip(-3.3,2.7,4.42,5.49);
+    const trees=[];
+    for(let x=-3.1;x<2.8;x+=.52) trees.push([x,-3.05],[x,1.92]);
+    for(let x=-6.04;x<-4;x+=.5) trees.push([x,2.98]);
+    const objects=[
+      ...buildings.map(b=>({depth:b.x*.325+b.y*.54,draw:()=>this.building(ctx,b)})),
+      ...trees.map(([x,y])=>({depth:x*.325+y*.54,draw:()=>this.tree(ctx,x,y)})),
+      {depth:-.92,draw:()=>this.stage(ctx)},
+      ...CityMap.stops.map(([x,y],i)=>({depth:x*.325+y*.54,draw:()=>this.shelter(ctx,x,y,i)}))
+    ];
+    objects.sort((a,b)=>a.depth-b.depth).forEach(o=>o.draw());
+    for(const [x,y] of [[-6.6,2.45],[-3.75,-.6],[3.15,2.45],[6.6,2.45],[3.15,-3.75],[-3.75,-3.75],[-6.6,-3.75],[6.6,-3.75],[-3.75,4.05]]){
+      this.line(ctx,[[x+.21,y+.19],[x+.21,y+.19,.43]],'#a39b77',1);
+      this.glow(ctx,x+.21,y+.19,.43,11,'#ffd78981');
+      const [sx,sy]=this.project(x+.21,y+.19,.43);
+      ctx.fillStyle='#ffe8a7';ctx.fillRect(sx-1,sy-1,2,2);
+    }
+  }
+  building(ctx,{x,y,w,d,h,seed}) {
+    this.ground(ctx,x-.09,y-.08,w+.24,d+.24,'#1d2c42');
+    const palette=seed>.63 ? ['#3c465d','#26344d','#506278','#658098'] : ['#293c56','#1e3048','#3d536b','#4d6881'];
+    ctx.lineWidth=.65;this.block(ctx,x,y,w,d,h,palette);
+    if(h>.55) this.block(ctx,x+.13,y+.11,w*.43,d*.44,h+.04,['#435975','#324a62','#536c86']);
+    for(let z=.19;z<h-.07;z+=.23) {
+      for(let j=0;j<2;j++){
+        const start=x+.10+j*w*.43;
+        const color=(Math.floor(z*53+seed*91+j*5)%5<2) ? '#c7aa73' : '#6089a1';
+        this.line(ctx,[[start,y+d+.01,z],[start+w*.21,y+d+.01,z]],color,1.3);
+      }
+    }
+  }
+  tree(ctx,x,y){
+    this.block(ctx,x,y,.09,.09,.14,['#524959','#344456','#4b565f']);
+    this.block(ctx,x-.1,y-.09,.29,.28,.33,['#235053','#1b4049','#3b6861']);
+    this.block(ctx,x-.047,y-.04,.18,.17,.43,['#305d5c','#265252','#4d786b']);
+  }
+  stage(ctx){
+    const [x,y]=CityMap.stage;
+    this.glow(ctx,x,y,.1,70,'#805ffa68');
+    this.block(ctx,x-.82,y-.44,1.35,.76,.34,['#49396a','#2f3356','#7768a4','#a58ff1']);
+    this.block(ctx,x-.82,y-.44,.13,.76,.92,['#6856a4','#7254ad','#a486ff']);
+    this.block(ctx,x+.46,y-.44,.13,.76,.92,['#6856a4','#7254ad','#a486ff']);
+    this.line(ctx,[[x-.75,y-.36,.92],[x+.52,y-.36,.92]],'#b5a6ff',1.8);
+    this.line(ctx,[[x-.58,y-.34,.58],[x+.37,y-.34,.58]],'#b28efa',2);
+  }
+  shelter(ctx,x,y,i){
+    const color=CityMap.colors[i];
+    this.glow(ctx,x,y,0,25,color+'5a');
+    this.ground(ctx,x-.28,y-.15,.55,.32,'#304760',color+'a0');
+    this.block(ctx,x-.22,y-.13,.44,.20,.16,['#426080','#31465f',color]);
+  }
+  routePosition(path,progress) {
+    let left=Math.max(0,Math.min(.999999,progress))*path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0);
+    for(let i=1;i<path.length;i++){
+      const [x,y]=path[i-1], [dx,dy]=[path[i][0]-x,path[i][1]-y];
+      const length=Math.hypot(dx,dy);
+      if(left<=length) return [x+dx*left/length,y+dy*left/length,dx,dy];
+      left-=length;
+    }
+    return [...path.at(-1),1,0];
+  }
+  draw(run,time) {
+    if (!this.ready()) return;
+    const ctx=this.ctx;
+    ctx.drawImage(this.background,0,0,this.width,this.height);
+    if(!run.config.metro){
+      const [x,y]=this.project(...CityMap.stops[3],.04);
+      ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('× 地铁关闭',x,y-7);
+    }
+    const queues=[0,0,0,0];
+    const sample=Math.max(1,Math.ceil(run.agents.length/760));
+    for(const p of run.agents){
+      if(p.id%sample || p.start>time || (p.boarded!==null && p.boarded<=time)) continue;
+      const end=CityMap.stops[p.stop], start=CityMap.stage;
+      let x,y;
+      if(time>=p.arrival){
+        const row=queues[p.stop]++;
+        x=end[0]-.20-(row%12)*.079; y=end[1]+.19+Math.floor(row/12)*.083;
+      } else {
+        const progress=(time-p.start)/(p.arrival-p.start);
+        const lane=p.stop===0 ? 1.57 : p.stop===2 ? -2.67 : -.57;
+        const path=[start,[-.75,lane],[end[0]-.21,lane],[end[0],end[1]]];
+        [x,y]=this.routePosition(path,progress);
+        x+=((p.id%13)-6)*.025;y+=((p.jitter%11)-5)*.043;
+      }
+      const [sx,sy]=this.project(x,y,.045);
+      ctx.fillStyle=CityMap.colors[p.stop];ctx.globalAlpha=.87;
+      ctx.beginPath();ctx.arc(sx,sy,Math.max(1.1,this.scale*.041),0,Math.PI*2);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+    run.buses.forEach(bus=>{
+      const f=((time-bus.first)%bus.loop+bus.loop)%bus.loop/bus.loop;
+      const [x,y,dx,dy]=this.routePosition(CityMap.busRoutes[bus.stop],f);
+      const [sx,sy]=this.project(x,y,.075),[tx,ty]=this.project(x+dx,y+dy,.075);
+      ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.atan2(ty-sy,tx-sx));
+      const width=Math.max(11,this.scale*.40);
+      ctx.fillStyle='#68eccb';ctx.shadowColor='#50eac9';ctx.shadowBlur=8;
+      ctx.fillRect(-width*.5,-3,width,6);
+      ctx.shadowBlur=0;ctx.fillStyle='#24475b';ctx.fillRect(width*.09,-2,width*.20,4);
+      ctx.fillStyle='#ecfff3';ctx.fillRect(width*.42,-2,2,4);ctx.restore();
+    });
+    if(run.config.rain){
+      ctx.strokeStyle='#88bafd29';ctx.lineWidth=.8;ctx.beginPath();
+      for(let i=0;i<74;i++){
+        const x=(i*73.117+time*1.43)%this.width,y=(i*34.443+time*4.8)%this.height;
+        ctx.moveTo(x,y);ctx.lineTo(x-4,y+9);
+      }
+      ctx.stroke();
+    }
+  }
+}
+
+</script>
+<script>
+'use strict';
+
+const $ = id => document.getElementById(id);
+const mapRegion = $('maps');
+const transport = {play:$('play'),timeline:$('timeline'),clock:$('clock'),elapsed:$('elapsed'),speed:$('speed')};
+let config = CityEngine.parse($('scenario').value,'scenario');
+let people = CityEngine.population(config.people);
+let baseline = CityEngine.simulate(config,people);
+let variant = null;
+let cards = [];
+let selected = null;
+let time = 0;
+let playing = false;
+let lastTick = 0;
+let frameRequest = 0;
+let llmEnabled = false;
+
+function clock(seconds) {
+  return [Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,Math.floor(seconds)%60]
+    .map(value=>String(value).padStart(2,'0')).join(':');
+}
+function duration(seconds) {
+  return Math.floor(seconds/60)+' 分 '+String(seconds%60).padStart(2,'0')+' 秒';
+}
+function setFeedback(message, error=false) {
+  $('feedback').textContent=message;
+  $('feedback').classList.toggle('error',error);
+}
+function createCard(run,index) {
+  const element=document.createElement('article');
+  const name=index?'调整方案':'原始场景';
+  element.className='map-card'+(index?' variant':'');
+  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues" aria-label="站点实时排队人数"></div><div class="inspector" hidden></div>';
+  element.querySelector('canvas').setAttribute('aria-label',name+'的 2.5D 城市动态示意图');
+  element.querySelector('.map-badge').textContent=(index?'B / ':'A / ')+name;
+  element.querySelector('.weather').textContent=run.config.rain?'☂ 降雨':'☼ 晴朗';
+  const viewport=element.querySelector('.map-viewport');
+  const queues=element.querySelector('.queues');
+  const queueButtons=[],pins=[];
+  CityEngine.stations.forEach((station,i)=>{
+    for(const [parent,buttons,style] of [[viewport,pins,'map-pin'],[queues,queueButtons,'queue']]){
+      const button=document.createElement('button');
+      button.type='button';button.className=style;
+      const label=document.createElement('span');label.textContent=station.name;
+      button.append(label,document.createElement('strong'));
+      button.addEventListener('click',()=>{
+        selected=selected===i?null:i;
+        render();
+      });
+      parent.append(button);buttons.push(button);
+    }
+  });
+  mapRegion.append(element);
+  const map=new CityMap(element.querySelector('canvas'),pins);
+  return {element,map,run,inspector:element.querySelector('.inspector'),queueButtons,pins};
+}
+function rebuild() {
+  mapRegion.replaceChildren();
+  mapRegion.classList.toggle('compare',Boolean(variant));
+  cards=[createCard(baseline,0)];
+  if(variant) cards.push(createCard(variant,1));
+  transport.timeline.max=Math.max(1,endTime());
+  renderMetrics();
+  render();
+}
+function endTime() {
+  return Math.max(baseline.duration,variant?.duration || 0);
+}
+function inspect(run,index,time,frame) {
+  const station=CityEngine.stations[index];
+  const queue=frame.queues[index];
+  const next=CityEngine.nextBus(run,index,time+1);
+  const cleared=run.cleared[index];
+  const soon=next===null?'本站没有车辆':'预计 '+duration(Math.max(0,next-time))+' 后下一辆车到站';
+  const detail=queue>0 ? (next===null?'排队积压，本站没有车辆可接走乘客。':
+    queue>run.config.capacity?'当前排队人数超过一辆车的座位数，需要等待多班车。':'观众已到站，正等待下一班接驳车。') :
+    cleared!==null && time>=cleared?'本站队伍已清空。':'目前没有排队，观众可能仍在步行途中。';
+  return station.name+' · '+run.config.fleet[index]+' 辆车 × '+run.config.capacity+' 座 · '+soon+'。'+detail;
+}
+function render() {
+  const t=Math.floor(time);
+  const finished=t>=endTime();
+  transport.timeline.value=t;
+  transport.timeline.setAttribute('aria-valuetext',clock(config.start+t));
+  transport.clock.value=clock(config.start+t);
+  transport.elapsed.textContent='+'+clock(t).slice(3);
+  transport.play.textContent=playing?'Ⅱ':'▶';
+  transport.play.setAttribute('aria-label',playing?'暂停':finished?'重新播放':'播放');
+  $('run-status').textContent=finished?'模拟结束':playing?'模拟中':t?'已暂停':'就绪';
+  $('live-dot').classList.toggle('active',playing);
+  for(const card of cards){
+    const frame=card.run.frames[Math.min(card.run.duration,t)];
+    card.map.draw(card.run,Math.min(time,card.run.duration));
+    frame.queues.forEach((count,i)=>{
+      for(const button of [card.queueButtons[i],card.pins[i]]){
+        button.lastElementChild.textContent=count+' 人';
+        button.setAttribute('aria-pressed',String(selected===i));
+      }
+    });
+    card.inspector.hidden=selected===null;
+    if(selected!==null) card.inspector.textContent=inspect(card.run,selected,Math.min(t,card.run.duration),frame);
+  }
+}
+function renderMetrics() {
+  const finish=run=>run.lastBoard===null ? (run.remaining?'未完成':'无接驳乘客') : clock(run.config.start+run.lastBoard);
+  const first=run=>{
+    const candidates=run.cleared.map((t,i)=>({t,i})).filter(x=>x.t!==null).sort((a,b)=>a.t-b.t);
+    if(!candidates.length) return '未清空';
+    return candidates.filter(x=>x.t===candidates[0].t).map(x=>CityEngine.stations[x.i].name).join('、');
+  };
+  const diff=variant && baseline.lastBoard!==null && variant.lastBoard!==null ? baseline.lastBoard-variant.lastBoard : null;
+  const boardDelta=diff===null?'':diff===0?'两组同时完成':(diff>0?'提前 ':'延后 ')+duration(Math.abs(diff));
+  const peakDifference=variant?baseline.peakTotal-variant.peakTotal:0;
+  const rows=[
+    ['最后一位观众上接驳车',finish(baseline),variant&&finish(variant),boardDelta],
+    ['最先清空的站点',first(baseline),variant&&first(variant),''],
+    ['全城排队峰值',baseline.peakTotal+' 人',variant&&variant.peakTotal+' 人',variant&&peakDifference?(peakDifference>0?'减少 ':'增加 ')+Math.abs(peakDifference)+' 人':''],
+    ['接驳车运送人数',baseline.shuttleDemand-baseline.remaining,variant&&variant.shuttleDemand-variant.remaining,'']
+  ];
+  const items=rows.map(([label,a,b,delta])=>{
+    const card=document.createElement('div');
+    card.className='metric';
+    const title=document.createElement('p'),value=document.createElement('strong'),note=document.createElement('small');
+    title.textContent=label;value.textContent=variant?a+' → '+b:a;note.textContent=delta || (variant?'A 原始 · B 调整':'A 原始');
+    card.append(title,value,note);
+    return card;
+  });
+  $('metrics').replaceChildren(...items);
+}
+function tick(now) {
+  frameRequest=0;
+  if(!playing) return;
+  if(lastTick) time=Math.min(endTime(),time+Math.min(now-lastTick,100)*Number(transport.speed.value)/1000);
+  lastTick=now;
+  if(time>=endTime()) setPlaying(false);
+  else {render();frameRequest=requestAnimationFrame(tick);}
+}
+function setPlaying(active) {
+  playing=active;
+  lastTick=0;
+  if(frameRequest) cancelAnimationFrame(frameRequest);
+  frameRequest=playing?requestAnimationFrame(tick):0;
+  render();
+}
+function configSummary(c) {
+  return c.people+' 人 · '+(c.rain?'降雨':'晴朗')+' · 地铁'+(c.metro?'开放':'关闭')+' · 接驳车 '+c.fleet.join(' / ')+' 辆（中央 / 东门 / 北门）';
+}
+async function parseInput(text,kind,base) {
+  if(llmEnabled){
+    const response=await fetch('/api/parse',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,kind,base}),
+      signal:AbortSignal.timeout(16000)
+    });
+    const payload=await response.json();
+    if(!response.ok) throw new Error(payload.error || 'LLM 解析失败。');
+    return CityEngine.validate(payload.config);
+  }
+  return CityEngine.parse(text,kind,base);
+}
+async function submit(event,kind) {
+  event.preventDefault();
+  const buttons=document.querySelectorAll('.command button');
+  buttons.forEach(button=>button.disabled=true);
+  try {
+    const isScenario=kind==='scenario';
+    const input=$(kind).value.trim();
+    if(!input) throw new Error('请输入一句话。');
+    const next=await parseInput(input,kind,isScenario?CityEngine.defaults:config);
+    if(isScenario){
+      config=next;
+      people=CityEngine.population(config.people);
+      baseline=CityEngine.simulate(config,people);
+      variant=null;
+    } else {
+      if(next.people!==config.people || next.start!==config.start) throw new Error('对比分支使用同一批观众与散场时间。请在场景输入框修改这两个条件。');
+      variant=CityEngine.simulate(next,people);
+    }
+    time=0;
+    rebuild();
+    setPlaying(true);
+    setFeedback((isScenario?'A / ':'B / ')+configSummary(next)+(llmEnabled?' · LLM 已解析':''));
+  } catch(error) {
+    setFeedback(error.name==='TimeoutError'?'解析超时，请重试。':error.message,true);
+  } finally {
+    buttons.forEach(button=>button.disabled=false);
+  }
+}
+$('scenario-form').addEventListener('submit',event=>submit(event,'scenario'));
+$('intervention-form').addEventListener('submit',event=>submit(event,'intervention'));
+transport.play.addEventListener('click',()=>{
+  if(time>=endTime()) time=0;
+  setPlaying(!playing);
+});
+$('reset').addEventListener('click',()=>{time=0;setPlaying(false);});
+transport.timeline.addEventListener('input',()=>{
+  time=Number(transport.timeline.value);setPlaying(false);
+});
+transport.speed.addEventListener('change',()=>{lastTick=0;});
+$('model').addEventListener('click',()=>$('model-dialog').showModal());
+new ResizeObserver(()=>render()).observe(mapRegion);
+if(location.protocol==='http:' || location.protocol==='https:'){
+  fetch('/api/status').then(response=>response.ok?response.json():null)
+    .then(status=>{llmEnabled=status?.llm===true;}).catch(()=>{});
+}
+rebuild();
+setFeedback('A / '+configSummary(config));
+
+</script>
+</body></html>
