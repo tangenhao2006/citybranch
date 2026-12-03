@@ -159,3 +159,26 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 .metric .triple-values bdi{white-space:normal}
 @media(min-width:1040px){.maps.compare.triple{grid-template-columns:repeat(3,minmax(0,1fr))}.triple .map-viewport{aspect-ratio:1.2}.triple .queue{padding-inline:6px}}
 @media(min-width:571px) and (max-width:1039px){.triple .map-card.fork{grid-column:1/-1}.triple .map-card.fork .map-viewport{aspect-ratio:2.4}}
+
+/* Guided attraction comparison, shared clock and compact on narrow screens. */
+.tour-story{padding:15px;margin:12px 0;border:1px solid #577b91;border-radius:12px;background:linear-gradient(150deg,#192c41,#101923 75%);scroll-margin-top:8px}
+.tour-story[hidden]{display:none}
+.tour-head,.tour-chapters,.tour-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.tour-head{justify-content:space-between}
+.tour-head h2{font-size:20px;margin:3px 0}
+.tour-story p{margin:7px 0;font-size:13px;line-height:1.5;color:#c9d6e5}
+#tour-command{color:#dacfef}
+.tour-chapters{margin:10px 0}
+.tour-chapters button[aria-current=true]{border-color:var(--accent);color:var(--accent)}
+.tour-table{width:100%;border-spacing:0;border:1px solid #324456;border-radius:8px;background:#0c1521;table-layout:fixed;text-align:center}
+.tour-table caption{color:#c2dbed;font:600 12px/1.5 ui-monospace,monospace;padding:0 0 5px}
+.tour-table :is(th,td){padding:6px 4px;border-block-end:1px solid #243447;overflow-wrap:anywhere}
+.tour-table :is(th,td):first-child{text-align:start;width:31%;padding-inline-start:10px}
+.tour-table tbody tr:last-child :is(td,th){border-block-end:0}
+.tour-table th{font-size:12px;color:#d6e1ed}
+.tour-table thead span{margin-inline-start:5px;font-weight:500}
+.tour-table thead th:last-child,.tour-table tbody td:last-child{color:#e5d7ff}
+.tour-table td{font:700 15px ui-monospace,monospace}
+.tour-table tr:last-child{background:#253042}
+#tour-takeaway{border-inline-start:3px solid #91d5cb;padding-inline-start:10px;margin:10px 0 0;color:#ddf0ef;min-height:2.2em}
+@media(max-width:570px){.tour-story{padding:10px}.tour-head h2{font-size:18px}.tour-table thead span{display:block;margin:0}.tour-chapters button{font-size:12px;padding:5px 7px}}

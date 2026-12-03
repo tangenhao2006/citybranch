@@ -60,6 +60,7 @@ let llmEnabled = false;
 let feedback={prefix:variant?'B':'A'};
 let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
 let demoActive=false,commandBusy=false;
+let attractionStory=null,tourPlayback=false,tourStart=null;
 let numbers = new Intl.NumberFormat(language);
 const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
 let percentages=percentFormat(language);
@@ -373,8 +374,9 @@ function renderDemoStory() {
   $('demo-times').textContent=clock(config.start+baseline.lastBoard)+'  →  '+clock(config.start+candidate.last);
 }
 function exitDemo() {
-  if(!demoActive) return;
-  demoActive=false;renderDemoStory();
+  if(!demoActive&&!attractionStory)return;
+  demoActive=false;attractionStory=null;tourPlayback=false;tourStart=null;
+  renderDemoStory();renderAttractionStory();
   try{
     if(location.protocol!=='file:'){
       const url=new URL(location.href);
@@ -392,6 +394,7 @@ function setCommandBusy(active){
   $('branch-form').querySelector('button').disabled=active;
   $('branch-apply').disabled=active;
   $('demo-play').disabled=active;
+  $('attraction-demo-play').disabled=active;
   $('profile').disabled=active;
   $('arrival-minutes').disabled=active;
   $('profile-apply').disabled=active;
@@ -403,7 +406,7 @@ async function startLondonDemo() {
   try{
     if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
     setPlaying(false);
-    clearAdvisor();
+    exitDemo();clearAdvisor();
     const previous=venue;
     demoActive=true;city='london';venue=CityVenues.all[city];
     mapMode='3d';mapFallback=false;Object.assign(camera,CityMap3D.viewDefault);
@@ -432,6 +435,82 @@ async function startLondonDemo() {
     exitDemo();
     feedback={error:'parseFailed',sourceLanguage:language};renderFeedback();
   } finally{setCommandBusy(false);}
+}
+
+function tourStops(story) {
+  return {open:0,dispatch:story.dispatchAt,storm:story.stormAt,close:story.closeAt,peak:story.peak.time};
+}
+function renderAttractionStory(relabel=false) {
+  const panel=$('attraction-story');
+  panel.hidden=!attractionStory;
+  if(!attractionStory)return;
+  const {runs,peak,report,stormAt,dispatchAt,closeAt}=attractionStory;
+  const t=Math.floor(time), n=v=>numbers.format(v), moment=offset=>clock(config.start+offset);
+  const phase=t>=peak.time?'peak':t>=closeAt?'close':t>=stormAt?'storm':t>=dispatchAt?'dispatch':'open';
+  if(relabel || !$('tour-data').children.length){
+    $('tour-setup').textContent=msg('tourSetup',{n:n(config.people),storm:moment(stormAt),dispatch:moment(dispatchAt),
+      buses:n(runs[2].config.reinforcement.count)});
+    $('tour-command').textContent=msg('tourCommand',{minute:n(dispatchAt/60)});
+    const stops=tourStops(attractionStory);
+    $('tour-chapters').querySelectorAll('button').forEach(btn=>{
+      btn.textContent=msg(btn.dataset.copy)+' · '+moment(stops[btn.dataset.tour]).slice(0,btn.dataset.tour==='peak'?8:5);
+    });
+    $('tour-data').replaceChildren(...['tourEntry','tourInside','tourShuttle'].map(key=>{
+      const tr=document.createElement('tr'),label=document.createElement('th');
+      label.scope='row';label.textContent=msg(key);tr.append(label);
+      for(let i=0;i<3;i++)tr.append(document.createElement('td'));
+      return tr;
+    }));
+  }
+  const set=(element,txt)=>{if(element.textContent!==txt)element.textContent=txt;};
+  set($('tour-clock'),msg('tourAt',{time:moment(t)}));
+  const data=CityAttractionDemo.measure(runs,t);
+  ['waiting','inside','shuttle'].forEach((key,j)=>data.forEach((v,i)=>set($('tour-data').children[j].cells[i+1],n(v[key]))));
+  $('tour-chapters').querySelectorAll('button').forEach(btn=>{
+    const value=String(phase===btn.dataset.tour);
+    if(btn.getAttribute('aria-current')!==value)btn.setAttribute('aria-current',value);
+  });
+  const [a,b,c]=report.map(row=>row.shuttle);
+  set($('tour-takeaway'),msg({open:'tourIntro',dispatch:'tourDeploy',storm:'tourDownpour',close:'tourClosing',peak:'tourResult'}[phase],{
+    time:moment(peak.time),a:n(a),b:n(b),c:n(c),saved:n(b-c)
+  }));
+}
+function seekTour(point){
+  if(!attractionStory)return;
+  tourPlayback=false;tourStart=null;
+  time=tourStops(attractionStory)[point];setPlaying(false);
+}
+function replayTour(){
+  if(!attractionStory)return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){seekTour('peak');return;}
+  time=0;tourPlayback=true;tourStart=null;setPlaying(true);
+}
+function startAttractionDemo({view='2d',navigate=true}={}){
+  if(commandBusy)return;
+  const story=CityAttractionDemo.create();
+  if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
+  const previous=venue;
+  setPlaying(false);
+  exitDemo();clearAdvisor();invalidateShare();
+  clearFork();branchMessage=null;
+  attractionStory=story;city='toronto';venue=story.venue;people=story.people;
+  [baseline,variant,fork]=story.runs;
+  scenarioSource=config=baseline.config;comparisonSource=variant.config;forkFrom='B';
+  rainOverride=null;selected=null;time=0;replayFocus=1;feedback={prefix:'A'};
+  mapMode=view;mapFallback=false;Object.assign(camera,CityMap3D.viewDefault);
+  $('scenario').value=profileSample('attraction',language,venue,scenarioSource);
+  $('intervention').value='';
+  $('branch-command').value='';
+  transport.speed.value='240';
+  localizePage(language,previous);rebuild();renderFeedback();
+  if(navigate && location.protocol!=='file:'){
+    const url=new URL(location.href);
+    url.hash='';url.searchParams.set('demo','attraction-abc');
+    url.searchParams.set('city',city);url.searchParams.set('view',view);
+    history.replaceState(null,'',url);
+  }
+  $('attraction-story').scrollIntoView({block:'start',behavior:'auto'});
+  replayTour();
 }
 
 const incidentKindKey=incident=>({crash:'incidentCrash',road:'incidentRoad',exit:'incidentExit'}[incident.type]);
@@ -680,6 +759,7 @@ function rebuild() {
   renderReplay();
   renderMetrics();
   renderBranch();
+  renderAttractionStory(true);
   render();
 }
 function endTime() {
@@ -723,6 +803,7 @@ function render() {
   transport.play.setAttribute('aria-label',msg(playing?'pause':finished?'replay':'play'));
   $('run-status').textContent=msg(finished?'finished':playing?'running':t?'paused':'ready');
   $('live-dot').classList.toggle('active',playing);
+  renderAttractionStory();
   for(const card of cards){
     const frame=card.run.frames[Math.min(card.run.duration,t)];
     // Weather is shown on the shared clock, even when one queue clears early.
@@ -822,6 +903,12 @@ function renderMetrics() {
 function tick(now) {
   frameRequest=0;
   if(!playing) return;
+  if(tourPlayback && attractionStory){
+    if(tourStart===null)tourStart=now;
+    time=CityAttractionDemo.playhead(attractionStory,now-tourStart);
+    if(time>=attractionStory.peak.time){seekTour('peak');return;}
+    render();frameRequest=requestAnimationFrame(tick);return;
+  }
   if(lastTick) time=Math.min(endTime(),time+Math.min(now-lastTick,100)*Number(transport.speed.value)/1000);
   lastTick=now;
   if(time>=endTime()) setPlaying(false);
@@ -829,6 +916,7 @@ function tick(now) {
 }
 function setPlaying(active) {
   playing=active;
+  if(!active){tourPlayback=false;tourStart=null;}
   lastTick=0;
   if(frameRequest) cancelAnimationFrame(frameRequest);
   frameRequest=playing?requestAnimationFrame(tick):0;
@@ -979,7 +1067,7 @@ $('reset').addEventListener('click',()=>{time=0;setPlaying(false);});
 transport.timeline.addEventListener('input',()=>{
   time=Number(transport.timeline.value);setPlaying(false);
 });
-transport.speed.addEventListener('change',()=>{lastTick=0;});
+transport.speed.addEventListener('change',()=>{tourPlayback=false;tourStart=null;lastTick=0;});
 $('rain-intensity').addEventListener('input',event=>{
   invalidateShare();
   rainOverride=Number(event.target.value)/100;
@@ -1016,6 +1104,10 @@ $('arrival-minutes').addEventListener('keydown',event=>{
 });
 $('profile-apply').addEventListener('click',applyArrivalWindow);
 $('demo-play').addEventListener('click',startLondonDemo);
+$('attraction-demo-play').addEventListener('click',()=>startAttractionDemo());
+$('tour-replay').addEventListener('click',replayTour);
+$('tour-compare').addEventListener('click',()=>seekTour('peak'));
+$('tour-chapters').querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>seekTour(btn.dataset.tour)));
 $('advisor-rule-example').addEventListener('click',()=>{
   $('intervention').value=msg('advisorRuleExample');
   $('intervention').focus();
@@ -1167,7 +1259,7 @@ $('branch-apply').addEventListener('click',()=>{
   rebuild();
 });
 $('branch-remove').addEventListener('click',()=>{
-  invalidateShare();clearFork();branchMessage=null;
+  exitDemo();invalidateShare();clearFork();branchMessage=null;
   replayFocus=0;time=Math.min(time,endTime());rebuild();
 });
 $('branch-jump').addEventListener('click',()=>{
@@ -1187,9 +1279,15 @@ if(snapshot){
   $('share-status').textContent=msg('branchShareRestored');
 } else if(shareInvalid){
   $('share-status').hidden=false;$('share-status').textContent=msg('shareInvalid');
-} else if(new URLSearchParams(location.search).get('demo')==='london') startLondonDemo();
+} else {
+  const demo=new URLSearchParams(location.search).get('demo');
+  if(demo==='london')startLondonDemo();
+  else if(demo==='attraction-abc')startAttractionDemo({
+    view:new URLSearchParams(location.search).get('view')==='3d'?'3d':'2d',navigate:false
+  });
+}
 
-if(!snapshot && scenarioSource.profile==='attraction'){
+if(!snapshot && !attractionStory && scenarioSource.profile==='attraction'){
   transport.speed.value='240';
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true);
 }
