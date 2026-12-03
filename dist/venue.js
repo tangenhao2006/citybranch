@@ -53,9 +53,17 @@ function makeVenue({nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks
 
   const destinations=[...stops.map(stop=>stop.node),rail];
   const walks=exits.map(origin=>destinations.map(destination=>shortestWalk(origin,destination)));
+  // Commuters enter from the closed station forecourt and its nearby
+  // street approaches, rather than being generated inside an event venue.
+  const streetJunction=neighbors[rail][0]?.[0] || stops[0].node;
+  const approaches=neighbors[streetJunction].map(([id])=>id)
+    .filter(id=>id!==rail&&!exits.includes(id))
+    .sort((a,b)=>distance(nodes[a],nodes[rail])-distance(nodes[b],nodes[rail]));
+  const transitOrigins=[rail,streetJunction,approaches[0] || stops[0].node];
+  const transitWalks=transitOrigins.map(origin=>destinations.map(destination=>shortestWalk(origin,destination)));
   const shuttles=stops.map(stop=>route(stop.loop));
   const stopPoints=destinations.map(id=>nodes[id]);
-  return {...metadata,nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,walks,shuttles,stopPoints,route,distance};
+  return {...metadata,nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,walks,transitOrigins,transitWalks,shuttles,stopPoints,route,distance};
 }
 
 // Toronto's original Exhibition Place run is kept as the regression baseline.

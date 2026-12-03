@@ -173,11 +173,11 @@ class CityMap {
     ctx.drawImage(this.background,0,0,this.width,this.height);
     if(selected!==null){
       ctx.setLineDash([4,5]);
-      for(const routes of this.venue.walks) this.line(ctx,routes[selected].points,'#e2eff88c',1.4);
+      for(const routes of run.walks) this.line(ctx,routes[selected].points,'#e2eff88c',1.4);
       ctx.setLineDash([]);
       this.line(ctx,this.venue.shuttles[selected].points,CityMap.colors[selected]+'a8',2);
     }
-    if(!run.config.metro){
+    if(!CityEngine.railOpen(run.config,time)){
       const [x,y]=this.project(...this.venue.stopPoints[3],4);
       ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y+13);
     }

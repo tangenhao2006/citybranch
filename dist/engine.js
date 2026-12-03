@@ -3,6 +3,7 @@
 const CityEngine = (() => {
   const venue=typeof module === 'undefined' ? CityVenue : require('./venue.js');
   const rain=typeof module === 'undefined' ? CityRain : require('./rain.js');
+  const scenarios=typeof module === 'undefined' ? CityScenarios : require('./scenarios.js');
   const stations=venue.stops;
   const walkSpeed=1.34;
   const shuttleSpeed=8.3;
@@ -38,7 +39,9 @@ const CityEngine = (() => {
     if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
         config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
         config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
-        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config)) {
+        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config) || !scenarios.valid(config) ||
+        (config.railReopensAt!==undefined && (!Number.isInteger(config.railReopensAt) ||
+          config.railReopensAt<0 || config.railReopensAt>=limit))) {
       throw new InputError('range');
     }
     return config;
@@ -72,8 +75,8 @@ const CityEngine = (() => {
       delete config.rainPlan;
       matched=true;
     }
-    if (/(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,20}(?:关闭|停运|停用|closed|shut|suspend)/.test(text)) {config.metro = false; matched = true;}
-    else if (/(?:开放|恢复|重开|open|reopen)[^，。,.；;]{0,12}(?:地铁|go (?:train|station)|exhibition go|metro|subway)|(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,18}(?:开放|恢复|重开|\bopen\b|reopen)/.test(text)) {config.metro = true; matched = true;}
+    if (/(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,20}(?:关闭|停运|停用|closed|shut|suspend)/.test(text)) {config.metro = false; delete config.railReopensAt; matched = true;}
+    else if (/(?:开放|恢复|重开|open|reopen)[^，。,.；;]{0,12}(?:地铁|go (?:train|station)|exhibition go|metro|subway)|(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,18}(?:开放|恢复|重开|\bopen\b|reopen)/.test(text)) {config.metro = true; delete config.railReopensAt; matched = true;}
     if (kind === 'scenario') {
       const buses = match(text, '{n}\\s*(?:辆\\s*(?:接驳车|公交车|巴士|车)?|(?:shuttle )?bus(?:es)?)');
       if (buses) {
@@ -119,31 +122,44 @@ const CityEngine = (() => {
     };
   }
   const walkWeights=new WeakMap();
-  function selectStop(site,exit,choice) {
-    if(!walkWeights.has(site)) walkWeights.set(site,site.walks.map(routes=>routes.slice(0,stations.length)
+  function selectStop(walks,exit,choice) {
+    if(!walkWeights.has(walks)) walkWeights.set(walks,walks.map(routes=>routes.slice(0,stations.length)
       .map(route=>Math.exp(-route.metres/390))));
-    const weights=walkWeights.get(site)[exit];
+    const weights=walkWeights.get(walks)[exit];
     let remaining=choice*weights.reduce((sum,weight)=>sum+weight,0);
     return weights.findIndex(weight=>(remaining-=weight)<0);
   }
 
-  function population(count,site=venue) {
-    const rng = random(20271209);
+  const walksFor=(site,config)=>config.profile==='commute'?site.transitWalks:site.walks;
+  const railOpen=(config,when)=>config.metro ||
+    (config.railReopensAt!==undefined && when>=config.railReopensAt);
+  function population(count,site=venue,config=defaults) {
+    const rng=random(20271209), walks=walksFor(site,config);
+    if(config.profile) {
+      return Array.from({length:count},(_,id)=>{
+        const point=scenarios.sample(config.profile,config.arrivalMinutes,rng);
+        const jitter=Math.floor(rng()*20);
+        const metro=rng()<point.railShare;
+        return {id,stop:selectStop(walks,point.exit,rng()),exit:point.exit,metro,start:point.start,jitter};
+      });
+    }
     return Array.from({length:count}, (_,id) => {
-      const choice = rng(), metro = rng() < .26;
-      const start = Math.floor((rng() + rng()) * 51);
-      const jitter = Math.floor(rng() * 30);
+      const choice=rng(),metro=rng()<.26;
+      const start=Math.floor((rng()+rng())*51);
+      const jitter=Math.floor(rng()*30);
       const location=rng();
       const exit=location<.50?0:location<.82?1:2;
-      return {id, stop:selectStop(site,exit,choice), exit, metro, start, jitter};
+      return {id,stop:selectStop(walks,exit,choice),exit,metro,start,jitter};
     });
   }
   function simulate(config, people, site=venue, {summaryOnly=false}={}) {
-    people ??= population(config.people,site);
+    people ??= population(config.people,site,config);
+    const walks=walksFor(site,config);
     const weather=rain.create(config);
     const agents = people.map(p => {
-      const stop = config.metro && p.metro ? 3 : p.stop;
-      const route=site.walks[p.exit][stop];
+      // People already walking to, or waiting for, a shuttle keep their route.
+      const stop=railOpen(config,p.start) && p.metro ? 3 : p.stop;
+      const route=walks[p.exit][stop];
       const walk=route.metres/walkSpeed;
       return {...p,stop,route,arrival:Math.max(p.start+1,Math.round(weather.advance(p.start,walk+p.jitter))),boarded:null};
     });
@@ -174,6 +190,7 @@ const CityEngine = (() => {
         return bus;
       });
     });
+    const disruptionEnd=config.railReopensAt===undefined ? 0 : Math.min(limit,config.railReopensAt+120);
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
     const frames=summaryOnly?null:[];
@@ -207,7 +224,7 @@ const CityEngine = (() => {
       if(frames) frames.push({queues, boarded:boardTotal, metro:metroTotal});
       peakTotal=Math.max(peakTotal,queues[0]+queues[1]+queues[2]);
       duration=t;
-      if (t>=Math.max(finalArrival,summaryOnly?0:weather.end) && (boardTotal+metroTotal===agents.length ||
+      if (t>=Math.max(finalArrival,summaryOnly?0:Math.max(weather.end,disruptionEnd)) && (boardTotal+metroTotal===agents.length ||
           waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
     }
     const demand=arrivals.map(list=>list.length);
@@ -216,7 +233,7 @@ const CityEngine = (() => {
       : null);
     const shuttleDemand = agents.length-metroRiders.length;
     const remaining = shuttleDemand-boardTotal;
-    return {config, weather, agents, buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
+    return {config,weather,walks,agents,buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
       peakTotal,maxWait};
   }
@@ -225,6 +242,6 @@ const CityEngine = (() => {
       .filter(t=>t!==undefined);
     return times.length ? Math.min(...times) : null;
   }
-  return {stations, defaults, InputError, parse, validate, population, simulate, nextBus};
+  return {stations, defaults, InputError, parse,validate,population,simulate,nextBus,railOpen};
 })();
 if (typeof module !== 'undefined') module.exports=CityEngine;

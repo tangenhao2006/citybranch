@@ -1,6 +1,6 @@
 # CityBranch
 
-Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator set in nine real venue districts. Change a condition and compare the same crowd on one shared timeline.
+Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator and rail-disruption simulator set in nine real venue districts. Change a condition and compare the same crowd on one shared timeline.
 
 ## Run the demo
 
@@ -14,6 +14,23 @@ For a quick walkthrough, click **One-click demo** or [open the London demo direc
 4. Try “Add two buses to the north gate” or “Rain stops, switch to 40 seats.” Switching cities preserves the original scenario parameters and resets the comparison.
 
 The original Toronto example adds three shuttles and assigns one of those to East Gate. The Toronto baseline assigns 303 people to the central stop, 107 to East Gate and 190 to North Gate. East Gate clears at 22:25:11 in the original run and 22:22:12 after the change. The final boarding moves from 22:25:11 to 22:23:44 because North Gate becomes the last stop to clear. These figures describe the illustrative model.
+
+## Crowd-flow scenarios
+
+Choose a city and then choose **Scenario type**. The 5-minute histogram shows when people enter the simulation, not when they board. The arrival window is editable (5–90 minutes); A and B share the same seeded people and initial demand schedule. You can also name a scenario in the original prompt or edit the preset's text.
+
+| Preset | Default window | Assumed demand pattern |
+| --- | ---: | --- |
+| Music festival | 22 min | Several waves from different venue exits |
+| Concert | 16 min | A large wave just after the finale followed by a tail |
+| Gala / evening show | 35 min | Gradual departures with later waves |
+| Sports match | 12 min | A sharp post-match surge |
+| Other event | 25 min | More evenly spread departures |
+| Rush-hour rail closure | 45 min | A small initial group near the station plus incoming travelers throughout successive five-minute blocks |
+
+The rail closure uses station-area street approaches, not stadium exits. Try **“Reopen the metro after 20 minutes”** in B. Some later arrivals switch to rail once it reopens; riders who already committed to a shuttle stay on that route. The result separates shuttle passengers from rail passengers. The original quick demonstration remains available unchanged.
+
+The patterns are synthetic. They illustrate the difference between abrupt departures and spread-out demand described in the [FHWA planned events handbook](https://ops.fhwa.dot.gov/publications/fhwahop07108/event_char.htm), and the use of shuttle buses during [TTC rail disruptions](https://www.ttc.ca/service-advisories/subway-service). The preset counts and timings are not measured at these venues or suitable for operational planning.
 
 ## Rotatable 3D view
 
@@ -60,7 +77,7 @@ Shuttle stops, event exits, service loops and closures are fictional. Plotted lo
 ## How it works
 
 - **Parsing.** Locale-specific rules normalize common phrases into a shared command grammar. Supported inputs include attendance, departure time, rain, rail availability, fleet size and shuttle capacity. Interventions can add, remove or reassign shuttles.
-- **Walking.** Each attendee has one of three modeled event exits. The simulator finds shortest paths through the pedestrian graph and weights pickup choice toward shorter routes. Distance, walking speed, weather and individual variation determine arrival time. The same seed keeps attendee choices consistent between runs. Opening the modeled rail station diverts a seeded share of attendees to rail.
+- **Walking.** Attendees enter from modeled event exits, while commuters enter from the station area. The simulator finds shortest paths through the pedestrian graph and weights pickup choice toward shorter routes. Distance, walking speed, weather and individual variation determine arrival time. The same seed keeps attendee choices consistent between runs. Opening the modeled rail station diverts a seeded share of new arrivals to rail.
 - **Shuttles.** Each pickup has a modeled circuit. Circuit length and driving speed determine travel time. A turnaround allowance is added between trips. Vehicles take riders in arrival order up to their seating capacity.
 - **Comparison.** Native Canvas animates both runs. The shared timeline supports playback, pause, speed changes and scrubbing. The app reports the final shuttle boarding time, first stop to clear, peak combined queue and total shuttle passengers. Runs are capped at two simulated hours.
 

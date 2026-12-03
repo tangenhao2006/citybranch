@@ -107,6 +107,25 @@
 p.advisor-understood{margin:9px 0 0;padding:7px 8px;border-inline-start:2px solid #81d4be;background:#162932;color:#ddf4ed;font-size:12px;line-height:1.5;border-radius:3px}
 p#advisor-status.advisor-infeasible{color:#ffc9aa}
 @media(max-width:570px){.demo-hero{margin-top:11px}.demo-story{gap:7px;padding:10px}.demo-story-metric{gap:3px}}
+
+.profile-panel{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:8px 18px;align-items:center;margin:0 0 12px;padding:11px 14px;background:#112231;border:1px solid #3e566b;border-radius:11px}
+.profile-main>label{display:inline-block;font-size:13px;font-weight:800;color:var(--ink);margin-inline-end:7px}
+.profile-main select,.profile-main input{border:1px solid #4b6379;background:#102032;color:var(--ink);border-radius:7px;padding:6px 8px}
+.profile-main input{width:5.2em}
+.profile-main p,.profile-chart p{font-size:12px;color:var(--muted);line-height:1.5;margin:6px 0 4px}
+#profile-window label{font-size:12px;color:#d7e3f1;margin-inline-end:5px}
+.profile-chart strong{font-size:12px;color:#b1e7df}
+.profile-bars{height:43px;display:flex;gap:3px;align-items:end;border-bottom:1px solid #577485;margin-top:4px;direction:ltr}
+.profile-bars span{min-width:2px;flex:1;display:block;background:#81d9cc;border-radius:3px 3px 0 0}
+.profile-bars span:first-child{background:#e9d99a}
+.profile-axis{display:flex;justify-content:space-between;direction:ltr;font:11px ui-monospace,monospace;color:var(--muted);margin-top:2px}
+.profile-cases{margin-top:7px;padding:0 2px;display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;font-size:12px;color:#bdd0e1}
+.profile-cases[hidden]{display:none}
+#profile-case-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#profile-case-buttons .ghost{font-size:12px;padding:5px 8px}
+@media(max-width:620px){.profile-panel{grid-template-columns:minmax(0,1fr)}}
+
+@media(min-width:880px){.metrics.with-rail{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -139,6 +158,23 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   <span class="venue-note" data-copy="cityNote"></span>
 </div>
 </section>
+<section class="profile-panel" aria-labelledby="profile-name">
+  <div class="profile-main">
+    <label id="profile-name" for="profile" data-copy="profileLabel"></label>
+    <select id="profile"></select>
+    <p id="profile-note"></p>
+    <div id="profile-window" hidden>
+      <label for="arrival-minutes" data-copy="profileWindow"></label>
+      <input id="arrival-minutes" type="number" min="5" max="90" step="1" inputmode="numeric" aria-describedby="profile-note">
+    </div>
+  </div>
+  <div class="profile-chart" id="profile-chart" hidden>
+    <strong id="profile-chart-title"></strong>
+    <div class="profile-bars" id="profile-bars"></div>
+    <div class="profile-axis"><span>0</span><span id="profile-axis-end"></span></div>
+    <p id="profile-chart-hint" data-copy="profileChartHint"></p>
+  </div>
+</section>
 <section class="commands" data-aria="inputs">
 <form id="scenario-form" class="command">
 <label for="scenario"><span class="step">A</span> <span data-copy="scenario"></span> <small data-copy="scenarioTag"></small></label>
@@ -151,6 +187,10 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 <button class="secondary" type="submit"><span aria-hidden="true">◈</span> <span class="button-label" data-copy="compare"></span></button>
 </form>
 </section>
+<div class="profile-cases" id="profile-cases" hidden>
+  <strong data-copy="profileCases"></strong>
+  <div id="profile-case-buttons"></div>
+</div>
 <section class="rain-panel" aria-labelledby="rain-title">
   <div class="rain-control">
     <div class="rain-heading"><label id="rain-title" for="rain-intensity" data-copy="rainIntensity"></label><output id="rain-value" for="rain-intensity"></output></div>
@@ -281,9 +321,17 @@ function makeVenue({nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks
 
   const destinations=[...stops.map(stop=>stop.node),rail];
   const walks=exits.map(origin=>destinations.map(destination=>shortestWalk(origin,destination)));
+  // Commuters enter from the closed station forecourt and its nearby
+  // street approaches, rather than being generated inside an event venue.
+  const streetJunction=neighbors[rail][0]?.[0] || stops[0].node;
+  const approaches=neighbors[streetJunction].map(([id])=>id)
+    .filter(id=>id!==rail&&!exits.includes(id))
+    .sort((a,b)=>distance(nodes[a],nodes[rail])-distance(nodes[b],nodes[rail]));
+  const transitOrigins=[rail,streetJunction,approaches[0] || stops[0].node];
+  const transitWalks=transitOrigins.map(origin=>destinations.map(destination=>shortestWalk(origin,destination)));
   const shuttles=stops.map(stop=>route(stop.loop));
   const stopPoints=destinations.map(id=>nodes[id]);
-  return {...metadata,nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,walks,shuttles,stopPoints,route,distance};
+  return {...metadata,nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,walks,transitOrigins,transitWalks,shuttles,stopPoints,route,distance};
 }
 
 // Toronto's original Exhibition Place run is kept as the regression baseline.
@@ -706,9 +754,156 @@ if (typeof module !== 'undefined') module.exports=CityRainInput;
 <script>
 'use strict';
 
+// Hypothetical crowd-flow templates, not measured event or transit data.
+// The simulation supplies a seeded RNG and still computes actual local routes.
+const CityScenarios = (() => {
+  const at=(hours,minutes)=>(hours*60+minutes)*60;
+  const profiles=Object.freeze({
+    festival: {minutes:22,people:600,start:at(22,0),rain:true,metro:false,fleet:[3,1,1],rail:.26,
+      beats:[[0,.18,.24,[.55,.30,.15]],[.18,.53,.38,[.48,.33,.19]],[.53,.82,.26,[.39,.33,.28]],[.82,1,.12,[.38,.29,.33]]]},
+    concert: {minutes:16,people:900,start:at(22,30),rain:false,metro:true,fleet:[4,3,2],rail:.35,
+      beats:[[0,.16,.53,[.63,.22,.15]],[.16,.43,.27,[.55,.23,.22]],[.43,.74,.14,[.43,.29,.28]],[.74,1,.06,[.38,.31,.31]]]},
+    gala: {minutes:35,people:360,start:at(21,30),rain:false,metro:true,fleet:[2,2,1],rail:.19,
+      beats:[[0,.24,.13,[.35,.38,.27]],[.24,.51,.29,[.35,.36,.29]],[.51,.79,.34,[.32,.34,.34]],[.79,1,.24,[.27,.34,.39]]]},
+    sports: {minutes:12,people:1400,start:at(21,45),rain:false,metro:true,fleet:[5,3,3],rail:.42,
+      beats:[[0,.12,.23,[.43,.14,.43]],[.12,.39,.50,[.44,.16,.40]],[.39,.68,.20,[.45,.21,.34]],[.68,1,.07,[.38,.28,.34]]]},
+    other: {minutes:25,people:500,start:at(19,0),rain:false,metro:true,fleet:[3,2,2],rail:.25,
+      beats:[[0,.25,.24,[.39,.33,.28]],[.25,.5,.28,[.36,.33,.31]],[.5,.75,.26,[.33,.34,.33]],[.75,1,.22,[.32,.31,.37]]]},
+    commute: {minutes:45,people:1500,start:at(17,30),rain:false,metro:false,fleet:[5,4,4],rail:.59}
+  });
+
+  function has(id){return typeof id==='string' && Object.hasOwn(profiles,id);}
+  function valid(config) {
+    if(!config || typeof config!=='object') return false;
+    const {profile,arrivalMinutes}=config;
+    return (profile===undefined || has(profile)) &&
+      (arrivalMinutes===undefined || (Number.isInteger(arrivalMinutes)&&arrivalMinutes>=5&&arrivalMinutes<=90));
+  }
+  function inputs(id){
+    if(!has(id)) return null;
+    const {minutes,people,start,rain,metro,fleet}=profiles[id];
+    return {profile:id,arrivalMinutes:minutes,people,start,rain,metro,fleet:[...fleet]};
+  }
+  function pick(weights,u){
+    for(let i=0;i<weights.length-1;i++){u-=weights[i];if(u<0)return i;}
+    return weights.length-1;
+  }
+  function commuteSeconds(seconds,draw){
+    const backlog=draw();
+    const within=draw();
+    if(backlog<.10) return Math.floor(within*Math.min(40,seconds));
+    // Regular train/street inflow over consecutive five-minute blocks.
+    // Per-block density is a little higher near the center of the rush;
+    // a short final block receives proportionate weight, not a full wave.
+    const blocks=[];
+    let total=0;
+    for(let start=0;start<seconds;start+=300){
+      const length=Math.min(300,seconds-start);
+      const t=(start+length*.5)/seconds;
+      const weight=length*(.86+.31*(1-Math.abs(2*t-1))-.12*t);
+      blocks.push({start,length,weight});
+      total+=weight;
+    }
+    let tail=(backlog-.10)/.90*total;
+    let block=blocks.at(-1);
+    for(const candidate of blocks){
+      if(tail<candidate.weight){block=candidate;break;}
+      tail-=candidate.weight;
+    }
+    // Denser immediately after each feeder wave, but arrivals continue
+    // through every minute, rather than snapping people to five-minute marks.
+    const phase=within<.47 ? within/.47*.30 : .30+(within-.47)/.53*.70;
+    return Math.floor(block.start+phase*block.length);
+  }
+  function sample(id,minutes,random){
+    const p=has(id)?profiles[id]:profiles.other;
+    const seconds=(Number.isInteger(minutes)&&minutes>=5&&minutes<=90?minutes:p.minutes)*60;
+    if(id==='commute'){
+      const start=commuteSeconds(seconds,random);
+      const origin=start<40?[.60,.24,.16]:start<seconds*.53?[.48,.32,.20]:[.42,.32,.26];
+      return {start,exit:pick(origin,random()),railShare:p.rail};
+    }
+    const beats=p.beats;
+    const [from,to,,origin]=beats[pick(beats.map(beat=>beat[2]),random())];
+    const start=Math.floor(seconds*(from+(to-from)*random()));
+    return {start,exit:pick(origin,random()),railShare:p.rail};
+  }
+
+  const kinds={
+    festival:/(?:音乐节|音樂節|艺术节|藝術節|文化节|文化節)|\b(?:music\s+festival|festival|festivales)\b|фестивал[ьяюеий]|مهرجان/iu,
+    concert:/(?:演唱会|演唱會|音乐会|音樂會|演奏会|演奏會)|\b(?:concerts?|concertos?|conciertos?|recital)\b|концерт|حفلة\s+موسيقية|حفل\s+غنائي/iu,
+    gala:/(?:晚会|晚會|晚间演出|晚間演出|晚宴|慈善晚会|慈善晚會|颁奖典礼|頒獎典禮|庆典|慶典|庆功宴|慶功宴|酒会|酒會)|\b(?:gala|banquets?|award\s+(?:ceremony|show)|evening\s+show|formal\s+dinner|banquete|cena\s+formal|soirée\s+de\s+gala)\b|гала|банкет|حفل\s+(?:عشاء|رسمي|خيري)/iu,
+    sports:/(?:体育赛事|體育賽事|体育比赛|體育比賽|球赛|球賽|足球比赛|足球比賽|篮球比赛|籃球比賽|赛事散场|賽事散場)|\b(?:(?:sports?|football|soccer|basketball|baseball|hockey)\s+(?:match|game|event)|match\s+de\s+(?:football|basket)|partido\s+de\s+(?:fútbol|baloncesto)|sporting\s+event)\b|(?:футбольный|спортивн\p{L}+)\s+матч|матч\s+по\s+футболу|مباراة|حدث\s+رياضي/iu,
+    other:/(?:其他活动|其他活動|展会|展會|博览会|博覽會|展览|展覽|会议散场|會議散場)|\b(?:other\s+event|exhibition|trade\s+show|conference|exposición|conferencia|salon\s+professionnel)\b|презентаци|выставк|مؤتمر|معرض/iu
+  };
+  const commute=/(?:通勤|上下班|[早晚]\s*高峰|上班高峰|下班高峰)|\b(?:rush[\s-]+hours?|commut(?:e|es|ing|ers?)|heures?\s+de\s+pointe|horas?\s+punta|horas?\s+pico)\b|час[а-яё]*\s+пик[а-яё]*|ساعة\s+الذروة|ذروة\s+التنقل/iu;
+  const outage=/(?:停运|停運|中断|中斷|故障|关闭|關閉|延误|延誤)|\b(?:outage|breakdown|disruption|closed|closure|suspended|stoppage|delay(?:ed|s)?|interruption|fermé(?:e)?|ferm[ée]ture|cerrad[oa]|cierre|suspensión|retraso)\b|закрыт|останов|перебо|задерж|توقف|تعطل|إغلاق|تأخير/iu;
+  function detect(text){
+    const s=String(text).normalize('NFKC');
+    const event=['festival','concert','gala','sports'].find(id=>kinds[id].test(s));
+    if(commute.test(s) && (!event || outage.test(s))) return 'commute';
+    if(event) return event;
+    // Exhibition GO / Exhibition Place is a proper name, not an expo.
+    return kinds.other.test(s.replace(/\bExhibition\s+(?:GO|Place)\b/giu,''))?'other':null;
+  }
+
+  return {profiles,valid,inputs,sample,detect};
+})();
+if(typeof module!=='undefined') module.exports=CityScenarios;
+</script>
+<script>
+'use strict';
+
+const CityRailTiming=(()=>{
+  const subject=String.raw`(?:rail(?: station| service)?|the subway|subway|the metro|metro|trains?|地铁|地鐵|轨道交通|軌道交通|铁路|鐵路|车站|車站)`;
+  const zhAction=String.raw`(?:恢[复復](?:运行|運行|运营|營運|服務|服务|通车|通車)?|重[开開]|重新[开開]放)`;
+  const zhNumber=String.raw`([0-9]+(?:\.\d+)?|[零〇一二两兩三四五六七八九十百]+|半)`;
+  const unit=String.raw`(分钟|分鐘|分|小时|小時)`;
+  const zhBefore=new RegExp(String.raw`(?<![\p{N}+.−-])`+zhNumber+String.raw`\s*`+unit+String.raw`\s*(?:之|以)?[后後]\s*,?\s*(?:`+zhAction+String.raw`\s*`+subject+'|'+subject+String.raw`\s*`+zhAction+')','u');
+  const zhAfter=new RegExp(subject+String.raw`\s*`+zhNumber+String.raw`\s*`+unit+String.raw`\s*(?:之|以)?[后後]\s*`+zhAction,'u');
+  const enBefore=new RegExp(String.raw`\b(?:in|after)\s+(\d+(?:\.\d+)?)\s*(mins?|minutes?|h|hours?)\b\s*,?\s*(?:reopen\s+(?:the\s+)?`+subject+'|'+subject+String.raw`\s+(?:reopens?|resumes?))`,'iu');
+  const enAfter=new RegExp(String.raw`\b(?:reopen\s+(?:the\s+)?`+subject+'|'+subject+String.raw`\s+(?:reopens?|resumes?))\s+(?:in|after)\s+(\d+(?:\.\d+)?)\s*(mins?|minutes?|h|hours?)\b`,'iu');
+  const localPatterns=[
+    /\bdans\s+(\d+)\s*(minutes?|heures?)\s*[,;]?\s*(?:rouvrir|réouvrir|rétablir)\s+(?:le\s+)?métro/iu,
+    /\b(?:en|dentro de)\s+(\d+)\s*(minutos?|horas?)\s*[,;]?\s*(?:reabrir|restablecer)\s+(?:el\s+)?metro/iu,
+    /через\s+(\d+)\s*(минут[уаы]?|час(?:а|ов)?)\s*[,;]?\s*(?:открыть|восстановить)\s+метро/iu,
+    /بعد\s+(\d+)\s*(دقائق|دقيقة|ساعة|ساعات)\s*[,،;]?\s*(?:افتح|أعد فتح|إعادة فتح)\s+المترو/iu
+  ];
+  const allPatterns=[zhBefore,zhAfter,enBefore,enAfter,...localPatterns];
+  function quantity(text){
+    if(text==='半') return .5;
+    if(/^\d/.test(text)) return Number(text);
+    const digits='零一二三四五六七八九';
+    let total=0,n=0;
+    for(const c of text){
+      if(c==='十'||c==='百'){total+=(n||1)*(c==='十'?10:100);n=0;}
+      else n=c==='两'||c==='兩'?2:c==='〇'?0:digits.indexOf(c);
+    }
+    return total+n;
+  }
+  function parse(text){
+    const norm=text.normalize('NFKC').replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)&15));
+    const hit=allPatterns.map(r=>norm.match(r)).find(Boolean);
+    if(!hit) return null;
+    const at=quantity(hit[1])*(/小[时時]|^h|^час|^ساع/i.test(hit[2])?3600:60);
+    const trim=s=>s.replace(/^[\s,.;:，。；：]+|[\s,.;:，。；：]+$/gu,'');
+    const rest=[trim(norm.slice(0,hit.index)),trim(norm.slice(hit.index+hit[0].length))].filter(Boolean).join('; ');
+    if(!Number.isInteger(at)||at<0||at>=7200||allPatterns.some(r=>r.test(rest))) {
+      throw Object.assign(new Error('railTimingError'),{code:'railTimingError'});
+    }
+    return {at,rest};
+  }
+  return {parse};
+})();
+if(typeof module!=='undefined') module.exports=CityRailTiming;
+</script>
+<script>
+'use strict';
+
 const CityEngine = (() => {
   const venue=typeof module === 'undefined' ? CityVenue : require('./venue.js');
   const rain=typeof module === 'undefined' ? CityRain : require('./rain.js');
+  const scenarios=typeof module === 'undefined' ? CityScenarios : require('./scenarios.js');
   const stations=venue.stops;
   const walkSpeed=1.34;
   const shuttleSpeed=8.3;
@@ -744,7 +939,9 @@ const CityEngine = (() => {
     if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
         config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
         config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
-        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config)) {
+        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config) || !scenarios.valid(config) ||
+        (config.railReopensAt!==undefined && (!Number.isInteger(config.railReopensAt) ||
+          config.railReopensAt<0 || config.railReopensAt>=limit))) {
       throw new InputError('range');
     }
     return config;
@@ -778,8 +975,8 @@ const CityEngine = (() => {
       delete config.rainPlan;
       matched=true;
     }
-    if (/(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,20}(?:关闭|停运|停用|closed|shut|suspend)/.test(text)) {config.metro = false; matched = true;}
-    else if (/(?:开放|恢复|重开|open|reopen)[^，。,.；;]{0,12}(?:地铁|go (?:train|station)|exhibition go|metro|subway)|(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,18}(?:开放|恢复|重开|\bopen\b|reopen)/.test(text)) {config.metro = true; matched = true;}
+    if (/(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,20}(?:关闭|停运|停用|closed|shut|suspend)/.test(text)) {config.metro = false; delete config.railReopensAt; matched = true;}
+    else if (/(?:开放|恢复|重开|open|reopen)[^，。,.；;]{0,12}(?:地铁|go (?:train|station)|exhibition go|metro|subway)|(?:地铁|go (?:train|station)|exhibition go|metro|subway)[^，。,.；;]{0,18}(?:开放|恢复|重开|\bopen\b|reopen)/.test(text)) {config.metro = true; delete config.railReopensAt; matched = true;}
     if (kind === 'scenario') {
       const buses = match(text, '{n}\\s*(?:辆\\s*(?:接驳车|公交车|巴士|车)?|(?:shuttle )?bus(?:es)?)');
       if (buses) {
@@ -825,31 +1022,44 @@ const CityEngine = (() => {
     };
   }
   const walkWeights=new WeakMap();
-  function selectStop(site,exit,choice) {
-    if(!walkWeights.has(site)) walkWeights.set(site,site.walks.map(routes=>routes.slice(0,stations.length)
+  function selectStop(walks,exit,choice) {
+    if(!walkWeights.has(walks)) walkWeights.set(walks,walks.map(routes=>routes.slice(0,stations.length)
       .map(route=>Math.exp(-route.metres/390))));
-    const weights=walkWeights.get(site)[exit];
+    const weights=walkWeights.get(walks)[exit];
     let remaining=choice*weights.reduce((sum,weight)=>sum+weight,0);
     return weights.findIndex(weight=>(remaining-=weight)<0);
   }
 
-  function population(count,site=venue) {
-    const rng = random(20271209);
+  const walksFor=(site,config)=>config.profile==='commute'?site.transitWalks:site.walks;
+  const railOpen=(config,when)=>config.metro ||
+    (config.railReopensAt!==undefined && when>=config.railReopensAt);
+  function population(count,site=venue,config=defaults) {
+    const rng=random(20271209), walks=walksFor(site,config);
+    if(config.profile) {
+      return Array.from({length:count},(_,id)=>{
+        const point=scenarios.sample(config.profile,config.arrivalMinutes,rng);
+        const jitter=Math.floor(rng()*20);
+        const metro=rng()<point.railShare;
+        return {id,stop:selectStop(walks,point.exit,rng()),exit:point.exit,metro,start:point.start,jitter};
+      });
+    }
     return Array.from({length:count}, (_,id) => {
-      const choice = rng(), metro = rng() < .26;
-      const start = Math.floor((rng() + rng()) * 51);
-      const jitter = Math.floor(rng() * 30);
+      const choice=rng(),metro=rng()<.26;
+      const start=Math.floor((rng()+rng())*51);
+      const jitter=Math.floor(rng()*30);
       const location=rng();
       const exit=location<.50?0:location<.82?1:2;
-      return {id, stop:selectStop(site,exit,choice), exit, metro, start, jitter};
+      return {id,stop:selectStop(walks,exit,choice),exit,metro,start,jitter};
     });
   }
   function simulate(config, people, site=venue, {summaryOnly=false}={}) {
-    people ??= population(config.people,site);
+    people ??= population(config.people,site,config);
+    const walks=walksFor(site,config);
     const weather=rain.create(config);
     const agents = people.map(p => {
-      const stop = config.metro && p.metro ? 3 : p.stop;
-      const route=site.walks[p.exit][stop];
+      // People already walking to, or waiting for, a shuttle keep their route.
+      const stop=railOpen(config,p.start) && p.metro ? 3 : p.stop;
+      const route=walks[p.exit][stop];
       const walk=route.metres/walkSpeed;
       return {...p,stop,route,arrival:Math.max(p.start+1,Math.round(weather.advance(p.start,walk+p.jitter))),boarded:null};
     });
@@ -880,6 +1090,7 @@ const CityEngine = (() => {
         return bus;
       });
     });
+    const disruptionEnd=config.railReopensAt===undefined ? 0 : Math.min(limit,config.railReopensAt+120);
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
     const frames=summaryOnly?null:[];
@@ -913,7 +1124,7 @@ const CityEngine = (() => {
       if(frames) frames.push({queues, boarded:boardTotal, metro:metroTotal});
       peakTotal=Math.max(peakTotal,queues[0]+queues[1]+queues[2]);
       duration=t;
-      if (t>=Math.max(finalArrival,summaryOnly?0:weather.end) && (boardTotal+metroTotal===agents.length ||
+      if (t>=Math.max(finalArrival,summaryOnly?0:Math.max(weather.end,disruptionEnd)) && (boardTotal+metroTotal===agents.length ||
           waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
     }
     const demand=arrivals.map(list=>list.length);
@@ -922,7 +1133,7 @@ const CityEngine = (() => {
       : null);
     const shuttleDemand = agents.length-metroRiders.length;
     const remaining = shuttleDemand-boardTotal;
-    return {config, weather, agents, buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
+    return {config,weather,walks,agents,buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
       peakTotal,maxWait};
   }
@@ -931,7 +1142,7 @@ const CityEngine = (() => {
       .filter(t=>t!==undefined);
     return times.length ? Math.min(...times) : null;
   }
-  return {stations, defaults, InputError, parse, validate, population, simulate, nextBus};
+  return {stations, defaults, InputError, parse,validate,population,simulate,nextBus,railOpen};
 })();
 if (typeof module !== 'undefined') module.exports=CityEngine;
 </script>
@@ -1130,6 +1341,8 @@ if(typeof module!=='undefined') module.exports=CityAdvisor;
 const CityI18n = (() => {
   const locales = {
     en: {
+      profileRailRiders:"Rail riders",
+      profileLabel:"Scenario type", profileQuick:"Original quick demo", profileFestival:"Music festival", profileConcert:"Concert", profileGala:"Gala or evening show", profileSports:"Sports match", profileOther:"Other event", profileCommute:"Rush-hour rail closure", profileQuickNote:"The original example, with short, concentrated releases.", profileFestivalNote:"Different stages and exits release the crowd in several waves.", profileConcertNote:"A large post-finale wave, then slower departures.", profileGalaNote:"Guests linger after the show and leave gradually.", profileSportsNote:"A sharp exit surge after the final whistle.", profileOtherNote:"A relatively even flow when there is no known final moment.", profileCommuteNote:"An initial group is already at the station; more commuters arrive in waves from nearby approaches. Only eligible new arrivals may switch to rail after reopening.", profileWindow:"Arrival window (minutes)", profileChartCommute:"Simulated arrivals at the station area", profileChartEvent:"Simulated departures from venue exits", profileChartHint:"Each bar covers 5 minutes of incoming demand, not passengers boarding. These are model assumptions.", profileAxis:"{n} min", profileBin:"Minute {from}–{to}: {n} people", profileCases:"Quick comparisons", caseReopen:"Reopen rail after 20 min", caseReopenInput:"Reopen the metro after 20 minutes", caseCapacity:"36 seats per shuttle", caseCapacityInput:"36 seats", caseRecommend:"Optimize with two buses", caseRain:"Storm after 5 min", caseRainInput:"In 5 minutes, heavy rain for 10 minutes, then light rain", profileRailAt:"{rail} reopens at {time}", profileRange:"Choose a whole number from 5 to 90 minutes.", railTimingError:"Use a reopening time under two hours, for example “Reopen the metro after 20 minutes.”", profileScenarioEvent:"{event} at {site}, {time}. {n} people need transport.", profileScenarioTransit:"Rush-hour rail closure at {rail}, {time}. {n} people need transport over the arrival window.",
       demoRun:"One-click demo", demoCaption:"London in 3D · two added buses · about 25 seconds", demoTitle:"LONDON DEMO · WEMBLEY STADIUM", demoSetup:"{n} people · rain · rail closed", advisorTryRule:"Try a constraint", advisorRuleExample:"Add up to two buses, no buses to the east gate, minimize the peak queue", advisorGoalLast:"earliest last boarding", advisorGoalPeak:"lowest peak queue", advisorGoalWait:"shortest maximum wait", advisorUnderstood:"Understood: {objective} · add at most {n} buses", advisorWholeQueue:"All stops", advisorRuleMin:"{stop}: add at least {n}", advisorRuleMax:"{stop}: add at most {n}", advisorRuleQueue:"{stop}: peak queue ≤ {n}", advisorFeasible:"{n} satisfy the constraints.", advisorConflict:"No feasible allocation: {stop} requires at least {min} and at most {max} new buses.", advisorBudgetConflict:"No feasible allocation: the stop minimums need {n} buses, but only {max} can be added.", advisorObserved:"{stop}: lowest peak {n}, limit {max}", advisorQueueFailure:"No plan met the queue limits. {evidence}.", advisorJointFailure:"Each queue limit was attainable separately, but none of the tested plans met them all.", advisorPeakGain:"The best plan reduces the peak queue by {n} people.", advisorWaitGain:"The best plan cuts the longest queue wait by {time}.", advisorWorstWait:"Longest wait: {time}", advisorPartial:"No feasible allocation boarded everyone: {n} people still waiting in the best plan.", advisorUnsupported:"I couldn’t read one of those constraints. Try a stop’s added-bus limit or a peak queue cap.",
       advisorTitle:"Shuttle advisor", advisorGoal:"Find the earliest last boarding", advisorHint:"Type a budget in B and select Compare scenarios. Choose up to 6 extra buses; the advisor keeps A’s crowd, weather, and rail settings.", advisorTry:"Try a recommendation", advisorExample:"With up to two extra buses, how should I allocate them to finish boarding fastest?", advisorRunning:"Testing {n} / {total} allocations…", advisorChecked:"Tested {n} allocations with a budget of {budget} extra buses.", advisorFaster:"The top plan finishes boarding {time} earlier than A.", advisorMoreServed:"The top plan boards {n} more people than A.", advisorNoGain:"No faster or more complete plan within this budget.", advisorBest:"Recommended", advisorAlternative:"Alternative {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Keep the original fleet", advisorUnserved:"{n} still waiting", advisorBoard:"Last boarding: {time}", advisorStale:"Scenario changed. Run the advisor again for an updated ranking.", advisorRange:"Enter a whole-number budget from 0 to 6 extra buses.", advisorUseB:"Enter a shuttle budget in B to compare recommendations.", advisorMixed:"The advisor only allocates new buses. Set other changes in A first.",
       viewMode:"Map view", cameraTools:"3D camera", cameraLeft:"Rotate left", cameraRight:"Rotate right", cameraIn:"Zoom in", cameraOut:"Zoom out", cameraReset:"Reset camera", cameraGuide:"Drag to orbit. Pinch or scroll to zoom. Comparison maps share the camera.", cameraFallback:"3D is unavailable here; the simulation is still running in 2.5D.", canvas3D:"Rotatable 3D city map for {name}",
@@ -1170,6 +1383,8 @@ const CityI18n = (() => {
       timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
+      profileRailRiders:"改乘轨道交通人数",
+      profileLabel:"场景类型", profileQuick:"原版快速演示", profileFestival:"音乐节散场", profileConcert:"演唱会散场", profileGala:"晚会／演出结束", profileSports:"球赛结束", profileOther:"其他活动", profileCommute:"晚高峰轨道停运", profileQuickNote:"保留原来的短时散场演示。", profileFestivalNote:"多个舞台和出口陆续放人，形成几波客流。", profileConcertNote:"大部分观众在最后一曲结束后集中离开，之后仍有人陆续离场。", profileGalaNote:"演出结束后有人停留聊天、取物，再逐步离场。", profileSportsNote:"终场后几分钟客流陡增，之后逐步回落。", profileOtherNote:"没有明确的统一结束时刻，离场相对平均。", profileCommuteNote:"先有一小批乘客已在站区，之后从周边持续分批到达。恢复运营后，只有随后到达、愿意改乘轨道交通的乘客会改道。", profileWindow:"客流持续时间（分钟）", profileChartCommute:"模拟到站客流", profileChartEvent:"模拟离场客流", profileChartHint:"每根柱子表示 5 分钟内进入模拟的人数，不是上车人数。客流为模型假设。", profileAxis:"{n} 分钟", profileBin:"第 {from}–{to} 分钟：{n} 人", profileCases:"快捷对比", caseReopen:"20 分钟后恢复地铁", caseReopenInput:"20分钟后恢复地铁", caseCapacity:"接驳车改为 36 座", caseCapacityInput:"每辆车36座", caseRecommend:"用两辆车优化", caseRain:"5 分钟后下暴雨", caseRainInput:"5分钟后下暴雨持续10分钟，然后保持小雨", profileRailAt:"{rail} 将于 {time} 恢复", profileRange:"请输入 5 到 90 之间的整数分钟。", railTimingError:"请输入两小时内的恢复时间，例如「20分钟后恢复地铁」。", profileScenarioEvent:"{site}：{event}，{time}。{n} 人等候接驳。", profileScenarioTransit:"{time}，{rail} 晚高峰轨道停运。接下来有 {n} 人陆续到站，需要接驳。",
       demoRun:"一键演示", demoCaption:"伦敦 3D · 增派两辆车 · 约 25 秒", demoTitle:"伦敦演示 · 温布利球场", demoSetup:"{n} 人 · 下雨 · 轨道交通关闭", advisorTryRule:"试试站点限制", advisorRuleExample:"最多加两辆，但东门不能加车，尽量让最后一位乘客最早上车", advisorGoalLast:"最后一位乘客最早上车", advisorGoalPeak:"排队峰值最低", advisorGoalWait:"最长排队等待最短", advisorUnderstood:"已理解：目标是{objective} · 最多增派 {n} 辆", advisorWholeQueue:"全部站点", advisorRuleMin:"{stop}：至少加 {n} 辆", advisorRuleMax:"{stop}：最多加 {n} 辆", advisorRuleQueue:"{stop}：排队峰值不超过 {n} 人", advisorFeasible:"其中 {n} 种满足限制。", advisorConflict:"没有可行分配：{stop}要求至少加 {min} 辆，但最多只能加 {max} 辆。", advisorBudgetConflict:"没有可行分配：各站合计至少要加 {n} 辆，但最多能加 {max} 辆。", advisorObserved:"{stop}最低排队峰值是 {n} 人，上限是 {max} 人", advisorQueueFailure:"没有方案满足排队上限。{evidence}。", advisorJointFailure:"各个上限单独能达到，但试跑的方案没有一个能同时满足。", advisorPeakGain:"最佳方案的排队峰值减少了 {n} 人。", advisorWaitGain:"最佳方案的最长排队等待缩短了 {time}。", advisorWorstWait:"最长排队等待：{time}", advisorPartial:"满足限制的方案都未能运完；最佳方案仍有 {n} 人未上车。", advisorUnsupported:"有一条限制没识别到。可以设某站的增派上限、下限，或排队峰值上限。",
       advisorTitle:"推荐调度", advisorGoal:"最早完成接驳上车", advisorHint:"在 B 输入加车上限，再点「创建对比」。可加 0 至 6 辆，人数、天气和轨道交通沿用 A。", advisorTry:"试试推荐", advisorExample:"最多加两辆车，怎么分配才能让人最快离开？", advisorRunning:"正在试跑 {n}／{total} 种分配…", advisorChecked:"在最多加 {budget} 辆的条件下，试跑了 {n} 种分配。", advisorFaster:"最佳方案的最后一位乘客比 A 提前 {time} 上车。", advisorMoreServed:"最佳方案比 A 多运走 {n} 人。", advisorNoGain:"这个上限内，没有更快或能多运人的方案。", advisorBest:"推荐方案", advisorAlternative:"备选 {n}", advisorAdd:"{stop} +{n} 辆", advisorKeep:"维持原来车队", advisorUnserved:"仍有 {n} 人未上车", advisorBoard:"最后上车：{time}", advisorStale:"场景已改变，请重新运行推荐。", advisorRange:"请输入 0 至 6 辆的整数加车上限。", advisorUseB:"请把加车上限填在 B「改变条件」里。", advisorMixed:"推荐只分配新增车辆；请先在 A 设置其他条件。",
       viewMode:"地图视图", cameraTools:"3D 镜头", cameraLeft:"向左旋转", cameraRight:"向右旋转", cameraIn:"放大", cameraOut:"缩小", cameraReset:"重置镜头", cameraGuide:"拖动旋转，双指或滚轮缩放。双屏共用同一个视角。", cameraFallback:"此浏览器暂时无法显示 3D，模拟已切回 2.5D。", canvas3D:"{name}的可旋转 3D 城市地图",
@@ -1210,6 +1425,8 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
+      profileRailRiders:"Voyageurs en train",
+      profileLabel:"Type de scénario", profileQuick:"Démo rapide originale", profileFestival:"Festival de musique", profileConcert:"Concert", profileGala:"Gala ou spectacle", profileSports:"Match", profileOther:"Autre événement", profileCommute:"Fermeture ferroviaire en heure de pointe", profileQuickNote:"La démo initiale garde des départs concentrés.", profileFestivalNote:"Le public sort en plusieurs vagues par des sorties différentes.", profileConcertNote:"Une grande vague après le final, puis des départs plus lents.", profileGalaNote:"Les invités restent sur place avant de partir progressivement.", profileSportsNote:"Un pic de départs suit le coup de sifflet final.", profileOtherNote:"Un flux plutôt régulier, sans heure de fin commune.", profileCommuteNote:"Un groupe attend déjà sur place, puis d’autres voyageurs arrivent par vagues. Seuls les nouveaux arrivants admissibles peuvent reprendre le train après la réouverture.", profileWindow:"Fenêtre des arrivées (minutes)", profileChartCommute:"Arrivées simulées près de la gare", profileChartEvent:"Départs simulés des sorties", profileChartHint:"Chaque barre représente cinq minutes de demande, pas des embarquements. Il s’agit d’hypothèses.", profileAxis:"{n} min", profileBin:"Minutes {from}–{to} : {n} personnes", profileCases:"Comparaisons rapides", caseReopen:"Métro ouvert après 20 min", caseReopenInput:"Dans 20 minutes, rouvrir le métro", caseCapacity:"36 places par navette", caseCapacityInput:"36 places", caseRecommend:"Optimiser avec deux navettes", caseRain:"Orage après 5 min", caseRainInput:"Dans 5 minutes, fortes pluies pendant 10 minutes, puis pluie légère", profileRailAt:"Réouverture de {rail} à {time}", profileRange:"Choisissez un nombre entier de 5 à 90 minutes.", railTimingError:"Choisissez une réouverture dans les deux heures.", profileScenarioEvent:"{event} à {site}, {time}. {n} personnes ont besoin de transport.", profileScenarioTransit:"Fermeture à {rail} en heure de pointe, {time}. {n} personnes ont besoin de transport.",
       demoRun:"Démo en un clic", demoCaption:"Londres en 3D · deux navettes supplémentaires · environ 25 s", demoTitle:"DÉMO LONDRES · WEMBLEY", demoSetup:"{n} personnes · pluie · gare fermée", advisorTryRule:"Tester une contrainte (anglais)", advisorRuleExample:"Add up to two buses, no buses to the east gate, minimize the peak queue", advisorGoalLast:"dernier embarquement au plus tôt", advisorGoalPeak:"file maximale la plus petite", advisorGoalWait:"attente maximale la plus courte", advisorUnderstood:"Compris : {objective} · au plus {n} nouvelles navettes", advisorWholeQueue:"Tous les arrêts", advisorRuleMin:"{stop} : au moins {n} de plus", advisorRuleMax:"{stop} : au plus {n} de plus", advisorRuleQueue:"{stop} : file maximale ≤ {n}", advisorFeasible:"{n} respectent les contraintes.", advisorConflict:"Aucune répartition : {stop} exige au moins {min} et au plus {max} navettes supplémentaires.", advisorBudgetConflict:"Aucune répartition : il faut au moins {n} navettes, mais la limite est de {max}.", advisorObserved:"{stop} : minimum simulé {n}, limite {max}", advisorQueueFailure:"Aucun plan ne respecte les limites des files. {evidence}.", advisorJointFailure:"Chaque limite est possible seule, mais aucun plan testé ne les respecte toutes.", advisorPeakGain:"Le meilleur plan réduit la file maximale de {n} personnes.", advisorWaitGain:"Le meilleur plan réduit l’attente maximale de {time}.", advisorWorstWait:"Attente maximale : {time}", advisorPartial:"Aucun plan admissible ne transporte tout le monde : {n} personnes restent en attente.", advisorUnsupported:"Une contrainte n’a pas été reconnue. Essayez un exemple en anglais.",
       advisorTitle:"Conseil navettes", advisorGoal:"Terminer le plus tôt possible", advisorHint:"Saisissez un budget dans B puis comparez. Jusqu’à 6 navettes peuvent être ajoutées, sans modifier la foule, la météo ni le train du scénario A.", advisorTry:"Essayer le conseil", advisorExample:"Jusqu’à deux navettes, comment terminer l’embarquement le plus tôt possible ?", advisorRunning:"Test de {n} / {total} répartitions…", advisorChecked:"{n} répartitions testées, avec au plus {budget} navettes supplémentaires.", advisorFaster:"Le meilleur plan termine {time} plus tôt que A.", advisorMoreServed:"Le meilleur plan transporte {n} personnes de plus que A.", advisorNoGain:"Aucun plan plus rapide ou plus complet dans ce budget.", advisorBest:"Recommandé", advisorAlternative:"Autre option {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Conserver la flotte initiale", advisorUnserved:"{n} personnes encore en attente", advisorBoard:"Dernier embarquement : {time}", advisorStale:"Le scénario a changé. Relancez le conseil.", advisorRange:"Saisissez un nombre entier de 0 à 6 navettes.", advisorUseB:"Saisissez le budget de navettes dans B.", advisorMixed:"Le conseil répartit uniquement les nouvelles navettes. Réglez les autres paramètres dans A.",
       viewMode:"Vue de la carte", cameraTools:"Caméra 3D", cameraLeft:"Tourner à gauche", cameraRight:"Tourner à droite", cameraIn:"Zoom avant", cameraOut:"Zoom arrière", cameraReset:"Réinitialiser la caméra", cameraGuide:"Faites glisser pour tourner, pincez ou utilisez la molette pour zoomer. Les deux cartes partagent la caméra.", cameraFallback:"La 3D est indisponible ici. La simulation continue en 2,5D.", canvas3D:"Carte 3D pivotante pour {name}",
@@ -1250,6 +1467,8 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
+      profileRailRiders:"Viajeros en tren",
+      profileLabel:"Tipo de escenario", profileQuick:"Demo rápida original", profileFestival:"Festival de música", profileConcert:"Concierto", profileGala:"Gala o espectáculo", profileSports:"Partido", profileOther:"Otro evento", profileCommute:"Cierre ferroviario en hora punta", profileQuickNote:"La demo original mantiene salidas concentradas.", profileFestivalNote:"El público sale en varias oleadas.", profileConcertNote:"Una oleada tras el final y salidas más lentas después.", profileGalaNote:"Los asistentes permanecen un rato y salen poco a poco.", profileSportsNote:"Aumento brusco de salidas tras el pitido final.", profileOtherNote:"Flujo relativamente uniforme, sin un final común.", profileCommuteNote:"Un grupo ya espera en la estación y después llegan más viajeros por oleadas. Solo los nuevos viajeros elegibles pueden volver al tren tras la reapertura.", profileWindow:"Ventana de llegadas (minutos)", profileChartCommute:"Llegadas simuladas a la estación", profileChartEvent:"Salidas simuladas del recinto", profileChartHint:"Cada barra representa cinco minutos de demanda, no viajes realizados. Son supuestos del modelo.", profileAxis:"{n} min", profileBin:"Minuto {from}–{to}: {n} personas", profileCases:"Comparaciones rápidas", caseReopen:"Reabrir el metro tras 20 min", caseReopenInput:"En 20 minutos, reabrir el metro", caseCapacity:"36 asientos por autobús", caseCapacityInput:"36 asientos", caseRecommend:"Optimizar con dos autobuses", caseRain:"Tormenta tras 5 min", caseRainInput:"En 5 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera", profileRailAt:"{rail} reabre a las {time}", profileRange:"Elige un entero entre 5 y 90 minutos.", railTimingError:"Elige una reapertura dentro de las primeras dos horas.", profileScenarioEvent:"{event} en {site}, {time}. {n} personas necesitan transporte.", profileScenarioTransit:"Cierre en hora punta en {rail}, {time}. {n} personas necesitan transporte.",
       demoRun:"Demo en un clic", demoCaption:"Londres en 3D · dos autobuses extra · unos 25 s", demoTitle:"DEMO DE LONDRES · WEMBLEY", demoSetup:"{n} personas · lluvia · estación cerrada", advisorTryRule:"Probar una restricción (inglés)", advisorRuleExample:"Add up to two buses, no buses to the east gate, minimize the peak queue", advisorGoalLast:"último embarque lo más temprano posible", advisorGoalPeak:"menor cola máxima", advisorGoalWait:"menor espera máxima", advisorUnderstood:"Entendido: {objective} · hasta {n} autobuses más", advisorWholeQueue:"Todas las paradas", advisorRuleMin:"{stop}: añadir al menos {n}", advisorRuleMax:"{stop}: añadir como máximo {n}", advisorRuleQueue:"{stop}: cola máxima ≤ {n}", advisorFeasible:"{n} cumplen las restricciones.", advisorConflict:"Sin reparto viable: {stop} requiere añadir al menos {min} y como máximo {max}.", advisorBudgetConflict:"Sin reparto viable: hacen falta al menos {n} autobuses, pero el límite es {max}.", advisorObserved:"{stop}: menor pico {n}, límite {max}", advisorQueueFailure:"Ningún plan respeta los límites de cola. {evidence}.", advisorJointFailure:"Cada límite es posible por separado, pero ningún plan probado los cumple todos.", advisorPeakGain:"El mejor plan reduce la cola máxima en {n} personas.", advisorWaitGain:"El mejor plan reduce la espera máxima en {time}.", advisorWorstWait:"Espera máxima: {time}", advisorPartial:"Ningún plan válido transporta a todos: quedan {n} personas esperando.", advisorUnsupported:"No se reconoció una restricción. Prueba el ejemplo en inglés.",
       advisorTitle:"Asesor de autobuses", advisorGoal:"Terminar el embarque antes", advisorHint:"Escribe un presupuesto en B y compara. Puedes añadir hasta 6 autobuses sin cambiar la gente, el tiempo ni el tren de A.", advisorTry:"Probar una recomendación", advisorExample:"Con hasta dos autobuses, ¿cómo acabar de embarcar antes?", advisorRunning:"Probando {n} / {total} repartos…", advisorChecked:"Se probaron {n} repartos con hasta {budget} autobuses adicionales.", advisorFaster:"La mejor opción termina {time} antes que A.", advisorMoreServed:"La mejor opción transporta a {n} personas más que A.", advisorNoGain:"No hay opciones más rápidas ni completas con este presupuesto.", advisorBest:"Recomendado", advisorAlternative:"Alternativa {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Mantener la flota original", advisorUnserved:"{n} personas siguen esperando", advisorBoard:"Último embarque: {time}", advisorStale:"El escenario cambió. Vuelve a solicitar una recomendación.", advisorRange:"Introduce un número entero de 0 a 6 autobuses.", advisorUseB:"Introduce el presupuesto de autobuses en B.", advisorMixed:"El asesor solo reparte autobuses nuevos. Cambia las demás condiciones en A.",
       viewMode:"Vista del mapa", cameraTools:"Cámara 3D", cameraLeft:"Girar a la izquierda", cameraRight:"Girar a la derecha", cameraIn:"Acercar", cameraOut:"Alejar", cameraReset:"Restablecer cámara", cameraGuide:"Arrastra para girar; pellizca o usa la rueda para acercar. Los dos mapas comparten la cámara.", cameraFallback:"La vista 3D no está disponible aquí. La simulación sigue en 2,5D.", canvas3D:"Mapa 3D giratorio para {name}",
@@ -1290,6 +1509,8 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
+      profileRailRiders:"Поехали на поезде",
+      profileLabel:"Тип сценария", profileQuick:"Исходная быстрая демонстрация", profileFestival:"Музыкальный фестиваль", profileConcert:"Концерт", profileGala:"Гала-вечер или шоу", profileSports:"Спортивный матч", profileOther:"Другое событие", profileCommute:"Закрытие станции в час пик", profileQuickNote:"В исходной демонстрации люди уходят за короткий период.", profileFestivalNote:"Группы посетителей выходят разными волнами.", profileConcertNote:"Основная волна после финала, затем более редкие выходы.", profileGalaNote:"Гости остаются ненадолго и расходятся постепенно.", profileSportsNote:"Резкий всплеск после финального свистка.", profileOtherNote:"Относительно равномерный поток без общего финала.", profileCommuteNote:"Часть людей уже у станции, остальные подходят волнами. После открытия пересесть на поезд могут только подходящие новые пассажиры.", profileWindow:"Окно прибытия (минуты)", profileChartCommute:"Прибытие к станции в модели", profileChartEvent:"Выход с площадки в модели", profileChartHint:"Каждый столбик показывает спрос за пять минут, а не посадку. Это допущения модели.", profileAxis:"{n} мин", profileBin:"Минуты {from}–{to}: {n} чел.", profileCases:"Быстрые сравнения", caseReopen:"Открыть метро через 20 мин", caseReopenInput:"Через 20 минут открыть метро", caseCapacity:"36 мест в автобусе", caseCapacityInput:"36 мест", caseRecommend:"Подобрать два автобуса", caseRain:"Ливень через 5 мин", caseRainInput:"Через 5 минут ливень на 10 минут, затем слабый дождь", profileRailAt:"Открытие {rail} в {time}", profileRange:"Введите целое число от 5 до 90 минут.", railTimingError:"Укажите открытие в течение двух часов.", profileScenarioEvent:"{event}, {site}, {time}. {n} человек ждут транспорт.", profileScenarioTransit:"Закрытие в час пик: {rail}, {time}. {n} человек ждут транспорт.",
       demoRun:"Демо в один клик", demoCaption:"Лондон в 3D · два дополнительных автобуса · около 25 с", demoTitle:"ЛОНДОН · ДЕМО СТАДИОНА «УЭМБЛИ»", demoSetup:"{n} человек · дождь · станция закрыта", advisorTryRule:"Попробовать ограничение (англ.)", advisorRuleExample:"Add up to two buses, no buses to the east gate, minimize the peak queue", advisorGoalLast:"последняя посадка как можно раньше", advisorGoalPeak:"минимальная пиковая очередь", advisorGoalWait:"минимальное максимальное ожидание", advisorUnderstood:"Понято: {objective} · не более {n} дополнительных автобусов", advisorWholeQueue:"Все остановки", advisorRuleMin:"{stop}: добавить не менее {n}", advisorRuleMax:"{stop}: добавить не более {n}", advisorRuleQueue:"{stop}: пиковая очередь ≤ {n}", advisorFeasible:"Ограничения соблюдают: {n}.", advisorConflict:"Нет решения: {stop} требует минимум {min}, но максимум {max} дополнительных автобусов.", advisorBudgetConflict:"Нет решения: нужно не менее {n} автобусов, но лимит {max}.", advisorObserved:"{stop}: минимальный пик {n}, лимит {max}", advisorQueueFailure:"Лимиты очередей не соблюдены. {evidence}.", advisorJointFailure:"Каждый лимит достижим по отдельности, но ни один проверенный план не выполняет все сразу.", advisorPeakGain:"Лучший вариант сокращает пиковую очередь на {n} человек.", advisorWaitGain:"Лучший вариант сокращает максимальное ожидание на {time}.", advisorWorstWait:"Максимальное ожидание: {time}", advisorPartial:"Нет допустимого плана для всех: {n} человек останутся в ожидании.", advisorUnsupported:"Не удалось распознать ограничение. Попробуйте пример на английском.",
       advisorTitle:"Подбор автобусов", advisorGoal:"Завершить посадку раньше", advisorHint:"Укажите лимит в сценарии B и сравните. Можно добавить до 6 автобусов. Поток людей, погода и поезда остаются как в A.", advisorTry:"Попробовать подбор", advisorExample:"До 2 автобусов: как быстрее завершить посадку?", advisorRunning:"Проверено {n} из {total} вариантов…", advisorChecked:"Проверено вариантов: {n}. Лимит новых автобусов: {budget}.", advisorFaster:"Лучший вариант завершает посадку на {time} раньше A.", advisorMoreServed:"В лучшем варианте уезжают на {n} человек больше, чем в A.", advisorNoGain:"Нет более быстрого или полного варианта с этим лимитом.", advisorBest:"Рекомендация", advisorAlternative:"Вариант {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Оставить исходный парк", advisorUnserved:"В ожидании: {n}", advisorBoard:"Последняя посадка: {time}", advisorStale:"Сценарий изменён. Запустите подбор снова.", advisorRange:"Введите целое число от 0 до 6 автобусов.", advisorUseB:"Укажите лимит автобусов в B.", advisorMixed:"Подбор распределяет только новые автобусы. Остальные параметры задайте в A.",
       viewMode:"Вид карты", cameraTools:"3D-камера", cameraLeft:"Повернуть влево", cameraRight:"Повернуть вправо", cameraIn:"Приблизить", cameraOut:"Отдалить", cameraReset:"Сбросить камеру", cameraGuide:"Перетаскивайте для поворота, меняйте масштаб жестом или колёсиком. Камера общая для обеих карт.", cameraFallback:"Режим 3D недоступен. Моделирование продолжается в 2,5D.", canvas3D:"Вращаемая 3D-карта: {name}",
@@ -1330,6 +1551,8 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      profileRailRiders:"ركاب القطار",
+      profileLabel:"نوع السيناريو", profileQuick:"العرض السريع الأصلي", profileFestival:"مهرجان موسيقي", profileConcert:"حفل موسيقي", profileGala:"أمسية أو عرض", profileSports:"مباراة", profileOther:"فعالية أخرى", profileCommute:"إغلاق محطة في ساعة الذروة", profileQuickNote:"يحاكي العرض الأصلي خروجًا سريعًا ومتركزًا.", profileFestivalNote:"يغادر الجمهور عبر عدة مخارج على موجات.", profileConcertNote:"موجة كبيرة بعد الختام ثم مغادرة أبطأ.", profileGalaNote:"يبقى بعض الضيوف بعد العرض قبل المغادرة تدريجيًا.", profileSportsNote:"تزداد المغادرة بسرعة بعد صافرة النهاية.", profileOtherNote:"تدفق شبه منتظم دون نهاية جماعية.", profileCommuteNote:"ينتظر بعض الركاب قرب المحطة ثم يصل آخرون على دفعات. بعد إعادة الفتح يمكن لبعض الوافدين الجدد ركوب القطار.", profileWindow:"نافذة الوصول (دقائق)", profileChartCommute:"الوصول إلى منطقة المحطة في المحاكاة", profileChartEvent:"المغادرة من موقع الفعالية في المحاكاة", profileChartHint:"كل عمود يمثل خمس دقائق من الطلب وليس صعود الركاب. هذه افتراضات للنموذج.", profileAxis:"{n} د", profileBin:"الدقائق {from}–{to}: {n} شخص", profileCases:"مقارنات سريعة", caseReopen:"فتح المترو بعد ٢٠ دقيقة", caseReopenInput:"بعد ٢٠ دقيقة افتح المترو", caseCapacity:"٣٦ مقعدًا للحافلة", caseCapacityInput:"٣٦ مقعد", caseRecommend:"التحسين بحافلتين", caseRain:"أمطار غزيرة بعد ٥ دقائق", caseRainInput:"بعد ٥ دقائق أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة", profileRailAt:"إعادة فتح {rail} عند {time}", profileRange:"اختر عددًا صحيحًا من ٥ إلى ٩٠ دقيقة.", railTimingError:"حدد وقت إعادة الفتح ضمن أول ساعتين.", profileScenarioEvent:"{event} في {site}، عند {time}. يحتاج {n} شخص إلى النقل.", profileScenarioTransit:"المحطة {rail} مغلقة في ساعة الذروة عند {time}. يحتاج {n} شخص إلى النقل.",
       demoRun:"عرض بنقرة واحدة", demoCaption:"لندن ثلاثية الأبعاد · حافلتان إضافيتان · نحو ٢٥ ثانية", demoTitle:"عرض لندن · ملعب ويمبلي", demoSetup:"{n} شخصًا · مطر · محطة مغلقة", advisorTryRule:"جرّب قيدًا (بالإنجليزية)", advisorRuleExample:"Add up to two buses, no buses to the east gate, minimize the peak queue", advisorGoalLast:"صعود آخر راكب في أقرب وقت", advisorGoalPeak:"أدنى ذروة للطوابير", advisorGoalWait:"أقصر انتظار أقصى", advisorUnderstood:"فُهم الطلب: {objective} · إضافة {n} حافلات كحد أقصى", advisorWholeQueue:"كل المحطات", advisorRuleMin:"{stop}: أضف {n} على الأقل", advisorRuleMax:"{stop}: أضف {n} كحد أقصى", advisorRuleQueue:"{stop}: ذروة الطابور ≤ {n}", advisorFeasible:"{n} تستوفي القيود.", advisorConflict:"لا توزيع ممكن: {stop} تتطلب {min} على الأقل ولا تسمح بأكثر من {max}.", advisorBudgetConflict:"لا توزيع ممكن: يلزم {n} حافلات على الأقل، لكن الحد {max}.", advisorObserved:"{stop}: أقل ذروة {n}، والحد {max}", advisorQueueFailure:"لم تُحترم حدود الطوابير. {evidence}.", advisorJointFailure:"كل قيد ممكن بمفرده، لكن لا خطة تحققها كلها.", advisorPeakGain:"تخفض الخطة الأفضل ذروة الطابور بمقدار {n} أشخاص.", advisorWaitGain:"تخفض أفضل خطة أقصى انتظار بمقدار {time}.", advisorWorstWait:"أقصى انتظار: {time}", advisorPartial:"لا توجد خطة مستوفية تنقل الجميع؛ يبقى {n} في الانتظار.", advisorUnsupported:"تعذر فهم أحد القيود. جرّب المثال بالإنجليزية.",
       advisorTitle:"مستشار الحافلات", advisorGoal:"إنهاء صعود الركاب في أقرب وقت", advisorHint:"أدخل الحد في B ثم قارن. يمكنك إضافة حتى ٦ حافلات مع إبقاء عدد الحضور والطقس والقطار كما في A.", advisorTry:"جرّب التوصية", advisorExample:"حتى ٢ حافلة، كيف أوزعها لإنهاء صعود الركاب أسرع؟", advisorRunning:"جارٍ اختبار {n} من {total} توزيعًا…", advisorChecked:"اختُبر {n} توزيعًا بحد أقصى {budget} حافلات إضافية.", advisorFaster:"تنتهي الخطة الأفضل قبل A بـ {time}.", advisorMoreServed:"تنقل الخطة الأفضل {n} شخصًا أكثر من A.", advisorNoGain:"لا توجد خطة أسرع أو أكمل ضمن هذا الحد.", advisorBest:"التوصية", advisorAlternative:"بديل {n}", advisorAdd:"{stop} +{n}", advisorKeep:"أبقِ الأسطول الأصلي", advisorUnserved:"بقي {n} في الانتظار", advisorBoard:"صعود آخر راكب: {time}", advisorStale:"تغيّر السيناريو. أعد طلب التوصية.", advisorRange:"أدخل عددًا صحيحًا من ٠ إلى ٦ حافلات.", advisorUseB:"أدخل حد الحافلات في B.", advisorMixed:"يوزع المستشار الحافلات الجديدة فقط. غيّر الظروف الأخرى في A أولًا.",
       viewMode:"عرض الخريطة", cameraTools:"كاميرا ثلاثية الأبعاد", cameraLeft:"تدوير إلى اليسار", cameraRight:"تدوير إلى اليمين", cameraIn:"تكبير", cameraOut:"تصغير", cameraReset:"إعادة ضبط الكاميرا", cameraGuide:"اسحب للتدوير، واستخدم إصبعين أو عجلة الفأرة للتكبير. تشترك الخريطتان في زاوية العرض.", cameraFallback:"العرض ثلاثي الأبعاد غير متاح هنا. تستمر المحاكاة في وضع 2.5D.", canvas3D:"خريطة مدينة ثلاثية الأبعاد قابلة للدوران: {name}",
@@ -1669,11 +1892,11 @@ class CityMap {
     ctx.drawImage(this.background,0,0,this.width,this.height);
     if(selected!==null){
       ctx.setLineDash([4,5]);
-      for(const routes of this.venue.walks) this.line(ctx,routes[selected].points,'#e2eff88c',1.4);
+      for(const routes of run.walks) this.line(ctx,routes[selected].points,'#e2eff88c',1.4);
       ctx.setLineDash([]);
       this.line(ctx,this.venue.shuttles[selected].points,CityMap.colors[selected]+'a8',2);
     }
-    if(!run.config.metro){
+    if(!CityEngine.railOpen(run.config,time)){
       const [x,y]=this.project(...this.venue.stopPoints[3],4);
       ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y+13);
     }
@@ -2149,7 +2372,7 @@ void main() {
       const objects=new Mesh();
       if(selected!==null){
         const color=rgb(palette[selected]);
-        this.venue.walks.forEach(routes=>objects.path(routes[selected].points,3,2.0,rgb('#e1eff8'),true));
+        run.walks.forEach(routes=>objects.path(routes[selected].points,3,2.0,rgb('#e1eff8'),true));
         objects.path(this.venue.shuttles[selected].points,4.1,2.2,color);
       }
       for(const bus of run.buses){
@@ -2198,9 +2421,9 @@ void main() {
       const railIndex=this.labels.findIndex(({element})=>element.dataset.rail==='true');
       if(railIndex>=0){
         const rail=this.labels[railIndex].element;
-        const label=run.config.metro ? this.venue.railName : '× '+metroClosed;
+        const label=CityEngine.railOpen(run.config,time) ? this.venue.railName : '× '+metroClosed;
         if(rail.textContent!==label) rail.textContent=label;
-        rail.classList.toggle('rail-closed',!run.config.metro);
+        rail.classList.toggle('rail-closed',!CityEngine.railOpen(run.config,time));
       }
       this.canvas.dataset.rendered='3d';
       this.canvas.dataset.renderer=this.raster?'canvas':'webgl';
@@ -2245,7 +2468,7 @@ let comparisonSource=null;
 let rainOverride=null;
 let rainFrame=0;
 let config = scenarioSource;
-let people = CityEngine.population(config.people,venue);
+let people = CityEngine.population(config.people,venue,config);
 let baseline = CityEngine.simulate(config,people,venue);
 let variant = null;
 let cards = [];
@@ -2275,6 +2498,71 @@ function sample(kind,lang,site) {
     rail:lang==='zh' ? site.railZh || site.railName : site.railName});
 }
 
+const profileKey=id=>id ? 'profile'+id[0].toUpperCase()+id.slice(1) : 'profileQuick';
+function profileSample(id,lang,site,params){
+  const values={
+    site:lang==='zh'?site.siteZh||site.siteName:site.siteName,
+    rail:lang==='zh'?site.railZh||site.railName:site.railName,
+    n:new Intl.NumberFormat(lang,{useGrouping:false}).format(params.people),
+    time:clock(params.start).slice(0,5),event:CityI18n.message(lang,profileKey(id))
+  };
+  return CityI18n.message(lang,id==='commute'?'profileScenarioTransit':'profileScenarioEvent',values);
+}
+function renderCrowdProfile(){
+  const current=scenarioSource.profile;
+  $('profile').value=current||'';
+  $('profile-note').textContent=msg(profileKey(current)+'Note');
+  $('profile-window').hidden=!current;
+  $('profile-chart').hidden=!current;
+  $('profile-cases').hidden=!current;
+  if(!current) return;
+  const minutes=scenarioSource.arrivalMinutes ?? CityScenarios.profiles[current].minutes;
+  const input=$('arrival-minutes');
+  input.value=String(minutes);
+  const bins=new Array(Math.max(1,Math.ceil(minutes/5))).fill(0);
+  for(const p of people) bins[Math.min(bins.length-1,Math.floor(p.start/300))]++;
+  const max=Math.max(1,...bins);
+  $('profile-chart-title').textContent=msg(current==='commute'?'profileChartCommute':'profileChartEvent');
+  $('profile-axis-end').textContent=msg('profileAxis',{n:numbers.format(minutes)});
+  $('profile-bars').replaceChildren(...bins.map((n,i)=>{
+    const bar=document.createElement('span');
+    const label=msg('profileBin',{from:numbers.format(i*5),to:numbers.format(Math.min((i+1)*5,minutes)),n:numbers.format(n)});
+    bar.title=label;bar.setAttribute('role','img');bar.setAttribute('aria-label',label);
+    bar.style.height=n?Math.max(2,n/max*100)+'%':'0';
+    return bar;
+  }));
+  const cases=current==='commute'?['caseReopen','caseCapacity','caseRecommend']:
+    current==='sports'?['caseRecommend','caseCapacity','caseRain']:['caseRain','caseRecommend','caseCapacity'];
+  $('profile-case-buttons').replaceChildren(...cases.map(key=>{
+    const button=document.createElement('button');
+    button.type='button';button.className='ghost';button.disabled=commandBusy;
+    button.textContent=msg(key);
+    button.addEventListener('click',()=>{
+      if(commandBusy)return;
+      $('intervention').value=msg(key==='caseRecommend'?'advisorExample':key+'Input');
+      $('intervention-form').requestSubmit();
+    });
+    return button;
+  }));
+}
+function presetRun(next,replaceText) {
+  exitDemo();clearAdvisor();setPlaying(false);
+  if(replaceText){
+    if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
+    rainOverride=null;
+  }
+  scenarioSource=CityEngine.validate(next);
+  config=effectiveConfig(scenarioSource);
+  comparisonSource=null;variant=null;
+  people=CityEngine.population(config.people,venue,config);
+  baseline=CityEngine.simulate(config,people,venue);
+  selected=null;time=0;feedback={prefix:'A'};
+  if(replaceText){
+    $('scenario').value=next.profile?profileSample(next.profile,language,venue,next):sample('scenario',language,venue);
+  }
+  rebuild();renderFeedback();
+}
+
 function localizePage(previousLanguage,previousVenue=venue) {
   document.documentElement.lang=language === 'zh' ? 'zh-CN' : language;
   document.documentElement.dir=language === 'ar' ? 'rtl' : 'ltr';
@@ -2287,6 +2575,11 @@ function localizePage(previousLanguage,previousVenue=venue) {
     return option;
   }));
   $('city').value=city;
+  $('profile').replaceChildren(...[null,...Object.keys(CityScenarios.profiles)].map(id=>{
+    const option=document.createElement('option');
+    option.value=id||'';option.textContent=msg(profileKey(id));return option;
+  }));
+  $('profile').value=scenarioSource.profile||'';
   const site=context(venue).site, cityName=CityVenues.name(city,language);
   $('venue-name').textContent=language==='zh' ? cityName+' · '+site : site+' · '+cityName;
   $('venue-source').href=venue.source;
@@ -2301,7 +2594,10 @@ function localizePage(previousLanguage,previousVenue=venue) {
   for (const kind of ['scenario','intervention']) {
     const field=$(kind);
     const oldSample=sample(kind,previousLanguage,previousVenue);
-    if(demoActive && kind==='intervention' && field.value===CityI18n.message(previousLanguage,'advisorExample')){
+    if(kind==='scenario' && scenarioSource.profile &&
+       (!field.value.trim() || field.value===profileSample(scenarioSource.profile,previousLanguage,previousVenue,scenarioSource))){
+      field.value=profileSample(scenarioSource.profile,language,venue,scenarioSource);
+    } else if(demoActive && kind==='intervention' && field.value===CityI18n.message(previousLanguage,'advisorExample')){
       field.value=msg('advisorExample');
     } else if (!field.value.trim() || field.value===oldSample) field.value=sample(kind,language,venue);
   }
@@ -2500,6 +2796,9 @@ function setCommandBusy(active){
   $('language').disabled=active;
   $('city').disabled=active;
   $('demo-play').disabled=active;
+  $('profile').disabled=active;
+  $('arrival-minutes').disabled=active;
+  $('profile-case-buttons').querySelectorAll('button').forEach(b=>b.disabled=active);
 }
 async function startLondonDemo() {
   if(commandBusy) return;
@@ -2513,7 +2812,7 @@ async function startLondonDemo() {
     mapMode='3d';mapFallback=false;Object.assign(camera,CityMap3D.viewDefault);
     rainOverride=null;scenarioSource=CityEngine.defaults;config=scenarioSource;
     comparisonSource=null;variant=null;time=0;selected=null;feedback={prefix:'A'};
-    people=CityEngine.population(config.people,venue);
+    people=CityEngine.population(config.people,venue,config);
     baseline=CityEngine.simulate(config,people,venue);
     $('scenario').value=sample('scenario',language,venue);
     $('intervention').value=msg('advisorExample');
@@ -2671,6 +2970,7 @@ function rebuild() {
   }
   transport.timeline.max=Math.max(1,endTime());
   renderRainControl();
+  renderCrowdProfile();
   renderMetrics();
   render();
 }
@@ -2749,6 +3049,10 @@ function renderMetrics() {
     ['transported',numbers.format(baseline.shuttleDemand-baseline.remaining),
       variant&&numbers.format(variant.shuttleDemand-variant.remaining),'']
   ];
+  const showRail=baseline.config.profile==='commute' || baseline.config.railReopensAt!==undefined ||
+    (variant?.config.railReopensAt!==undefined);
+  if(showRail) rows.push(['profileRailRiders',numbers.format(baseline.metroTotal),variant&&numbers.format(variant.metroTotal),'']);
+  $('metrics').classList.toggle('with-rail',showRail);
   const items=rows.map(([label,a,b,delta])=>{
     const card=document.createElement('div');
     card.className='metric';
@@ -2783,16 +3087,20 @@ function setPlaying(active) {
 }
 function configSummary(c) {
   return msg('summary',{
-    people:countLabel(c.people),weather:weatherLabel(CityRain.initial(c)),metro:msg(c.metro?'metroOpen':'metroClosed'),
+    people:countLabel(c.people),weather:weatherLabel(CityRain.initial(c)),
+    metro:c.railReopensAt!==undefined ? msg('profileRailAt',{rail:context(venue).rail,time:clock(c.start+c.railReopensAt)}) : msg(c.metro?'metroOpen':'metroClosed'),
     fleet:c.fleet.map(n=>numbers.format(n)).join(' / '),
     stops:CityEngine.stations.map(station=>msg(station.id)).join(' / ')
   });
 }
 async function parseInput(text,kind,base) {
   const schedule=CityRainInput.parse(text,language);
-  const rest=schedule ? schedule.rest.trim() : text;
+  const afterWeather=schedule ? schedule.rest.trim() : text;
+  const railTiming=CityRailTiming.parse(afterWeather);
+  const rest=railTiming ? railTiming.rest : afterWeather;
+  const namedProfile=kind==='scenario' && base.profile && CityScenarios.detect(text)===base.profile;
   let next;
-  if(schedule && !/[\p{L}\p{N}]/u.test(rest)){
+  if((schedule||railTiming) && !/[\p{L}\p{N}]/u.test(rest)){
     next={...base,fleet:[...base.fleet]};
   } else if(llmEnabled){
     const response=await fetch('/api/parse',{
@@ -2807,10 +3115,18 @@ async function parseInput(text,kind,base) {
     }
     next=payload.config;
     if(base.rainPlan && CityRain.initial(base)===CityRain.initial(next)) next.rainPlan=base.rainPlan;
+    if(base.railReopensAt!==undefined && next.metro===base.metro) next.railReopensAt=base.railReopensAt;
+    if(base.profile){next.profile=base.profile;next.arrivalMinutes=base.arrivalMinutes;}
   } else {
-    next=CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(rest,venue),language),kind,base);
+    try{
+      next=CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(rest,venue),language),kind,base);
+    }catch(error){
+      if(!namedProfile || error.code!=='badScenario') throw error;
+      next={...base,fleet:[...base.fleet]};
+    }
   }
   if(schedule) next.rainPlan=schedule.plan;
+  if(railTiming){next.railReopensAt=railTiming.at;next.metro=false;}
   return CityEngine.validate(next);
 }
 function refreshRain(){
@@ -2844,13 +3160,21 @@ async function submit(event,kind) {
       await recommendShuttles(request);
       return;
     }
-    const next=await parseInput(input,kind,isScenario?CityEngine.defaults:scenarioSource);
+    let base=scenarioSource;
+    if(isScenario){
+      const legacySample=input===sample('scenario',language,venue);
+      const detected=legacySample?null:CityScenarios.detect(input);
+      const profile=legacySample?null:(detected||scenarioSource.profile);
+      base=profile?{...CityEngine.defaults,...CityScenarios.inputs(profile)}:CityEngine.defaults;
+      if(profile&&profile===scenarioSource.profile) base.arrivalMinutes=scenarioSource.arrivalMinutes;
+    }
+    const next=await parseInput(input,kind,base);
     clearAdvisor();
     if(isScenario){
       scenarioSource=next;
       config=effectiveConfig(scenarioSource);
       comparisonSource=null;
-      people=CityEngine.population(config.people,venue);
+      people=CityEngine.population(config.people,venue,config);
       baseline=CityEngine.simulate(config,people,venue);
       variant=null;
     } else {
@@ -2865,7 +3189,7 @@ async function submit(event,kind) {
     renderFeedback();
   } catch(error) {
     const type=error.code==='advisorMixed'?'advisorUnsupported':error.code;
-    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorUnsupported'].includes(type) ? type : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
+    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange'].includes(type) ? type : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
     if(code.startsWith('advisor')){clearAdvisor();$('advisor').open=true;}
     feedback={error:code,
       detail:error.detail,sourceLanguage:language};
@@ -2898,6 +3222,20 @@ $('rain-follow').addEventListener('click',()=>{
 $('rain-example').addEventListener('click',()=>{
   $('intervention').value=msg('rainExample');
   $('intervention').focus();
+});
+$('profile').addEventListener('change',event=>{
+  if(commandBusy) return;
+  const id=event.target.value;
+  presetRun(id?{...CityEngine.defaults,...CityScenarios.inputs(id)}:CityEngine.defaults,true);
+});
+$('arrival-minutes').addEventListener('change',event=>{
+  if(commandBusy||!scenarioSource.profile) return;
+  const field=event.target, minutes=Number(field.value);
+  if(!field.checkValidity() || !Number.isInteger(minutes) || minutes<5 || minutes>90){
+    field.value=String(scenarioSource.arrivalMinutes);
+    feedback={error:'profileRange',sourceLanguage:language};renderFeedback();return;
+  }
+  if(minutes!==scenarioSource.arrivalMinutes) presetRun({...scenarioSource,arrivalMinutes:minutes},false);
 });
 $('demo-play').addEventListener('click',startLondonDemo);
 $('advisor-rule-example').addEventListener('click',()=>{
@@ -2938,7 +3276,7 @@ $('city').addEventListener('change',event=>{
   } catch {}
   selected=null;
   time=0;
-  people=CityEngine.population(config.people,venue);
+  people=CityEngine.population(config.people,venue,config);
   baseline=CityEngine.simulate(config,people,venue);
   comparisonSource=null;
   variant=null;

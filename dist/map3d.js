@@ -422,7 +422,7 @@ void main() {
       const objects=new Mesh();
       if(selected!==null){
         const color=rgb(palette[selected]);
-        this.venue.walks.forEach(routes=>objects.path(routes[selected].points,3,2.0,rgb('#e1eff8'),true));
+        run.walks.forEach(routes=>objects.path(routes[selected].points,3,2.0,rgb('#e1eff8'),true));
         objects.path(this.venue.shuttles[selected].points,4.1,2.2,color);
       }
       for(const bus of run.buses){
@@ -471,9 +471,9 @@ void main() {
       const railIndex=this.labels.findIndex(({element})=>element.dataset.rail==='true');
       if(railIndex>=0){
         const rail=this.labels[railIndex].element;
-        const label=run.config.metro ? this.venue.railName : '× '+metroClosed;
+        const label=CityEngine.railOpen(run.config,time) ? this.venue.railName : '× '+metroClosed;
         if(rail.textContent!==label) rail.textContent=label;
-        rail.classList.toggle('rail-closed',!run.config.metro);
+        rail.classList.toggle('rail-closed',!CityEngine.railOpen(run.config,time));
       }
       this.canvas.dataset.rendered='3d';
       this.canvas.dataset.renderer=this.raster?'canvas':'webgl';
