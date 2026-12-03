@@ -44,6 +44,7 @@ let frameRequest = 0;
 let llmEnabled = false;
 let feedback = {prefix:'A'};
 let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
+let demoActive=false,commandBusy=false;
 let numbers = new Intl.NumberFormat(language);
 const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
 let percentages=percentFormat(language);
@@ -87,7 +88,9 @@ function localizePage(previousLanguage,previousVenue=venue) {
   for (const kind of ['scenario','intervention']) {
     const field=$(kind);
     const oldSample=sample(kind,previousLanguage,previousVenue);
-    if (!field.value.trim() || field.value===oldSample) field.value=sample(kind,language,venue);
+    if(demoActive && kind==='intervention' && field.value===CityI18n.message(previousLanguage,'advisorExample')){
+      field.value=msg('advisorExample');
+    } else if (!field.value.trim() || field.value===oldSample) field.value=sample(kind,language,venue);
   }
 }
 
@@ -104,19 +107,66 @@ function clearAdvisor(stale=false) {
   advisorReport=null;advisorProgress=null;advisorStale=stale;
   renderAdvisor();
 }
-function advisorMargin(base,best) {
-  if(best.remaining<base.remaining) {
-    return msg('advisorMoreServed',{n:numbers.format(base.remaining-best.remaining)});
+function advisorMargin(base,best,objective) {
+  if(best.remaining<base.remaining) return msg('advisorMoreServed',{n:numbers.format(base.remaining-best.remaining)});
+  if(best.remaining>0) return msg('advisorPartial',{n:numbers.format(best.remaining)});
+  if(objective==='peak' && best.peak<base.peakTotal) {
+    return msg('advisorPeakGain',{n:numbers.format(base.peakTotal-best.peak)});
   }
-  if(base.lastBoard!==null && best.last!==null && best.last<base.lastBoard) {
+  if(objective==='wait' && best.maxWait<base.maxWait) {
+    return msg('advisorWaitGain',{time:duration(base.maxWait-best.maxWait)});
+  }
+  if(objective==='last' && base.lastBoard!==null && best.last!==null && best.last<base.lastBoard) {
     return msg('advisorFaster',{time:duration(base.lastBoard-best.last)});
   }
   return msg('advisorNoGain');
+}
+function advisorFocusName(station) {
+  return station===null?msg('advisorWholeQueue'):msg(CityEngine.stations[station].id);
+}
+function ruleLabel(rule) {
+  const args={stop:advisorFocusName(rule.station),n:numbers.format(rule.n)};
+  if(rule.type==='queueMax') return msg('advisorRuleQueue',args);
+  return msg(rule.type==='stationMin'?'advisorRuleMin':'advisorRuleMax',args);
+}
+function renderAdvisorRequest(request) {
+  const out=$('advisor-understood');
+  out.hidden=!request;
+  if(!request){out.textContent='';return;}
+  const objective=msg({last:'advisorGoalLast',peak:'advisorGoalPeak',wait:'advisorGoalWait'}[request.objective]);
+  const understood=msg('advisorUnderstood',{objective,n:numbers.format(request.budget)});
+  out.textContent=[understood,...request.rules.map(ruleLabel)].join(' · ');
+}
+function failureReason(report) {
+  if(report.failure==='stations'){
+    const min=[0,0,0],max=[Infinity,Infinity,Infinity];
+    for(const rule of report.request.rules){
+      if(rule.type==='stationMin') min[rule.station]=Math.max(min[rule.station],rule.n);
+      if(rule.type==='stationMax') max[rule.station]=Math.min(max[rule.station],rule.n);
+    }
+    const conflict=min.findIndex((n,i)=>n>max[i]);
+    if(conflict>=0) return msg('advisorConflict',{stop:advisorFocusName(conflict),
+      min:numbers.format(min[conflict]),max:numbers.format(max[conflict])});
+    const sum=min.reduce((a,b)=>a+b,0);
+    return msg('advisorBudgetConflict',{n:numbers.format(sum),max:numbers.format(report.allowed)});
+  }
+  const failures=report.observed.filter(item=>item.best>item.rule.n);
+  if(!failures.length) return msg('advisorJointFailure');
+  return msg('advisorQueueFailure',{evidence:joinNames(failures.map(item=>msg('advisorObserved',{
+    stop:advisorFocusName(item.rule.station),n:numbers.format(item.best),max:numbers.format(item.rule.n)
+  })))});
+}
+function candidateDistribution(candidate) {
+  const adds=CityEngine.stations.flatMap((stop,i)=>candidate.add[i]>0 ?
+    [msg('advisorAdd',{stop:msg(stop.id),n:numbers.format(candidate.add[i])})]:[]);
+  return adds.length?joinNames(adds):msg('advisorKeep');
 }
 function renderAdvisor() {
   const status=$('advisor-status'),options=$('advisor-options');
   const focusIndex=document.activeElement?.dataset?.advisorIndex;
   status.hidden=!advisorReport&&!advisorProgress&&!advisorStale;
+  status.classList.toggle('advisor-infeasible',Boolean(advisorReport?.failure));
+  renderAdvisorRequest(advisorReport?.request ?? advisorProgress?.request);
   if(advisorProgress) {
     status.textContent=msg('advisorRunning',{n:numbers.format(advisorProgress.done),total:numbers.format(advisorProgress.total)});
     options.replaceChildren();return;
@@ -125,9 +175,14 @@ function renderAdvisor() {
     status.textContent=advisorStale?msg('advisorStale'):'';
     options.replaceChildren();return;
   }
-  const {ranked,budget,applied}=advisorReport;
-  status.textContent=msg('advisorChecked',{n:numbers.format(ranked.length),budget:numbers.format(budget)})
-    +' '+advisorMargin(baseline,ranked[0]);
+  const {ranked,request,applied,tested}=advisorReport;
+  const checked=msg('advisorChecked',{n:numbers.format(tested),budget:numbers.format(request.budget)});
+  if(advisorReport.failure){
+    status.textContent=(tested?checked+' ':'')+failureReason(advisorReport);
+    options.replaceChildren();return;
+  }
+  const feasible=request.rules.length ? ' '+msg('advisorFeasible',{n:numbers.format(ranked.length)}) : '';
+  status.textContent=checked+feasible+' '+advisorMargin(baseline,ranked[0],request.objective);
   const buttons=ranked.slice(0,3).map((candidate,index)=>{
     const button=document.createElement('button');
     button.type='button';button.className='advisor-option';
@@ -135,13 +190,12 @@ function renderAdvisor() {
     const heading=document.createElement('strong');
     heading.textContent=index===0?msg('advisorBest'):msg('advisorAlternative',{n:numbers.format(index)});
     const distribution=document.createElement('span');
-    const adds=CityEngine.stations.flatMap((stop,i)=>candidate.add[i]>0 ?
-      [msg('advisorAdd',{stop:msg(stop.id),n:numbers.format(candidate.add[i])})]:[]);
-    distribution.textContent=adds.length?joinNames(adds):msg('advisorKeep');
+    distribution.textContent=candidateDistribution(candidate);
     const metric=document.createElement('small');
     const result=candidate.remaining>0 ? msg('advisorUnserved',{n:numbers.format(candidate.remaining)}) :
       candidate.last===null ? msg('noPassengers') : msg('advisorBoard',{time:clock(config.start+candidate.last)});
-    metric.textContent=result+' · '+msg('peak')+': '+countLabel(candidate.peak);
+    metric.textContent=result+' · '+msg('peak')+': '+countLabel(candidate.peak)
+      +(request.objective==='wait' ? ' · '+msg('advisorWorstWait',{time:duration(candidate.maxWait)}) : '');
     button.append(heading,distribution,metric);
     button.addEventListener('click',()=>applyAdvisor(index));
     return button;
@@ -158,35 +212,116 @@ function applyAdvisor(index) {
   variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
   time=0;
   rebuild();setPlaying(true);
-  feedback={prefix:'B'};renderFeedback();renderAdvisor();
+  feedback={prefix:'B'};renderFeedback();renderAdvisor();renderDemoStory();
 }
-async function recommendShuttles(budget) {
+function clearFailedComparison(){
+  setPlaying(false);time=0;selected=null;
+  comparisonSource=null;variant=null;feedback={prefix:'A'};
+  rebuild();renderFeedback();renderAdvisor();renderDemoStory();
+}
+async function recommendShuttles(request) {
   if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();}
   clearAdvisor();
   const token=++advisorEpoch;
   const inputs={config,people,venue};
-  const candidates=CityAdvisor.allocations(inputs.config.fleet,budget);
-  const ranked=[];
-  advisorProgress={done:0,total:candidates.length};
-  $('advisor').open=true;renderAdvisor();
+  const all=CityAdvisor.allocations(inputs.config.fleet,request.budget);
+  const candidates=CityAdvisor.filterAllocations(all,request);
+  const evaluated=[];
+  $('advisor').open=true;
+  if(!candidates.length){
+    advisorReport={request,tested:0,ranked:[],failure:'stations',allowed:all.at(-1)?.added ?? 0};
+    clearFailedComparison();
+    return false;
+  }
+  advisorProgress={request,done:0,total:candidates.length};
+  renderAdvisor();
   try {
-    // Yield between batches so the user can still manipulate the page.
     for(let i=0;i<candidates.length;i++){
       if(i%6===0){
         await new Promise(resolve=>setTimeout(resolve,0));
-        if(token!==advisorEpoch) return;
+        if(token!==advisorEpoch) return false;
       }
-      ranked.push(CityAdvisor.evaluate(candidates[i],inputs.config,inputs.people,inputs.venue));
+      evaluated.push(CityAdvisor.evaluate(candidates[i],inputs.config,inputs.people,inputs.venue));
       if(i%6===5) {advisorProgress.done=i+1;renderAdvisor();}
     }
-    if(token!==advisorEpoch) return;
-    ranked.sort(CityAdvisor.compare);
-    advisorProgress=null;advisorReport={budget,ranked,applied:0};
+    if(token!==advisorEpoch) return false;
+    const ranked=evaluated.filter(x=>CityAdvisor.satisfiesMetrics(x,request)).sort(CityAdvisor.rank(request));
+    const observed=request.rules.filter(rule=>rule.type==='queueMax').map(rule=>({rule,
+      best:Math.min(...evaluated.map(x=>rule.station===null?x.peak:x.peakByStop[rule.station]))}));
+    advisorProgress=null;advisorReport={request,ranked,observed,tested:evaluated.length,applied:0};
+    if(!ranked.length){
+      advisorReport.failure='queues';
+      clearFailedComparison();
+      return false;
+    }
     applyAdvisor(0);
+    return true;
   } catch(error) {
     if(token===advisorEpoch) clearAdvisor();
     throw error;
   }
+}
+function renderDemoStory() {
+  const card=$('demo-story');
+  const candidate=advisorReport?.ranked[advisorReport.applied];
+  card.hidden=!demoActive||!candidate;
+  if(card.hidden) return;
+  $('demo-setup').textContent=msg('demoSetup',{n:numbers.format(config.people)});
+  $('demo-summary').textContent=candidateDistribution(candidate)+' · '+advisorMargin(baseline,candidate,'last');
+  $('demo-times').textContent=clock(config.start+baseline.lastBoard)+'  →  '+clock(config.start+candidate.last);
+}
+function exitDemo() {
+  if(!demoActive) return;
+  demoActive=false;renderDemoStory();
+  try{
+    if(location.protocol!=='file:'){
+      const url=new URL(location.href);
+      url.searchParams.delete('demo');
+      history.replaceState(null,'',url);
+    }
+  } catch {}
+}
+function setCommandBusy(active){
+  commandBusy=active;
+  document.querySelectorAll('.command button').forEach(button=>button.disabled=active);
+  $('language').disabled=active;
+  $('city').disabled=active;
+  $('demo-play').disabled=active;
+}
+async function startLondonDemo() {
+  if(commandBusy) return;
+  setCommandBusy(true);
+  try{
+    if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
+    setPlaying(false);
+    clearAdvisor();
+    const previous=venue;
+    demoActive=true;city='london';venue=CityVenues.all[city];
+    mapMode='3d';mapFallback=false;Object.assign(camera,CityMap3D.viewDefault);
+    rainOverride=null;scenarioSource=CityEngine.defaults;config=scenarioSource;
+    comparisonSource=null;variant=null;time=0;selected=null;feedback={prefix:'A'};
+    people=CityEngine.population(config.people,venue);
+    baseline=CityEngine.simulate(config,people,venue);
+    $('scenario').value=sample('scenario',language,venue);
+    $('intervention').value=msg('advisorExample');
+    transport.speed.value='120';
+    localizePage(language,previous);rebuild();renderFeedback();
+    try{
+      if(location.protocol!=='file:'){
+        const url=new URL(location.href);
+        url.searchParams.set('demo','london');url.searchParams.set('city','london');
+        url.searchParams.set('view','3d');history.replaceState(null,'',url);
+      }
+    } catch {}
+    const request={budget:2,objective:'last',rules:[]};
+    if(await recommendShuttles(request) && demoActive){
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(false);
+      $('demo-story').scrollIntoView({block:'start',behavior:'auto'});
+    }
+  } catch(error) {
+    exitDemo();
+    feedback={error:'parseFailed',sourceLanguage:language};renderFeedback();
+  } finally{setCommandBusy(false);}
 }
 
 function weatherLabel(level) {
@@ -467,6 +602,7 @@ async function parseInput(text,kind,base) {
 }
 function refreshRain(){
   rainFrame=0;
+  exitDemo();
   clearAdvisor(true);
   config=effectiveConfig(scenarioSource);
   baseline=CityEngine.simulate(config,people,venue);
@@ -482,18 +618,17 @@ function refreshRain(){
 }
 async function submit(event,kind) {
   event.preventDefault();
-  const buttons=document.querySelectorAll('.command button');
-  buttons.forEach(button=>button.disabled=true);
-  $('language').disabled=true;
-  $('city').disabled=true;
+  if(commandBusy) return;
+  setCommandBusy(true);
+  exitDemo();
   try {
     const isScenario=kind==='scenario';
     const input=$(kind).value.trim();
     if(!input) throw new CityEngine.InputError('empty');
-    const budget=CityAdvisor.parse(input,language);
-    if(budget!==null){
+    const request=CityAdvisor.parseRequest(input,language);
+    if(request!==null){
       if(isScenario) throw new CityEngine.InputError('advisorUseB');
-      await recommendShuttles(budget);
+      await recommendShuttles(request);
       return;
     }
     const next=await parseInput(input,kind,isScenario?CityEngine.defaults:scenarioSource);
@@ -516,14 +651,14 @@ async function submit(event,kind) {
     feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
     renderFeedback();
   } catch(error) {
-    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorMixed'].includes(error.code) ? error.code : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
+    const type=error.code==='advisorMixed'?'advisorUnsupported':error.code;
+    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorUnsupported'].includes(type) ? type : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
+    if(code.startsWith('advisor')){clearAdvisor();$('advisor').open=true;}
     feedback={error:code,
       detail:error.detail,sourceLanguage:language};
     renderFeedback();
   } finally {
-    buttons.forEach(button=>button.disabled=false);
-    $('language').disabled=false;
-    $('city').disabled=false;
+    setCommandBusy(false);
   }
 }
 $('scenario-form').addEventListener('submit',event=>submit(event,'scenario'));
@@ -551,6 +686,11 @@ $('rain-example').addEventListener('click',()=>{
   $('intervention').value=msg('rainExample');
   $('intervention').focus();
 });
+$('demo-play').addEventListener('click',startLondonDemo);
+$('advisor-rule-example').addEventListener('click',()=>{
+  $('intervention').value=msg('advisorRuleExample');
+  $('intervention').focus();
+});
 $('advisor-example').addEventListener('click',()=>{
   $('intervention').value=msg('advisorExample');
   $('intervention').focus();
@@ -565,11 +705,13 @@ $('language').addEventListener('change',event=>{
   rebuild();
   renderFeedback();
   renderAdvisor();
+  renderDemoStory();
 });
 $('city').addEventListener('change',event=>{
   if(!Object.hasOwn(CityVenues.all,event.target.value)) return;
   const previous=venue;
   setPlaying(false);
+  exitDemo();
   clearAdvisor(true);
   city=event.target.value;
   venue=CityVenues.all[city];
@@ -610,3 +752,4 @@ if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
 localizePage(language);
 rebuild();
 renderFeedback();
+if(new URLSearchParams(location.search).get('demo')==='london') startLondonDemo();

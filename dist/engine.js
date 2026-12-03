@@ -177,7 +177,7 @@ const CityEngine = (() => {
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
     const frames=summaryOnly?null:[];
-    let peakTotal=0, duration=0;
+    let peakTotal=0, duration=0, maxWait=0;
     const waiting = stations.map(()=>[]);
     const cursor = [0,0,0];
     const peak = [0,0,0], cleared = [null,null,null];
@@ -195,7 +195,7 @@ const CityEngine = (() => {
       }
       for (const bus of departures.get(t) || []) {
         const boarding = waiting[bus.stop].splice(0,config.capacity);
-        boarding.forEach(p=>{p.boarded=t;});
+        boarding.forEach(p=>{p.boarded=t;maxWait=Math.max(maxWait,t-p.arrival);});
         boardTotal += boarding.length;
         if (boarding.length) lastBoard=t;
       }
@@ -218,7 +218,7 @@ const CityEngine = (() => {
     const remaining = shuttleDemand-boardTotal;
     return {config, weather, agents, buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
-      peakTotal};
+      peakTotal,maxWait};
   }
   function nextBus(run,index,time) {
     const times=run.buses.filter(bus=>bus.stop===index).map(bus=>bus.trips.find(trip=>trip.arrive>=time)?.arrive)

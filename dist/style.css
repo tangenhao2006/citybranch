@@ -86,3 +86,17 @@
 .advisor-option span{font-size:13px}
 .advisor-option small{font-size:11px;color:#b5c6d7}
 @media(max-width:660px){#advisor-options:not(:empty){grid-template-columns:1fr}.advisor{padding-inline:10px}}
+
+.demo-hero,.advisor-examples{display:flex;align-items:center;gap:7px 12px;flex-wrap:wrap}
+.demo-hero{margin-top:14px}
+.demo-caption{color:var(--muted);font-size:13px;line-height:1.45}
+.demo-story{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:10px 0;padding:12px 15px;border:1px solid #508478;border-radius:10px;background:linear-gradient(125deg,#163b3b,#111e2b 83%);scroll-margin-top:8px}
+.demo-story[hidden]{display:none}
+.demo-story-main,.demo-story-metric{display:grid;gap:4px}
+.demo-kicker{color:var(--mint);font-weight:800;font-size:13px}
+.demo-setup,.demo-story-metric span{color:#bdcee0;font-size:12px}
+.demo-story-main strong{font-size:14px}
+.demo-story-metric b{font:700 clamp(15px,2.3vw,22px) ui-monospace,monospace;color:#a5ead7}
+p.advisor-understood{margin:9px 0 0;padding:7px 8px;border-inline-start:2px solid #81d4be;background:#162932;color:#ddf4ed;font-size:12px;line-height:1.5;border-radius:3px}
+p#advisor-status.advisor-infeasible{color:#ffc9aa}
+@media(max-width:570px){.demo-hero{margin-top:11px}.demo-story{gap:7px;padding:10px}.demo-story-metric{gap:3px}}

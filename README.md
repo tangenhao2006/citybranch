@@ -6,6 +6,8 @@ Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator 
 
 **[Open the live demo](https://tangenhao2006.github.io/citybranch/dist/)**, or download [CityBranch.html](CityBranch.html) using GitHub's **Download raw file** button and open it in a browser. You can also open `dist/index.html` from a local checkout. Both work offline without dependencies or an API key.
 
+For a quick walkthrough, click **One-click demo** or [open the London demo directly](https://tangenhao2006.github.io/citybranch/dist/?demo=london). It loads the two synchronized 3D views and plays the tested Wembley scenario in about 25 seconds.
+
 1. Choose a city, then select **Run scenario** to simulate 600 people leaving a hypothetical evening event while it rains and the nearby rail station is closed.
 2. Scrub the timeline and select a shuttle stop. The map highlights walking paths and the shuttle circuit, and the inspector shows assigned passengers, distances, and the queue.
 3. Select **Compare scenarios**. Each city uses its own route network. Both branches use the same attendees and start time, and only the specified intervention changes.
@@ -31,9 +33,11 @@ Rain continuously slows walking and shuttle travel in this model. Walks and bus 
 
 Enter **“With up to two extra buses, how should I allocate them to finish boarding fastest?”** in **B**, or use the advisor’s example button. It evaluates every way to allocate zero through the requested number of added shuttles to the three stops (up to six added buses, with the existing 30-bus fleet cap). Weather, rail, demand, routes, and the seeded crowd are taken from A. It never moves an existing bus.
 
-The ranking prioritizes serving all riders, then the earliest final shuttle boarding. If no plan can serve everyone, it ranks fewer people left waiting first. Ties favor fewer added vehicles, then a smaller peak queue. The best result is loaded into B; select an alternative to compare it on the same timeline. The browser parses the budget and calls the deterministic simulator directly, with no API or external service required.
+The ranking prioritizes serving all riders, then the requested objective: earliest final shuttle boarding (default), lowest total peak queue, or shortest maximum individual shuttle queue wait. Ties favor fewer added vehicles. If no plan can serve everyone, it ranks fewer people left waiting first. The best result is loaded into B; select an alternative to compare it on the same timeline. The browser parses the request and calls the deterministic simulator directly, with no API or external service required.
 
-In the Toronto default scenario, the advisor checks 10 allocations under a two-bus cap. One extra bus at East Gate and one at North Gate reduce final boarding from 22:25:11 to 22:22:12. This is a modeled result, not an operating recommendation.
+You can write constraints in English or Simplified Chinese. For example, **“Add up to two buses, no buses to the east gate, minimize the peak queue.”** The advisor displays the parsed objective and limits, filters allocations against per-stop minimums or maximums, and checks any peak-queue caps in the simulator. When no plan meets the limits, it explains the conflict or shows the lowest observed peak rather than presenting an infeasible plan as recommended.
+
+In the Wembley demo, adding both buses at North Gate reduces final boarding from 22:48:07 to 22:26:35. The advisor evaluates all ten allocations within the two-bus budget to arrive at that outcome. These are modeled results, not operating recommendations.
 
 ## Geography and assumptions
 
