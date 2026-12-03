@@ -17,7 +17,7 @@ The original Toronto example adds three shuttles and assigns one of those to Eas
 
 Use the **2.5D / 3D** buttons above the map. In 3D, drag to orbit, and pinch or use the scroll wheel to zoom. There are also camera buttons and keyboard controls (arrows, +, and −). In comparison mode the two viewports share one camera and simulation clock. Switching views does not restart a run or change its results.
 
-The offline HTML and the live site both include the 3D renderer without an external library. This is a WebGL model of the venue district, not a photorealistic or navigational map. Browsers without WebGL fall back to the existing 2.5D map. Add `view=3d` to the link query to open in 3D by default.
+The offline HTML and the live site both include the 3D renderer without an external library. This is a perspective 3D model of the venue district, not a photorealistic or navigational map. Browsers without WebGL use a software depth-buffer renderer for the same 3D view. If neither is available, the app uses the 2.5D map. Add `view=3d` to the link query to open in 3D by default.
 
 ## Rain intensity and timed weather
 

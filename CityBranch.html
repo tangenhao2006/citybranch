@@ -1664,25 +1664,146 @@ void main() {
     }
     return shader;
   }
+  // Canvas fallback with a software depth buffer, not a flattened 2.5D view.
+  // Cache the city colour/depth layers until the camera or viewport changes.
+  class Raster {
+    constructor(ctx){
+      if(!ctx) throw new Error('Canvas unavailable');
+      this.ctx=ctx;
+      this.littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
+    }
+    color(r,g,b) {
+      return this.littleEndian ? (r | g<<8 | b<<16 | 255<<24) : (r<<24 | g<<16 | b<<8 | 255);
+    }
+    start(w,h,cam,terrain) {
+      if(this.w!==w||this.h!==h){
+        this.w=w;this.h=h;
+        this.image=this.ctx.createImageData(w,h);
+        this.rgba=this.image.data;
+        this.pixels=new Uint32Array(this.rgba.buffer);
+        this.depth=new Float32Array(w*h);
+        this.staticPixels=new Uint32Array(w*h);
+        this.staticDepth=new Float32Array(w*h);
+        this.key=null;
+      }
+      this.cam=cam;
+      const key=[...cam.eye,cam.aspect,w,h].join(',');
+      if(this.key!==key){
+        this.pixels.fill(this.color(11,20,30));this.depth.fill(0);
+        this.draw(terrain,'triangles',1);
+        this.staticPixels.set(this.pixels);this.staticDepth.set(this.depth);
+        this.key=key;
+      } else {
+        this.pixels.set(this.staticPixels);this.depth.set(this.staticDepth);
+      }
+    }
+    position(data,i){
+      const cam=this.cam,x=data[i]-cam.eye[0],y=data[i+1]-cam.eye[1],z=data[i+2]-cam.eye[2];
+      const d=v=>x*v[0]+y*v[1]+z*v[2];
+      return [d(cam.right),d(cam.up),d(cam.forward)];
+    }
+    screen(p){
+      const inv=1/p[2];
+      return [(1+p[0]*focal*inv/this.cam.aspect)*this.w*.5,(1-p[1]*focal*inv)*this.h*.5,inv];
+    }
+    clip(points){
+      const result=[];
+      let prev=points.at(-1), was=prev[2]>=near;
+      for(const next of points) {
+        const inside=next[2]>=near;
+        if(inside!==was){
+          const f=(near-prev[2])/(next[2]-prev[2]);
+          result.push([prev[0]+(next[0]-prev[0])*f,prev[1]+(next[1]-prev[1])*f,near]);
+        }
+        if(inside) result.push(next);
+        prev=next;was=inside;
+      }
+      return result;
+    }
+    triangle(A,B,C,col){
+      const [ax,ay,az]=A,[bx,by,bz]=B,[cx,cy,cz]=C;
+      const aX=cy-by,aY=bx-cx,bX=ay-cy,bY=cx-ax;
+      const area=aX*(ax-bx)+aY*(ay-by);
+      if(Math.abs(area)<1e-5) return;
+      const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx)));
+      const x1=Math.min(this.w-1,Math.ceil(Math.max(ax,bx,cx)));
+      const y0=Math.max(0,Math.floor(Math.min(ay,by,cy)));
+      const y1=Math.min(this.h-1,Math.ceil(Math.max(ay,by,cy)));
+      if(x1<x0 || y1<y0) return;
+      const daX=aX/area,dbX=bX/area;
+      const pixels=this.pixels, depth=this.depth, w=this.w;
+      for(let y=y0;y<=y1;y++){
+        let a=(aX*(x0+.5-bx)+aY*(y+.5-by))/area;
+        let b=(bX*(x0+.5-cx)+bY*(y+.5-cy))/area;
+        for(let x=x0,i=x0+y*w;x<=x1;x++,i++,a+=daX,b+=dbX){
+          const c=1-a-b;
+          if(a<-.000001 || b<-.000001 || c<-.000001) continue;
+          const z=a*az+b*bz+c*cz;
+          if(z>=depth[i]){depth[i]=z;pixels[i]=col;}
+        }
+      }
+    }
+    dot(x,y,z,r,g,b,alpha,writeDepth){
+      if(x<0 || x>=this.w || y<0 || y>=this.h) return;
+      const idx=x+y*this.w;
+      if(z<this.depth[idx]) return;
+      const j=idx*4,p=this.rgba,a=1-alpha;
+      p[j]=p[j]*a+r*alpha;p[j+1]=p[j+1]*a+g*alpha;p[j+2]=p[j+2]*a+b*alpha;
+      if(writeDepth) this.depth[idx]=z;
+    }
+    draw(data,primitive,alpha=1){
+      const stride=primitive==='triangles'?18:primitive==='lines'?12:6;
+      for(let i=0;i<data.length;i+=stride){
+        const a=this.position(data,i);
+        const r=Math.round(data[i+3]*255),g=Math.round(data[i+4]*255),b=Math.round(data[i+5]*255);
+        if(primitive==='triangles'){
+          const q=this.position(data,i+6),p=this.position(data,i+12);
+          const list=(Math.min(a[2],q[2],p[2])<near ? this.clip([a,q,p]) : [a,q,p]).map(v=>this.screen(v));
+          const col=this.color(r,g,b);
+          for(let j=2;j<list.length;j++) this.triangle(list[0],list[j-1],list[j],col);
+        } else if(primitive==='lines'){
+          const p=this.position(data,i+6);
+          if(Math.min(a[2],p[2])<near) continue;
+          const [x,y,z]=this.screen(a),[u,v,d]=this.screen(p);
+          const len=Math.max(1,Math.ceil(Math.hypot(u-x,v-y)));
+          const inc=Math.max(1,Math.ceil(len/80));
+          for(let j=0;j<=len;j+=inc) this.dot(Math.round(x+(u-x)*j/len),Math.round(y+(v-y)*j/len),z+(d-z)*j/len,r,g,b,alpha,false);
+        } else if(a[2]>=near) {
+          const [x,y,z]=this.screen(a), h=clamp(2950*z,1.3,4.2)*this.w/this.cam.width;
+          for(let yp=Math.floor(y-h);yp<=y+h;yp++)
+            for(let xp=Math.floor(x-h);xp<=x+h;xp++){
+              const f=Math.hypot(xp+.5-x,yp+.5-y)/h;
+              if(f<1.2) this.dot(xp,yp,z,r,g,b,clamp((1.2-f)*2.5,0,1),true);
+            }
+        }
+      }
+    }
+    present(){this.ctx.putImageData(this.image,0,0);}
+  }
+
   class View {
-    constructor(canvas,pins,venue,camera,change,onLost) {
+    constructor(canvas,pins,venue,camera,change,onLost,software=false) {
       this.canvas=canvas;this.pins=pins;this.venue=venue;this.camera=camera;
-      this.gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'low-power'});
-      if(!this.gl) throw new Error('WebGL is not available');
-      const gl=this.gl;
-      const vs=makeShader(gl,gl.VERTEX_SHADER,vertexSource),fs=makeShader(gl,gl.FRAGMENT_SHADER,fragmentSource);
-      const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);
-      gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
-      if(!gl.getProgramParameter(program,gl.LINK_STATUS)) {gl.deleteProgram(program);throw new Error('3D program failed');}
-      this.program=program;
-      this.u=Object.fromEntries(['Eye','Right','Up','Forward','Aspect','Pixels','Alpha','Points'].map(n=>[n,gl.getUniformLocation(program,'u'+n)]));
-      this.a=['Position','Color'].map(n=>gl.getAttribLocation(program,'a'+n));
-      this.ground=gl.createBuffer();this.dynamic=gl.createBuffer();
-      const terrain=new Float32Array(landscape(venue).data);
-      this.terrainCount=terrain.length/6;
-      gl.bindBuffer(gl.ARRAY_BUFFER,this.ground);gl.bufferData(gl.ARRAY_BUFFER,terrain,gl.STATIC_DRAW);
-      gl.clearColor(.043,.078,.119,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
-      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      this.terrain=new Float32Array(landscape(venue).data);
+      if(software) this.raster=new Raster(canvas.getContext('2d',{alpha:false}));
+      else {
+        this.gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'low-power'});
+        if(!this.gl) throw new Error('WebGL is not available');
+        const gl=this.gl;
+        const vs=makeShader(gl,gl.VERTEX_SHADER,vertexSource),fs=makeShader(gl,gl.FRAGMENT_SHADER,fragmentSource);
+        const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);
+        gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+        if(!gl.getProgramParameter(program,gl.LINK_STATUS)) {gl.deleteProgram(program);throw new Error('3D program failed');}
+        this.program=program;
+        this.u=Object.fromEntries(['Eye','Right','Up','Forward','Aspect','Pixels','Alpha','Points'].map(n=>[n,gl.getUniformLocation(program,'u'+n)]));
+        this.a=['Position','Color'].map(n=>gl.getAttribLocation(program,'a'+n));
+        this.ground=gl.createBuffer();this.dynamic=gl.createBuffer();
+        const terrain=this.terrain;
+        this.terrainCount=terrain.length/6;
+        gl.bindBuffer(gl.ARRAY_BUFFER,this.ground);gl.bufferData(gl.ARRAY_BUFFER,terrain,gl.STATIC_DRAW);
+        gl.clearColor(.043,.078,.119,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+        gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      }
       this.labels=venue.landmarks.filter(p=>p.kind==='stadium'||p.kind==='rail'||p.kind==='gate').slice(0,5)
         .map(p=>{
           const element=document.createElement('span');
@@ -1728,8 +1849,10 @@ void main() {
     dispose() {
       this.disposed=true;
       const gl=this.gl;
-      gl.deleteBuffer(this.ground);gl.deleteBuffer(this.dynamic);gl.deleteProgram(this.program);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      if(gl){
+        gl.deleteBuffer(this.ground);gl.deleteBuffer(this.dynamic);gl.deleteProgram(this.program);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
     }
     geometry(buffer,count,type,alpha=1,points=false){
       const gl=this.gl;
@@ -1742,21 +1865,26 @@ void main() {
     drawMesh(mesh,type,alpha=1,points=false){
       if(!mesh.data.length) return;
       const gl=this.gl;
+      if(!gl){this.raster.draw(mesh.data,type,alpha);return;}
       gl.bindBuffer(gl.ARRAY_BUFFER,this.dynamic);
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh.data),gl.DYNAMIC_DRAW);
-      this.geometry(this.dynamic,mesh.data.length/6,type,alpha,points);
+      const mode=type==='triangles'?gl.TRIANGLES:type==='points'?gl.POINTS:gl.LINES;
+      this.geometry(this.dynamic,mesh.data.length/6,mode,alpha,points);
     }
     draw(run,time,metroClosed,selected) {
       const {width,height}=this.canvas.getBoundingClientRect();
       if(!width||!height||this.disposed) return;
-      const pixels=Math.min(window.devicePixelRatio||1,1.75);
+      const pixels=this.raster ? Math.min(1,680/width,480/height) : Math.min(window.devicePixelRatio||1,1.75);
       const w=Math.ceil(width*pixels),h=Math.ceil(height*pixels);
       if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
       const cam=pose(width,height,this.camera),gl=this.gl;
-      gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
-      for(const key of ['Eye','Right','Up','Forward']) gl.uniform3fv(this.u[key],cam[key.toLowerCase()]);
-      gl.uniform1f(this.u.Aspect,cam.aspect);gl.uniform1f(this.u.Pixels,pixels);
-      this.geometry(this.ground,this.terrainCount,gl.TRIANGLES);
+      if(this.raster) this.raster.start(w,h,cam,this.terrain);
+      else {
+        gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
+        for(const key of ['Eye','Right','Up','Forward']) gl.uniform3fv(this.u[key],cam[key.toLowerCase()]);
+        gl.uniform1f(this.u.Aspect,cam.aspect);gl.uniform1f(this.u.Pixels,pixels);
+        this.geometry(this.ground,this.terrainCount,gl.TRIANGLES);
+      }
 
       const objects=new Mesh();
       if(selected!==null){
@@ -1771,7 +1899,7 @@ void main() {
         objects.box(x,y,2,24,9,7,rgb('#60d5b7'),a);
         objects.box(x+7*Math.cos(a),y+7*Math.sin(a),9,6,7.9,1,rgb('#c5f5de'),a);
       }
-      this.drawMesh(objects,gl.TRIANGLES);
+      this.drawMesh(objects,'triangles');
 
       const crowd=new Mesh(), rows=[0,0,0,0], sample=Math.max(1,Math.ceil(run.agents.length/850));
       const colors=palette.map(rgb);
@@ -1787,7 +1915,7 @@ void main() {
         }
         crowd.vertex([x,y,6.5],colors[person.stop]);
       }
-      this.drawMesh(crowd,gl.POINTS,1,true);
+      this.drawMesh(crowd,'points',1,true);
       const level=run.weather.at(time);
       if(level>0){
         const rain=new Mesh(), col=rgb('#8bcaff');
@@ -1796,8 +1924,9 @@ void main() {
           const x=(i*73.137+z*.27)%1410-635,y=(i*41.443)%850-380;
           rain.vertex([x,y,z],col);rain.vertex([x-4,y+2,Math.max(0,z-15-level*13)],col);
         }
-        gl.depthMask(false);this.drawMesh(rain,gl.LINES,.17+level*.28);gl.depthMask(true);
+        gl?.depthMask(false);this.drawMesh(rain,'lines',.17+level*.28);gl?.depthMask(true);
       }
+      this.raster?.present();
       const place=(element,point,pad)=>{
         const at=project(point,cam);
         const hide=!at||at[0]<pad||at[0]>width-pad||at[1]<25||at[1]>height-8;
@@ -1814,9 +1943,10 @@ void main() {
         rail.classList.toggle('rail-closed',!run.config.metro);
       }
       this.canvas.dataset.rendered='3d';
+      this.canvas.dataset.renderer=this.raster?'canvas':'webgl';
     }
   }
-  return {View,pose,project,landscape,routeAt,viewDefault};
+  return {View,Raster,pose,project,landscape,routeAt,viewDefault};
 })();
 if(typeof module!=='undefined') module.exports=CityMap3D;
 </script>
@@ -1846,6 +1976,7 @@ try {
   else if(['2d','3d'].includes(saved)) mapMode=saved;
 } catch {}
 let mapFallback=false;
+let software3D=false;
 let cameraFrame=0;
 const camera={...CityMap3D.viewDefault};
 let venue = CityVenues.all[city];
@@ -1987,13 +2118,16 @@ function lost3D() {
   if(mapMode!=='3d') return;
   mapMode='2d';mapFallback=true;rebuild();
 }
+function switchToSoftware() {
+  if(!software3D && mapMode==='3d'){software3D=true;rebuild();}
+}
 function createCard(run,index) {
   const element=document.createElement('article');
   const name=msg(index?'adjusted':'original');
   element.dir=document.documentElement.dir;
   element.className='map-card'+(index?' variant':'');
   element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues"></div><div class="inspector" hidden></div>';
-  const canvas=element.querySelector('canvas');
+  let canvas=element.querySelector('canvas');
   canvas.setAttribute('aria-label',msg(mapMode==='3d'?'canvas3D':'canvas',{name}));
   if(mapMode==='3d'){
     canvas.tabIndex=0;
@@ -2019,7 +2153,19 @@ function createCard(run,index) {
     }
   });
   mapRegion.append(element);
-  const map=mapMode==='3d' ? new CityMap3D.View(canvas,pins,venue,camera,moveCamera,lost3D) : new CityMap(canvas,pins,venue);
+  let map;
+  if(mapMode==='3d'){
+    try {
+      map=new CityMap3D.View(canvas,pins,venue,camera,moveCamera,switchToSoftware,software3D);
+    } catch(error){
+      if(software3D) throw error;
+      software3D=true;
+      const fallback=canvas.cloneNode(false);
+      canvas.replaceWith(fallback);
+      canvas=fallback;
+      map=new CityMap3D.View(canvas,pins,venue,camera,moveCamera,switchToSoftware,true);
+    }
+  } else map=new CityMap(canvas,pins,venue);
   return {element,map,run,weather,inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {

@@ -23,6 +23,7 @@ try {
   else if(['2d','3d'].includes(saved)) mapMode=saved;
 } catch {}
 let mapFallback=false;
+let software3D=false;
 let cameraFrame=0;
 const camera={...CityMap3D.viewDefault};
 let venue = CityVenues.all[city];
@@ -164,13 +165,16 @@ function lost3D() {
   if(mapMode!=='3d') return;
   mapMode='2d';mapFallback=true;rebuild();
 }
+function switchToSoftware() {
+  if(!software3D && mapMode==='3d'){software3D=true;rebuild();}
+}
 function createCard(run,index) {
   const element=document.createElement('article');
   const name=msg(index?'adjusted':'original');
   element.dir=document.documentElement.dir;
   element.className='map-card'+(index?' variant':'');
   element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues"></div><div class="inspector" hidden></div>';
-  const canvas=element.querySelector('canvas');
+  let canvas=element.querySelector('canvas');
   canvas.setAttribute('aria-label',msg(mapMode==='3d'?'canvas3D':'canvas',{name}));
   if(mapMode==='3d'){
     canvas.tabIndex=0;
@@ -196,7 +200,19 @@ function createCard(run,index) {
     }
   });
   mapRegion.append(element);
-  const map=mapMode==='3d' ? new CityMap3D.View(canvas,pins,venue,camera,moveCamera,lost3D) : new CityMap(canvas,pins,venue);
+  let map;
+  if(mapMode==='3d'){
+    try {
+      map=new CityMap3D.View(canvas,pins,venue,camera,moveCamera,switchToSoftware,software3D);
+    } catch(error){
+      if(software3D) throw error;
+      software3D=true;
+      const fallback=canvas.cloneNode(false);
+      canvas.replaceWith(fallback);
+      canvas=fallback;
+      map=new CityMap3D.View(canvas,pins,venue,camera,moveCamera,switchToSoftware,true);
+    }
+  } else map=new CityMap(canvas,pins,venue);
   return {element,map,run,weather,inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
