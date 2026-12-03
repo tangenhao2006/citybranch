@@ -4,20 +4,20 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=20261203-9">
-<script defer src="./venue.js?v=20261203-9"></script>
-<script defer src="./venues.js?v=20261203-9"></script>
-<script defer src="./rain.js?v=20261203-9"></script>
-<script defer src="./rain-input.js?v=20261203-9"></script>
-<script defer src="./scenarios.js?v=20261203-9"></script>
-<script defer src="./rail-timing.js?v=20261203-9"></script>
-<script defer src="./engine.js?v=20261203-9"></script>
-<script defer src="./advisor.js?v=20261203-9"></script>
-<script defer src="./i18n.js?v=20261203-9"></script>
-<script defer src="./locale-input.js?v=20261203-9"></script>
-<script defer src="./map.js?v=20261203-9"></script>
-<script defer src="./map3d.js?v=20261203-9"></script>
-<script defer src="./app.js?v=20261203-9"></script>
+<link rel="stylesheet" href="./style.css?v=20261203-10">
+<script defer src="./venue.js?v=20261203-10"></script>
+<script defer src="./venues.js?v=20261203-10"></script>
+<script defer src="./rain.js?v=20261203-10"></script>
+<script defer src="./rain-input.js?v=20261203-10"></script>
+<script defer src="./scenarios.js?v=20261203-10"></script>
+<script defer src="./rail-timing.js?v=20261203-10"></script>
+<script defer src="./engine.js?v=20261203-10"></script>
+<script defer src="./advisor.js?v=20261203-10"></script>
+<script defer src="./i18n.js?v=20261203-10"></script>
+<script defer src="./locale-input.js?v=20261203-10"></script>
+<script defer src="./map.js?v=20261203-10"></script>
+<script defer src="./map3d.js?v=20261203-10"></script>
+<script defer src="./app.js?v=20261203-10"></script>
 </head>
 <body>
 <header class="top">
@@ -57,6 +57,7 @@
     <div id="profile-window" hidden>
       <label for="arrival-minutes" data-copy="profileWindow"></label>
       <input id="arrival-minutes" type="number" min="5" max="90" step="1" inputmode="numeric" aria-describedby="profile-note">
+      <button id="profile-apply" type="button" class="ghost" data-copy="profileApply"></button>
     </div>
   </div>
   <div class="profile-chart" id="profile-chart" hidden>
@@ -123,7 +124,7 @@
   </div>
 </section>
 <section id="workspace" class="workspace" data-aria="workspace">
-<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 id="venue-name"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
+<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 id="venue-name"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b id="crowd-legend" data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
 <div class="map-controls">
   <div class="view-picker" role="group" data-aria="viewMode">
     <button id="view-2d" type="button" aria-pressed="true">2.5D</button>

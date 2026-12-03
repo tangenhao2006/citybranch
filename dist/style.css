@@ -119,3 +119,5 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 @media(max-width:620px){.profile-panel{grid-template-columns:minmax(0,1fr)}}
 
 @media(min-width:880px){.metrics.with-rail{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+#profile-apply{font-size:12px;padding:5px 7px}

@@ -74,6 +74,7 @@ function profileSample(id,lang,site,params){
 }
 function renderCrowdProfile(){
   const current=scenarioSource.profile;
+  $('crowd-legend').textContent=msg(current==='commute'?'profilePassengers':'attendees');
   $('profile').value=current||'';
   $('profile-note').textContent=msg(profileKey(current)+'Note');
   $('profile-window').hidden=!current;
@@ -362,6 +363,7 @@ function setCommandBusy(active){
   $('demo-play').disabled=active;
   $('profile').disabled=active;
   $('arrival-minutes').disabled=active;
+  $('profile-apply').disabled=active;
   $('profile-case-buttons').querySelectorAll('button').forEach(b=>b.disabled=active);
 }
 async function startLondonDemo() {
@@ -606,7 +608,7 @@ function renderMetrics() {
   const boardDelta=diff===null?'':diff===0?msg('same'):msg(diff>0?'earlier':'later',{time:duration(Math.abs(diff))});
   const peakDifference=variant?baseline.peakTotal-variant.peakTotal:0;
   const rows=[
-    ['last',finish(baseline),variant&&finish(variant),boardDelta],
+    [baseline.config.profile==='commute'?'profileLast':'last',finish(baseline),variant&&finish(variant),boardDelta],
     ['first',first(baseline),variant&&first(variant),''],
     ['peak',countLabel(baseline.peakTotal),variant&&countLabel(variant.peakTotal),
       variant&&peakDifference?msg(peakDifference>0?'fewer':'more',{n:numbers.format(Math.abs(peakDifference))}):''],
@@ -792,15 +794,20 @@ $('profile').addEventListener('change',event=>{
   const id=event.target.value;
   presetRun(id?{...CityEngine.defaults,...CityScenarios.inputs(id)}:CityEngine.defaults,true);
 });
-$('arrival-minutes').addEventListener('change',event=>{
+function applyArrivalWindow(){
   if(commandBusy||!scenarioSource.profile) return;
-  const field=event.target, minutes=Number(field.value);
+  const field=$('arrival-minutes'),minutes=Number(field.value);
   if(!field.checkValidity() || !Number.isInteger(minutes) || minutes<5 || minutes>90){
     field.value=String(scenarioSource.arrivalMinutes);
     feedback={error:'profileRange',sourceLanguage:language};renderFeedback();return;
   }
   if(minutes!==scenarioSource.arrivalMinutes) presetRun({...scenarioSource,arrivalMinutes:minutes},false);
+}
+$('arrival-minutes').addEventListener('change',applyArrivalWindow);
+$('arrival-minutes').addEventListener('keydown',event=>{
+  if(event.key==='Enter'){event.preventDefault();applyArrivalWindow();}
 });
+$('profile-apply').addEventListener('click',applyArrivalWindow);
 $('demo-play').addEventListener('click',startLondonDemo);
 $('advisor-rule-example').addEventListener('click',()=>{
   $('intervention').value=msg('advisorRuleExample');
