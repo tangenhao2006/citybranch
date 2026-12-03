@@ -213,3 +213,33 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   .twin-panel{padding-top:17px}.twin-plan label{flex-basis:40%}.twin-map svg{min-height:150px}
   .twin-rain-cards li{font-size:11px;padding:6px}.twin-results .tour-table :is(td,th):first-child{width:43%}
 }
+
+/* Fixed historical inputs, visible provenance, and repeatable comparison. */
+.hist-panel{margin:13px 0 19px;padding:14px;border:1px solid #4a697e;border-radius:12px;background:#132230;scroll-margin-top:8px;color:#e1eef7}
+.hist-panel[hidden]{display:none}
+.hist-head,.hist-controls,.hist-form{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.hist-head{justify-content:space-between}
+.hist-head h2{margin:4px 0;font-size:21px}
+.hist-panel p{font-size:13px;color:#bdd0df;line-height:1.55;margin:6px 0}
+.hist-form{margin:12px 0;align-items:end}
+.hist-form label,.hist-controls label{display:grid;gap:5px;font-size:12px}
+.hist-form label{flex:1 0 105px}
+.hist-form :is(input,select),.hist-controls select{width:100%;min-height:36px;padding:5px 7px;background:#0d1924;color:#e4f2ff;border:1px solid #3b596f;border-radius:7px}
+.hist-panel button:disabled{opacity:.5;cursor:not-allowed}
+.hist-weather,.hist-rail,.hist-batch{padding:10px;margin-top:9px;border:1px solid #345268;border-radius:9px;background:#0d1a27}
+.hist-weather{display:grid;gap:5px}
+.hist-weather ul{display:flex;gap:7px;flex-wrap:wrap;list-style:none;padding:0;margin:3px 0}
+.hist-weather li{display:grid;gap:4px;min-width:115px;padding:6px 8px;border:1px solid #3d566b;border-radius:6px;font-size:12px}
+.hist-weather meter{width:100%;height:10px;accent-color:#7cc7ee}
+.hist-panel a{color:#a2d8f8}
+.hist-rail summary,.hist-batch summary{cursor:pointer;font-size:14px;font-weight:700;margin:2px 0 5px}
+.hist-rail ul{padding-inline-start:20px;font-size:13px}
+.hist-controls input[type=file]{max-width:100%;font-size:12px}
+.hist-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr));gap:6px}
+.hist-kpis div{background:#182e42;border-radius:6px;padding:8px}
+.hist-kpis dt{font-size:12px;color:#c4d8e8}
+.hist-kpis dd{margin:3px 0 0;font:700 15px ui-monospace,monospace}
+.hist-table-scroll{overflow:auto;max-height:440px}
+.hist-table-scroll table{min-width:445px}
+.hist-table-scroll th:first-child{width:24%}
+#hist-model-note{border-inline-start:3px solid #78aeca;padding-inline-start:9px;margin-top:10px}
