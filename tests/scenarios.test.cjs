@@ -12,8 +12,8 @@ function create(id,minutes,n=6000){
 }
 
 test('presets are hypothetical, editable and don’t alter their defaults',()=>{
-  assert.deepEqual(Object.keys(S.profiles),['festival','concert','gala','sports','other','commute']);
-  assert.deepEqual(Object.values(S.profiles).map(p=>p.minutes),[22,16,35,12,25,45]);
+  assert.deepEqual(Object.keys(S.profiles),['festival','concert','gala','sports','other','commute','attraction']);
+  assert.deepEqual(Object.values(S.profiles).map(p=>p.minutes),[22,16,35,12,25,45,38]);
   for(const id of Object.keys(S.profiles)){
     const preset=S.inputs(id);
     assert.ok(preset.people>=1 && preset.people<=2500 && preset.start<86400,id);

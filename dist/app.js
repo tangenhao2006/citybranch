@@ -32,8 +32,11 @@ try{
   if(token!==null) snapshot=CityShare.decode(token);
 }catch(error){shareInvalid=true;}
 if(snapshot){city=snapshot.city;mapMode=snapshot.view;}
-let venue=CityVenues.all[city];
 let scenarioSource=snapshot?.a??CityEngine.defaults;
+if(!snapshot && new URLSearchParams(location.search).get('demo')==='attraction')
+  scenarioSource={...CityEngine.defaults,...CityScenarios.inputs('attraction')};
+const siteFor=(profile,cityId)=>profile==='attraction'?CityVenues.attractions.toronto:CityVenues.all[cityId];
+let venue=siteFor(scenarioSource.profile,city);
 let comparisonSource=snapshot?.b??null;
 let rainOverride=null;
 let rainFrame=0;
@@ -41,6 +44,11 @@ let config = scenarioSource;
 let people = CityEngine.population(config.people,venue,config);
 let baseline = CityEngine.simulate(config,people,venue);
 let variant=comparisonSource?CityEngine.simulate(comparisonSource,people,venue):null;
+let fork=snapshot?.c?CityEngine.simulate(snapshot.c,people,venue):null;
+let forkFrom=snapshot?.cFrom?.toUpperCase()??null;
+let branchPlan=null,branchMessage=null;
+const side=index=>'ABC'[index];
+const activeRuns=()=>[[baseline,0],[variant,1],[fork,2]].filter(([run])=>run);
 let replayFocus=0;
 let cards = [];
 let selected = null;
@@ -77,11 +85,11 @@ function profileSample(id,lang,site,params){
     n:new Intl.NumberFormat(lang,{useGrouping:false}).format(params.people),
     time:clock(params.start).slice(0,5),event:CityI18n.message(lang,profileKey(id))
   };
-  return CityI18n.message(lang,id==='commute'?'profileScenarioTransit':'profileScenarioEvent',values);
+  return CityI18n.message(lang,id==='attraction'?'attractionScenario':id==='commute'?'profileScenarioTransit':'profileScenarioEvent',values);
 }
 function renderCrowdProfile(){
   const current=scenarioSource.profile;
-  $('crowd-legend').textContent=msg(current==='commute'?'profilePassengers':'attendees');
+  $('crowd-legend').textContent=msg(current==='attraction'?'attractionVisitors':current==='commute'?'profilePassengers':'attendees');
   $('profile').value=current||'';
   $('profile-note').textContent=msg(profileKey(current)+'Note');
   $('profile-window').hidden=!current;
@@ -92,9 +100,10 @@ function renderCrowdProfile(){
   const input=$('arrival-minutes');
   input.value=String(minutes);
   const bins=new Array(Math.max(1,Math.ceil(minutes/5))).fill(0);
-  for(const p of people) bins[Math.min(bins.length-1,Math.floor(p.start/300))]++;
+  for(const p of people) bins[Math.min(bins.length-1,Math.floor((p.entry??p.start)/300))]++;
   const max=Math.max(1,...bins);
-  $('profile-chart-title').textContent=msg(current==='commute'?'profileChartCommute':'profileChartEvent');
+  $('profile-chart-title').textContent=msg(current==='attraction'?'attractionInput':current==='commute'?'profileChartCommute':'profileChartEvent');
+  $('profile-chart-hint').textContent=msg(current==='attraction'?'attractionChartHint':'profileChartHint');
   $('profile-axis-end').textContent=msg('profileAxis',{n:numbers.format(minutes)});
   $('profile-bars').replaceChildren(...bins.map((n,i)=>{
     const bar=document.createElement('span');
@@ -124,15 +133,19 @@ function presetRun(next,replaceText) {
     if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
     rainOverride=null;
   }
+  const previous=venue;
   scenarioSource=CityEngine.validate(next);
+  venue=siteFor(next.profile,city);
   config=effectiveConfig(scenarioSource);
   comparisonSource=null;variant=null;
+  clearFork();
   people=CityEngine.population(config.people,venue,config);
   baseline=CityEngine.simulate(config,people,venue);
   selected=null;time=0;feedback={prefix:'A'};
   if(replaceText){
     $('scenario').value=next.profile?profileSample(next.profile,language,venue,next):sample('scenario',language,venue);
   }
+  if(previous!==venue) localizePage(language,previous);
   rebuild();renderFeedback();
 }
 
@@ -147,15 +160,19 @@ function localizePage(previousLanguage,previousVenue=venue) {
     option.textContent=CityVenues.name(site.id,language);
     return option;
   }));
-  $('city').value=city;
+  $('city').value=venue.synthetic?'toronto':city;
+  $('city').disabled=commandBusy||Boolean(venue.synthetic);
   $('profile').replaceChildren(...[null,...Object.keys(CityScenarios.profiles)].map(id=>{
     const option=document.createElement('option');
     option.value=id||'';option.textContent=msg(profileKey(id));return option;
   }));
   $('profile').value=scenarioSource.profile||'';
-  const site=context(venue).site, cityName=CityVenues.name(city,language);
+  const site=context(venue).site, cityName=CityVenues.name(venue.synthetic?'toronto':city,language);
+  $('city').closest('.venue-select').querySelector('.venue-note').dataset.copy=venue.synthetic?'attractionCityHint':'cityNote';
   $('venue-name').textContent=language==='zh' ? cityName+' · '+site : site+' · '+cityName;
-  $('venue-source').href=venue.source;
+  const source=$('venue-source');
+  source.hidden=!venue.source;
+  if(venue.source) source.href=venue.source; else source.removeAttribute('href');
   for (const element of document.querySelectorAll('[data-copy]')) {
     element.textContent=msg(element.dataset.copy);
   }
@@ -291,6 +308,7 @@ function applyAdvisor(index) {
   if(!candidate) return;
   invalidateShare();replayFocus=0;
   advisorReport.applied=index;
+  clearFork();
   comparisonSource={...scenarioSource,fleet:[...candidate.fleet]};
   variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
   time=0;
@@ -299,6 +317,7 @@ function applyAdvisor(index) {
 }
 function clearFailedComparison(){
   setPlaying(false);time=0;selected=null;
+  clearFork();
   comparisonSource=null;variant=null;feedback={prefix:'A'};
   rebuild();renderFeedback();renderAdvisor();renderDemoStory();
 }
@@ -368,7 +387,10 @@ function setCommandBusy(active){
   commandBusy=active;
   document.querySelectorAll('.command button').forEach(button=>button.disabled=active);
   $('language').disabled=active;
-  $('city').disabled=active;
+  $('city').disabled=active||venue.synthetic;
+  $('branch-example').disabled=active;
+  $('branch-form').querySelector('button').disabled=active;
+  $('branch-apply').disabled=active;
   $('demo-play').disabled=active;
   $('profile').disabled=active;
   $('arrival-minutes').disabled=active;
@@ -386,6 +408,7 @@ async function startLondonDemo() {
     demoActive=true;city='london';venue=CityVenues.all[city];
     mapMode='3d';mapFallback=false;Object.assign(camera,CityMap3D.viewDefault);
     rainOverride=null;scenarioSource=CityEngine.defaults;config=scenarioSource;
+    clearFork();
     comparisonSource=null;variant=null;time=0;selected=null;feedback={prefix:'A'};
     people=CityEngine.population(config.people,venue,config);
     baseline=CityEngine.simulate(config,people,venue);
@@ -428,7 +451,7 @@ function renderIncidentPanel(){
   $('incident-model-note').textContent=type==='none'?msg('incidentNoneNote'):type==='exit'?msg('incidentExitNote'):
     msg('incidentRoadNote',{road:incidentRouteName(hypothetical)});
   const schedule=$('incident-schedule');
-  const runs=[baseline,variant].flatMap((r,i)=>r?.config.incident?[[r,i]]:[]);
+  const runs=activeRuns().filter(([r])=>r.config.incident);
   schedule.hidden=!runs.length;
   schedule.textContent=runs.map(([r,i])=>{
     const d=r.config.incident,stats=r.incidentStats;
@@ -436,7 +459,7 @@ function renderIncidentPanel(){
       end:d.end===null?msg('incidentUntilEnd'):clock(r.config.start+d.end)});
     const detail=d.type==='exit'?msg('incidentRerouted',{n:numbers.format(stats?.peopleRerouted||0)}):
       msg('incidentDetours',{n:numbers.format(stats?.detours||0)});
-    return (i?'B':'A')+' / '+msg(incidentKindKey(d))+' · '+incidentRouteName(d)+' · '+period+' · '+detail;
+    return side(i)+' / '+msg(incidentKindKey(d))+' · '+incidentRouteName(d)+' · '+period+' · '+detail;
   }).join(' | ');
 }
 function incidentFeedback(error){
@@ -460,6 +483,7 @@ function applyIncident(){
   }
   CityEngine.validate(next);
   exitDemo();clearAdvisor();invalidateShare();replayFocus=0;
+  clearFork();
   comparisonSource=next;
   variant=CityEngine.simulate(effectiveConfig(next),people,venue);
   time=0;selected=null;feedback={prefix:'B'};
@@ -467,22 +491,22 @@ function applyIncident(){
 }
 function replayText(run,index,elapsed){
   const info=CityReplay.snapshot(run,elapsed);
-  const prefix=index?'B':'A';
+  const prefix=side(index);
   if(info.stop===null) return prefix+' / '+msg('replayClear',{time:clock(config.start+elapsed)});
   const next=info.next===null?msg('noBus'):msg('nextBus',{time:duration(info.next-elapsed)});
   return prefix+' / '+msg('replayQueue',{time:clock(config.start+elapsed),
     total:countLabel(info.total),stop:msg(CityEngine.stations[info.stop].id),queue:countLabel(info.queue),next});
 }
 function renderReplay(){
-  const runs=variant?[baseline,variant]:[baseline];
+  const runs=activeRuns();
   if(replayFocus>=runs.length) replayFocus=0;
-  const peaks=runs.map(CityReplay.peak);
+  const peaks=runs.map(([run])=>CityReplay.peak(run));
   const elapsed=peaks[replayFocus].time;
   $('peak-buttons').replaceChildren(...peaks.map((point,i)=>{
     const button=document.createElement('button');
     button.className='ghost';button.type='button';
     button.setAttribute('aria-pressed',String(replayFocus===i));
-    button.textContent=msg('replayPeak',{side:i?'B':'A',n:countLabel(point.total),time:clock(config.start+point.time)});
+    button.textContent=msg('replayPeak',{side:side(runs[i][1]),n:countLabel(point.total),time:clock(config.start+point.time)});
     button.addEventListener('click',()=>{
       replayFocus=i;time=point.time;selected=point.stop;setPlaying(false);renderReplay();
       $('peak-buttons').children[i]?.focus({preventScroll:true});
@@ -490,11 +514,11 @@ function renderReplay(){
     });
     return button;
   }));
-  const stops=runs.flatMap((run,i)=>{
+  const stops=runs.flatMap(([run,index])=>{
     const last=CityReplay.bottleneck(run);
-    return last?[msg('replayLastStop',{side:i?'B':'A',stop:msg(CityEngine.stations[last.stop].id),time:clock(config.start+last.time)})]:[];
+    return last?[msg('replayLastStop',{side:side(index),stop:msg(CityEngine.stations[last.stop].id),time:clock(config.start+last.time)})]:[];
   });
-  $('replay-detail').textContent=[...runs.map((r,i)=>replayText(r,i,elapsed)),...stops].join(' | ');
+  $('replay-detail').textContent=[...runs.map(([r,i])=>replayText(r,i,elapsed)),...stops].join(' | ');
 }
 function invalidateShare(){
   $('share-status').hidden=true;$('share-fallback').hidden=true;
@@ -505,13 +529,13 @@ async function copyShare(){
   status.hidden=false;
   let link;
   try{
-    link=CityShare.link({city,view:mapMode,a:baseline.config,b:variant?.config??null},location.href);
+    link=CityShare.link({city,view:mapMode,a:baseline.config,b:variant?.config??null,c:fork?.config??null,cFrom:forkFrom?.toLowerCase()??null},location.href);
   }catch(error){status.textContent=msg('shareInvalid');return;}
   field.value=link;
   try{
     if(!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
     await navigator.clipboard.writeText(link);
-    fallback.hidden=true;status.textContent=msg('shareCopied');
+    fallback.hidden=true;status.textContent=msg('branchShareCopied');
   }catch(error){
     fallback.hidden=false;status.textContent=msg('shareReady');field.focus();field.select();
   }
@@ -534,9 +558,9 @@ function renderRainControl() {
   $('rain-value').value=label;
   input.setAttribute('aria-valuetext',label+(level===0?' · '+msg('rainDry'):level===1?' · '+msg('rainHeavy'):''));
   $('rain-follow').disabled=rainOverride===null;
-  const active=[baseline,variant].filter(Boolean);
-  const lines=active.flatMap((run,j)=>!run.config.rainPlan?.length ? [] :
-    [msg(j?'adjusted':'original')+': '+run.config.rainPlan.map(change=>
+  const active=activeRuns();
+  const lines=active.flatMap(([run,j])=>!run.config.rainPlan?.length ? [] :
+    [side(j)+': '+run.config.rainPlan.map(change=>
       msg('rainOffset',{time:duration(change.at)})+' → '+phaseLabel(change.intensity ?? CityRain.initial(run.config))).join(' · ')]);
   $('rain-schedule').hidden=!lines.length;
   $('rain-schedule').textContent=lines.join(' | ');
@@ -590,17 +614,17 @@ function switchToSoftware() {
 }
 function createCard(run,index) {
   const element=document.createElement('article');
-  const name=msg(index?'adjusted':'original');
+  const name=index===2?msg('branchFrom',{source:forkFrom}):msg(index?'adjusted':'original');
   element.dir=document.documentElement.dir;
-  element.className='map-card'+(index?' variant':'');
-  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div><div class="incident-badge" hidden></div></div><div class="queues"></div><div class="inspector" hidden></div>';
+  element.className='map-card'+(index===2?' fork':index?' variant':'');
+  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div><div class="incident-badge" hidden></div><div class="reinforcement-badge" hidden></div></div><div class="visitor-status" hidden></div><div class="queues"></div><div class="inspector" hidden></div>';
   let canvas=element.querySelector('canvas');
   canvas.setAttribute('aria-label',msg(mapMode==='3d'?'canvas3D':'canvas',{name}));
   if(mapMode==='3d'){
     canvas.tabIndex=0;
     canvas.setAttribute('aria-describedby','camera-guide');
   }
-  element.querySelector('.map-badge').textContent=(index?'B / ':'A / ')+name;
+  element.querySelector('.map-badge').textContent=side(index)+' / '+name;
   const weather=element.querySelector('.weather'), incidentBadge=element.querySelector('.incident-badge');
   const viewport=element.querySelector('.map-viewport');
   const queues=element.querySelector('.queues');
@@ -633,17 +657,17 @@ function createCard(run,index) {
       map=new CityMap3D.View(canvas,pins,venue,camera,moveCamera,switchToSoftware,true);
     }
   } else map=new CityMap(canvas,pins,venue);
-  return {element,map,run,weather,incidentBadge,inspector:element.querySelector('.inspector'),queueButtons,pins};
+  return {element,map,run,weather,incidentBadge,visitors:element.querySelector('.visitor-status'),dispatch:element.querySelector('.reinforcement-badge'),inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
   for(const card of cards) card.map.dispose?.();
   cards=[];
   mapRegion.replaceChildren();
-  mapRegion.classList.toggle('compare',Boolean(variant));
+  mapRegion.classList.toggle('compare',Boolean(variant||fork));
+  mapRegion.classList.toggle('triple',Boolean(variant&&fork));
   syncViewControls();
   try {
-    cards.push(createCard(baseline,0));
-    if(variant) cards.push(createCard(variant,1));
+    for(const [run,index] of activeRuns()) cards.push(createCard(run,index));
   } catch(error) {
     if(mapMode!=='3d') throw error;
     lost3D();
@@ -655,10 +679,11 @@ function rebuild() {
   renderIncidentPanel();
   renderReplay();
   renderMetrics();
+  renderBranch();
   render();
 }
 function endTime() {
-  return Math.max(baseline.duration,variant?.duration || 0);
+  return Math.max(baseline.duration,variant?.duration || 0,fork?.duration || 0);
 }
 function formatDistance(metres) {
   return metres<1000 ? msg('metres',{n:numbers.format(Math.round(metres))}) :
@@ -682,7 +707,7 @@ function inspect(run,index,time,frame) {
   const detail=queue>0 ? msg(next===null?'stranded':queue>run.config.capacity?'overload':'waiting') :
     msg(cleared!==null && time>=cleared?'cleared':'walking');
   const status=msg('inspector',{
-    station:msg(station.id),buses:numbers.format(run.config.fleet[index]),
+    station:msg(station.id),buses:numbers.format(CityEngine.fleetAt(run.config,index,time)),
     seats:numbers.format(run.config.capacity),soon,detail
   });
   return status+'\n'+routeDetails(run,index);
@@ -693,7 +718,7 @@ function render() {
   transport.timeline.value=t;
   transport.timeline.setAttribute('aria-valuetext',clock(config.start+t));
   transport.clock.value=clock(config.start+t);
-  transport.elapsed.textContent='+'+clock(t).slice(3);
+  transport.elapsed.textContent='+'+clock(t).slice(t<3600?3:0);
   transport.play.textContent=playing?'Ⅱ':'▶';
   transport.play.setAttribute('aria-label',msg(playing?'pause':finished?'replay':'play'));
   $('run-status').textContent=msg(finished?'finished':playing?'running':t?'paused':'ready');
@@ -709,6 +734,21 @@ function render() {
     if(visible){
       const text=msg(incidentKindKey(incident))+' · '+incidentRouteName(incident);
       if(card.incidentBadge.textContent!==text) card.incidentBadge.textContent=text;
+    }
+    const addition=card.run.config.reinforcement;
+    card.dispatch.hidden=!addition;
+    if(addition){
+      const text=dispatchText(card.run.config,addition,t);
+      if(card.dispatch.textContent!==text) card.dispatch.textContent=text;
+    }
+    card.visitors.hidden=card.run.config.profile!=='attraction';
+    if(!card.visitors.hidden){
+      const v=CityAttraction.snapshot(card.run.agents,t);
+      const label=msg('attractionLive',{
+        ...Object.fromEntries(Object.entries(v).map(([k,value])=>[k,numbers.format(value)])),
+        rejected:numbers.format(v.turnedAway),time:clock(config.start+closeAt(card.run.config))
+      });
+      if(card.visitors.textContent!==label) card.visitors.textContent=label;
     }
     card.map.draw(card.run,time,msg('metroClosed'),selected);
     frame.queues.forEach((count,i)=>{
@@ -740,24 +780,43 @@ function renderMetrics() {
       variant&&numbers.format(variant.shuttleDemand-variant.remaining),'']
   ];
   const showRail=baseline.config.profile==='commute' || baseline.config.railReopensAt!==undefined ||
-    (variant?.config.railReopensAt!==undefined);
+    activeRuns().some(([r])=>r.config.railReopensAt!==undefined);
   if(showRail) rows.push(['profileRailRiders',numbers.format(baseline.metroTotal),variant&&numbers.format(variant.metroTotal),'']);
   $('metrics').classList.toggle('with-rail',showRail);
+  const formatFork={last:finish,profileLast:finish,first,peak:r=>countLabel(r.peakTotal),
+    transported:r=>numbers.format(r.shuttleDemand-r.remaining),profileRailRiders:r=>numbers.format(r.metroTotal)};
   const items=rows.map(([label,a,b,delta])=>{
     const card=document.createElement('div');
     card.className='metric';
     const title=document.createElement('p'),value=document.createElement('strong'),note=document.createElement('small');
     title.textContent=msg(label);
-    if (variant) {
+    if(fork){
+      value.className='triple-values';
+      for(const [entry,index] of activeRuns()){
+        const item=document.createElement('bdi');
+        item.textContent=side(index)+' · '+formatFork[label](entry);
+        value.append(item);
+      }
+    } else if (variant) {
       const left=document.createElement('bdi'),right=document.createElement('bdi');
       left.textContent=a;right.textContent=b;
       value.className='metric-times';
       value.append(left,' → ',right);
     } else value.textContent=a;
-    note.textContent=delta || msg(variant?'pairNote':'baseNote');
+    note.textContent=fork?msg('branchMetric'):delta || msg(variant?'pairNote':'baseNote');
     card.append(title,value,note);
     return card;
   });
+  if(baseline.config.profile==='attraction'){
+    const info=CityAttraction.timeline(config);
+    const p=document.createElement('p');
+    p.className='visitor-status';
+    p.textContent=msg('attractionStats',{
+      admitted:numbers.format(info.admitted),peak:numbers.format(info.occupancyPeak),
+      closing:numbers.format(info.closingDepartures),rejected:numbers.format(info.turnedAway)
+    });
+    p.style.gridColumn='1/-1';items.push(p);
+  }
   $('metrics').replaceChildren(...items);
 }
 function tick(now) {
@@ -808,7 +867,11 @@ async function parseInput(text,kind,base) {
     next=payload.config;
     if(base.rainPlan && CityRain.initial(base)===CityRain.initial(next)) next.rainPlan=base.rainPlan;
     if(base.railReopensAt!==undefined && next.metro===base.metro) next.railReopensAt=base.railReopensAt;
-    if(base.profile){next.profile=base.profile;next.arrivalMinutes=base.arrivalMinutes;}
+    if(base.profile){
+      next.profile=base.profile;
+      for(const key of ['arrivalMinutes','dwellMinutes','closingMinutes','entryRate'])
+        if(base[key]!==undefined) next[key]=base[key];
+    }
     if(base.incident) next.incident=base.incident;
   } else {
     try{
@@ -831,9 +894,13 @@ function refreshRain(){
   config=effectiveConfig(scenarioSource);
   baseline=CityEngine.simulate(config,people,venue);
   if(comparisonSource) variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
+  const hadFork=Boolean(fork);
+  clearFork();
+  time=Math.min(time,endTime());
+  if(hadFork){rebuild();renderFeedback();return;}
   cards[0].run=baseline;
   if(variant) cards[1].run=variant;
-  time=Math.min(time,endTime());
+  renderBranch();
   transport.timeline.max=Math.max(1,endTime());
   renderRainControl();
   renderIncidentPanel();
@@ -860,16 +927,21 @@ async function submit(event,kind) {
     }
     let base=scenarioSource;
     if(isScenario){
-      const legacySample=input===sample('scenario',language,venue);
+      const legacySample=input===sample('scenario',language,venue) && scenarioSource.profile!=='attraction';
       const detected=legacySample?null:CityScenarios.detect(input);
       const profile=legacySample?null:(detected||scenarioSource.profile);
       base=profile?{...CityEngine.defaults,...CityScenarios.inputs(profile)}:CityEngine.defaults;
-      if(profile&&profile===scenarioSource.profile) base.arrivalMinutes=scenarioSource.arrivalMinutes;
+      if(profile&&profile===scenarioSource.profile)
+        for(const key of ['arrivalMinutes','dwellMinutes','closingMinutes','entryRate'])
+          if(scenarioSource[key]!==undefined) base[key]=scenarioSource[key];
     }
     const next=await parseInput(input,kind,base);
+    const previous=venue;
     clearAdvisor();
+    clearFork();
     if(isScenario){
       scenarioSource=next;
+      venue=siteFor(next.profile,city);
       config=effectiveConfig(scenarioSource);
       comparisonSource=null;
       people=CityEngine.population(config.people,venue,config);
@@ -881,6 +953,7 @@ async function submit(event,kind) {
       variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
     }
     time=0;
+    if(previous!==venue) localizePage(language,previous);
     rebuild();
     setPlaying(true);
     feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
@@ -971,7 +1044,8 @@ $('city').addEventListener('change',event=>{
   exitDemo();
   clearAdvisor(true);
   city=event.target.value;
-  venue=CityVenues.all[city];
+  venue=siteFor(config.profile,city);
+  clearFork();
   try {
     localStorage.setItem('citybranch-city',city);
     if(location.protocol!=='file:'){
@@ -1010,6 +1084,99 @@ if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   fetch('/api/status').then(response=>response.ok?response.json():null)
     .then(status=>{llmEnabled=status?.llm===true;}).catch(()=>{});
 }
+const closeAt=config=>(config.closingMinutes??CityAttraction.defaults.closingMinutes)*60;
+const stopName=index=>msg(CityEngine.stations[index].id);
+function dispatchText(cfg,add,t){
+  return msg(t<add.at?'branchPending':'branchActive',{
+    stop:stopName(add.stop),n:numbers.format(add.count),time:clock(cfg.start+add.at)
+  });
+}
+function invalidateBranchPreview(){
+  branchPlan=null;branchMessage=null;renderBranch();
+}
+function clearFork(){
+  if(fork || branchPlan) branchMessage='branchReset';
+  fork=null;forkFrom=null;branchPlan=null;
+}
+function runFor(source){return source==='B'?variant:baseline;}
+function renderBranch(){
+  const output=$('branch-output'),plan=branchPlan,add=fork?.config.reinforcement;
+  let text=branchMessage?msg(branchMessage):'';
+  if(plan) text=msg('branchPlan',{
+    source:plan.source,time:clock(config.start+plan.at),elapsed:duration(plan.at),
+    trigger:plan.trigger==='rainStops'?msg('branchTrigger'):'',
+    n:numbers.format(plan.count),stop:stopName(plan.stop)
+  });
+  else if(!text&&add) text=msg('branchSaved',{
+    source:forkFrom,time:clock(config.start+add.at),n:numbers.format(add.count),stop:stopName(add.stop)
+  });
+  output.textContent=text;
+  output.classList.toggle('error',Boolean(branchMessage && !['branchSetup','branchReset'].includes(branchMessage)));
+  $('branch-apply').hidden=!plan;
+  $('branch-remove').hidden=!fork;
+  $('branch-jump').hidden=!add;
+  $('branch-command').placeholder=msg('branchExample');
+}
+function parseBranch(){
+  return CBBranch.parse($('branch-command').value,{
+    runs:{A:baseline,B:variant},labels:[0,1,2].map(stopName)
+  });
+}
+function previewBranch(){
+  const result=parseBranch();
+  const error=result.error || (/[p{L}p{N}]/u.test(result.rest??'')?'branchSyntax':null);
+  branchPlan=error?null:result;
+  branchMessage=error;
+  renderBranch();
+}
+$('branch-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(commandBusy) return;
+  if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();}
+  previewBranch();
+});
+$('branch-command').addEventListener('input',invalidateBranchPreview);
+$('branch-example').addEventListener('click',()=>{
+  if(commandBusy) return;
+  if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();}
+  const text=msg('branchExample');
+  $('branch-command').value=text;
+  const result=parseBranch();
+  if(result.error==='branchSource'||result.error==='branchRain'){
+    exitDemo();clearAdvisor();invalidateShare();clearFork();
+    comparisonSource={...(comparisonSource??scenarioSource),rain:true,rainPlan:[{at:0,intensity:.5},{at:300,intensity:0}]};
+    delete comparisonSource.rainIntensity;
+    variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
+    replayFocus=0;time=0;setPlaying(false);feedback={prefix:'B'};
+    branchMessage='branchSetup';
+    rebuild();renderFeedback();
+  }else invalidateBranchPreview();
+  $('branch-command').focus();
+});
+$('branch-apply').addEventListener('click',()=>{
+  if(!branchPlan || commandBusy) return;
+  if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();return;}
+  const {source,at,stop,count}=branchPlan;
+  const base=runFor(source).config;
+  const next=CityEngine.validate({...base,reinforcement:{at,stop,count}});
+  const nextFork=CityEngine.simulate(next,people,venue);
+  exitDemo();invalidateShare();replayFocus=0;
+  fork=nextFork;forkFrom=source;
+  branchPlan=null;branchMessage=null;
+  // Keep playback and the camera on the same clock; applying C never rewinds A/B.
+  rebuild();
+});
+$('branch-remove').addEventListener('click',()=>{
+  invalidateShare();clearFork();branchMessage=null;
+  replayFocus=0;time=Math.min(time,endTime());rebuild();
+});
+$('branch-jump').addEventListener('click',()=>{
+  if(!fork?.config.reinforcement)return;
+  time=fork.config.reinforcement.at;
+  setPlaying(false);
+  $('workspace').scrollIntoView({block:'start',behavior:'auto'});
+});
+
 localizePage(language);
 rebuild();
 renderFeedback();
@@ -1017,7 +1184,12 @@ if(snapshot){
   $('scenario').value='';
   $('intervention').value='';
   $('share-status').hidden=false;
-  $('share-status').textContent=msg('shareRestored');
+  $('share-status').textContent=msg('branchShareRestored');
 } else if(shareInvalid){
   $('share-status').hidden=false;$('share-status').textContent=msg('shareInvalid');
 } else if(new URLSearchParams(location.search).get('demo')==='london') startLondonDemo();
+
+if(!snapshot && scenarioSource.profile==='attraction'){
+  transport.speed.value='240';
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true);
+}

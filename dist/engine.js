@@ -5,6 +5,7 @@ const CityEngine = (() => {
   const rain=typeof module === 'undefined' ? CityRain : require('./rain.js');
   const scenarios=typeof module === 'undefined' ? CityScenarios : require('./scenarios.js');
   const disruptions=typeof module === 'undefined' ? CityIncident : require('./incident.js');
+  const attraction=typeof module === 'undefined' ? CityAttraction : require('./attraction.js');
   const stations=venue.stops;
   const walkSpeed=1.34;
   const shuttleSpeed=8.3;
@@ -34,13 +35,23 @@ const CityEngine = (() => {
     return total + digit;
   }
   const match = (text, pattern) => text.match(new RegExp(pattern.replaceAll('{n}', '(' + quantity + ')'), 'iu'));
+  function validReinforcement(value,fleet) {
+    if(value===undefined) return true;
+    return value && Number.isInteger(value.at) && value.at>=0 && value.at<limit &&
+      Number.isInteger(value.stop) && value.stop>=0 && value.stop<3 && Number.isInteger(value.count) &&
+      value.count>=1 && value.count+fleet.reduce((a,b)=>a+b,0)<=30;
+  }
+  function fleetAt(config,stop,time) {
+    const add=config.reinforcement;
+    return config.fleet[stop]+(add?.stop===stop && time>=add.at ? add.count : 0);
+  }
   function validate(config) {
     if (!config || !Array.isArray(config.fleet)) throw new InputError('range');
     const integers = [config.people, config.start, config.capacity, ...config.fleet];
     if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
         config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
         config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
-        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config) || !scenarios.valid(config) || !disruptions.valid(config.incident) ||
+        !validReinforcement(config.reinforcement,config.fleet) || typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config) || !scenarios.valid(config) || !disruptions.valid(config.incident) ||
         (config.profile==='commute' && config.incident?.type==='exit') ||
         (config.railReopensAt!==undefined && (!Number.isInteger(config.railReopensAt) ||
           config.railReopensAt<0 || config.railReopensAt>=limit))) {
@@ -52,7 +63,7 @@ const CityEngine = (() => {
     text = text.toLowerCase().normalize('NFKC');
     const config = {...base, fleet:[...base.fleet]};
     let matched = false, totalAdd = 0;
-    const people = match(text, '{n}\\s*(?:名?\\s*(?:人|观众)|people|attendees)');
+    const people = match(text, '{n}\\s*(?:名?\\s*(?:人|观众|游客)|people|attendees|visitors)');
     const capacity = match(text, '{n}\\s*(?:个?\\s*(?:座位|座)|seats?)');
     const clock = text.match(/(?:(晚上|下午|早上|上午)\s*)?(\d{1,2})\s*(?::\s*(\d{2})|点\s*(\d{1,2})?\s*(?:分)?|(?=\s*(?:pm|am)\b))\s*(pm|am)?/i);
     if (kind === 'scenario' && people) {config.people = number(people[1]); matched = true;}
@@ -137,6 +148,12 @@ const CityEngine = (() => {
     (config.railReopensAt!==undefined && when>=config.railReopensAt);
   function population(count,site=venue,config=defaults) {
     const rng=random(20271209), walks=walksFor(site,config);
+    if(config.profile==='attraction'){
+      return attraction.schedule(count,config.arrivalMinutes,20271209,config).map(visitor=>{
+        const jitter=Math.floor(rng()*20), metro=rng()<visitor.railShare, choice=rng();
+        return {...visitor,stop:selectStop(walks,visitor.exit,choice),metro,jitter,choice};
+      });
+    }
     if(config.profile) {
       return Array.from({length:count},(_,id)=>{
         const point=scenarios.sample(config.profile,config.arrivalMinutes,rng);
@@ -190,13 +207,15 @@ const CityEngine = (() => {
       const baseDrive=Math.max(1,Math.round(dryDrive*(1+.46*weather.at(-1))));
       const loop=baseDrive+turnaround;
       const count=config.fleet[i];
-      return Array.from({length:count},(_,j)=>{
-        const bus={stop:i,route,trips:[]};
+      const add=config.reinforcement?.stop===i?config.reinforcement:null;
+      return Array.from({length:count+(add?.count??0)},(_,j)=>{
+        const activates=j<count ? undefined : add.at+Math.round((j-count)*loop/add.count);
+        const bus={stop:i,route,trips:[],activates};
         const nominal=Math.round(baseDrive/2)+Math.round(j*loop/count);
-        let start=nominal-baseDrive;
+        let start=activates ?? nominal-baseDrive;
         // The lead buses are already on their first circuit when the clock
         // begins. Preserve the old rounded dry duration for that approach.
-        let expectedDry=baseDrive/(1+.46*weather.at(-1));
+        let expectedDry=activates===undefined?baseDrive/(1+.46*weather.at(-1)):dryDrive;
         while(start<=limit){
           const plan=edge ? disruptions.drive(site,incident,i,start,expectedDry,weather) : null;
           const arrive=Math.max(start+1,Math.round(plan?.arrive ?? weather.advance(start,expectedDry)));
@@ -215,6 +234,7 @@ const CityEngine = (() => {
     });
     const railTail=config.railReopensAt===undefined ? 0 : Math.min(limit,config.railReopensAt+120);
     const eventTail=incident ? Math.min(limit,(incident.end ?? incident.at)+120) : 0;
+    const reinforcementTail=config.reinforcement ? Math.min(limit,config.reinforcement.at+120) : 0;
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
     const frames=summaryOnly?null:[];
@@ -248,8 +268,8 @@ const CityEngine = (() => {
       if(frames) frames.push({queues, boarded:boardTotal, metro:metroTotal});
       peakTotal=Math.max(peakTotal,queues[0]+queues[1]+queues[2]);
       duration=t;
-      if (t>=Math.max(finalArrival,summaryOnly?0:Math.max(weather.end,railTail,eventTail)) && (boardTotal+metroTotal===agents.length ||
-          waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
+      if (t>=Math.max(finalArrival,summaryOnly?0:Math.max(weather.end,railTail,eventTail,reinforcementTail)) && (boardTotal+metroTotal===agents.length ||
+          waiting.every((line,i)=>!line.length || (config.fleet[i]===0 && config.reinforcement?.stop!==i)))) break;
     }
     const demand=arrivals.map(list=>list.length);
     const arrivalDistances=arrivals.map(list=>list.length
@@ -264,12 +284,30 @@ const CityEngine = (() => {
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
       peakTotal,maxWait};
   }
+  function visitorPosition(site,p,time) {
+    if(!site.attractionEntrance || p.entry===undefined || time>=p.start || time<p.entry-85) return null;
+    const [gx,gy]=site.attractionEntrance;
+    const dx=(p.id%19-9)*2.2,dy=(Math.floor(p.id/19)%13-6)*2.1;
+    if(time<p.entry){
+      const from=site.attractionApproaches[p.approach];
+      const f=(time-p.entry+85)/85;
+      return [from[0]+(gx-from[0])*f+dx*.35,from[1]+(gy-from[1])*f+dy*.35,'inbound'];
+    }
+    if(p.admitted===null || time<p.admitted) return [gx+dx,gy+dy,'waiting'];
+    const to=site.attractionDwell[p.spot];
+    const exit=site.nodes[site.exits[p.exit]];
+    const motion=40;
+    const f=Math.min(1,(time-p.admitted)/motion),g=Math.max(0,1-(p.start-time)/motion);
+    const x=gx+(to[0]+dx-gx)*f, y=gy+(to[1]+dy-gy)*f;
+    return [x+(exit[0]-x)*g,y+(exit[1]-y)*g,'inside'];
+  }
   function nextBus(run,index,time) {
     const times=run.buses.filter(bus=>bus.stop===index).map(bus=>bus.trips.find(trip=>trip.arrive>=time)?.arrive)
       .filter(t=>Number.isFinite(t)&&t<=limit);
     return times.length ? Math.min(...times) : null;
   }
   function busPosition(run,bus,time) {
+    if(bus.activates!==undefined && time<bus.activates) return null;
     const trip=bus.trips.find(leg=>leg.arrive>time);
     if(trip?.segments?.length){
       const path=trip.segments;
@@ -288,6 +326,6 @@ const CityEngine = (() => {
     }
     return [...points.at(-1),1,0];
   }
-  return {stations, defaults, InputError, parse,validate,population,simulate,nextBus,railOpen,busPosition};
+  return {stations, defaults, InputError, parse,validate,population,simulate,nextBus,railOpen,busPosition,fleetAt,visitorPosition};
 })();
 if (typeof module !== 'undefined') module.exports=CityEngine;

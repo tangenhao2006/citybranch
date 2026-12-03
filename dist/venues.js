@@ -49,6 +49,56 @@ const CityVenues = (() => {
     return compile({id,siteName,siteZh,railName,railZh,source,nodes,roads:roadPaths,pedestrianLinks:paths,stops,
       stage:[cx,cy],exits:['westExit','southExit','eastExit'],rail:'rail',landmarks,accent,parks,water});
   }
+  // A purpose-built, fictional attraction district inspired by the
+  // Toronto waterfront. It is not a georeferenced or operating attraction.
+  function waterfrontAttraction(){
+    const nodes={
+      nw:[-448,-265], n:[55,-248], ne:[420,-244],
+      w:[-426,125], main:[-260,123], turn:[25,130], east:[370,111],
+      sw:[-410,279], dock:[20,275], se:[428,261], rail:[-397,-304],
+      gate:[-209,67], gallery:[-35,-36], court:[38,68], grove:[133,94],
+      westExit:[-159,66], eastExit:[174,59], northExit:[48,-145],
+      westApproach:[-366,179], boardwalk:[-84,220], northApproach:[-280,-170]
+    };
+    const roads=[
+      {name:'North Service Road',nodes:['nw','n','ne'],label:[38,-284]},
+      {name:'Garden Street',nodes:['w','main','turn','east'],label:[53,151]},
+      {name:'Designated east service route',nodes:['ne','east','se']},
+      {name:'Marina Loop',nodes:['sw','dock','se'],label:[188,295]},
+      {name:'West access',nodes:['nw','w','sw']},
+      {name:'Central shuttle road',nodes:['n','turn']},
+      {name:'Approach to Marina Loop',nodes:['turn','dock']}
+    ];
+    const pedestrianLinks=[
+      ['rail','nw'],['main','gate','westExit','gallery','northExit','n'],
+      ['gallery','court','grove','eastExit','east'],['westExit','court','turn'],
+      ['gate','westApproach','w'],['gate','boardwalk','dock'],['gate','northApproach','nw']
+    ];
+    const stops=[
+      {id:'main',node:'main',loop:['main','turn','dock','sw','w','main']},
+      {id:'east',node:'east',loop:['east','ne','n','turn','east']},
+      {id:'north',node:'n',loop:['n','nw','w','main','turn','n']}
+    ];
+    const rail='rail', exits=['westExit','eastExit','northExit'];
+    const landmarks=[
+      {name:'Ticket Pavilion',center:nodes.gate,size:[45,29],height:12,kind:'gate',label:[-222,91]},
+      {name:'Lakefront Gallery',center:[-18,-58],size:[173,90],height:33,kind:'hall',label:[-41,-77]},
+      {name:'Waterfront Garden',center:[150,76],size:[112,92],height:1,kind:'green',label:[121,25]},
+      {name:'Marina Boardwalk',center:[4,235],size:[165,23],height:1,kind:'green',label:[8,217]},
+      {name:'Waterfront Station (model)',center:nodes.rail,size:[90,39],height:12,kind:'rail',label:[-388,-324]}
+    ];
+    return compile({
+      id:'toronto-attraction',siteName:'Lakefront Discovery District (fictional)',siteZh:'湖畔探索景区（虚构）',
+      railName:'Waterfront Station (model)',railZh:'湖畔站（模型）',source:null,synthetic:true,
+      nodes,roads,pedestrianLinks,stops,stage:nodes.gallery,exits,rail,landmarks,accent:'#76c4ae',
+      parks:[[93,45,125,62],[-19,174,101,36],[-297,-149,102,83]],
+      water:{points:[[-618,323],[-391,325],[-65,313],[438,302],[594,290],[640,430],[-630,430]],label:[388,369],name:'Modeled harbour'},
+      attractionEntrance:nodes.gate,
+      attractionApproaches:[nodes.westApproach,nodes.boardwalk,nodes.northApproach],
+      attractionDwell:[nodes.gallery,nodes.court,nodes.grove]
+    });
+  }
+  const attractions=Object.freeze({toronto:waterfrontAttraction()});
   const all={
     toronto,
     beijing:stadium('beijing','National Stadium (Bird’s Nest)','国家体育场（鸟巢）','Olympic Sports Center',
@@ -126,6 +176,6 @@ const CityVenues = (() => {
         parks:[[-350,148,139,88],[-207,-207,105,62],[167,104,106,71]],accent:'#c19e7d'
       })
   };
-  return {all,name};
+  return {all,name,attractions};
 })();
 if (typeof module !== 'undefined') module.exports=CityVenues;

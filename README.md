@@ -50,8 +50,8 @@ Rain continuously slows walking and shuttle travel in this model. Walks and bus 
 
 - In either scenario, try **“In 10 minutes, a crash near East Gate for 15 minutes.”** Or use **Traffic incidents** to apply a crash, road closure or venue-exit closure to B, preserving its other changes. The nearby road segment is shown before applying; the duration can be finite or last through the two-hour simulation. Chinese and English text are supported; the form is available in all six UI languages.
 - A crash or road closure blocks one modeled shuttle link, not the entire district. A bus already on the link finishes that segment. A bus reaching the closed link detours if it arrives sooner than waiting; if no detour is available, it waits. Pedestrian paths remain open in these two road scenarios. For an event-exit closure, people who have not departed from that exit use another modeled exit through an approximate connecting path. The red marker shows the active closure, and a teal dashed line shows an active shuttle detour.
-- **Congestion replay** jumps to the first occurrence of A’s or B’s highest combined shuttle queue. It shows both runs at that same moment, including the busiest stop, the next shuttle and the last boarding stop when the run completed.
-- **Share this run** copies a link with the city, view and validated A/B parameters. Recipients reproduce the same seeded setup. The link does not include draft instructions or history, and it does not upload the settings to a database.
+- **Congestion replay** jumps to the first occurrence of each run’s highest combined shuttle queue. It shows active runs at that same moment, including the busiest stop, the next shuttle and the last boarding stop when the run completed.
+- **Share this run** copies a link with the city, view and validated scenario parameters. Recipients reproduce the same seeded setup. The link does not include draft instructions or history, and it does not upload the settings to a database.
 
 This is an illustrative link-closure model, not a forecast of real traffic or emergency operations. [FHWA’s incident clearance guidance](https://ops.fhwa.dot.gov/publications/fhwahop08057/60.htm) describes clearance times, temporary closures, and detour options; CityBranch simplifies those into one blocked link and does not model emergency response or general road congestion.
 
@@ -114,3 +114,10 @@ node --test tests/*.test.cjs
 ```
 
 Edit the browser source in `dist/`, then regenerate the single-file download. To link directly to a city, add a query such as `?city=tokyo` to the live demo URL.
+
+### A third timeline and a tourist attraction
+
+- **Create C from A or B.** Enter a supported timed shuttle command, select **Preview command**, check its source, dispatch time, and destination, then select **Create C**. For example: “From B, add two shuttles after the rain stops” / “从 B 出发，雨停后加两辆接驳车”. **Try the rain-stop example** prepares timed rain in B when needed. It preserves the other B settings.
+- The branch parser handles Chinese and English. Try “From A, add 2 shuttles to the east gate after 10 minutes”; minutes are relative to the start of the scenario. No stop means the central hub. “After the rain stops” requires a scheduled transition from wet to dry. A preview never applies extra unrecognized instructions. New shuttles begin their circuits at the scheduled time; they do not board anyone retroactively.
+- A, B, and C play on one clock and support congestion replay and share links. Changing an upstream scenario or starting rain clears C so you can preview again against the updated settings.
+- Pick **Tourist attraction** under **Scenario type**, or [open the attraction demo](https://tangenhao2006.github.io/citybranch/dist/?demo=attraction). It uses a fictional Toronto waterfront district, not a renamed stadium. Visitors arrive gradually, enter through a rate-limited line, spend different amounts of time inside, and leave naturally or in a closing wave. The arrival graph and live counters distinguish arrivals, admission queues, visitors inside, departures, and people turned away. The default scenario models a 38-minute arrival window and closing one hour after opening. These figures are synthetic, not measured attendance or real opening hours.

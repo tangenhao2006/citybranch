@@ -45,7 +45,7 @@ test('copies structured options without prompts, history or unknown nested keys'
 test('rejects malformed, oversized and wrong version snapshots',()=>{
   const payload={v:1,...sample()};
   for(const token of ['',undefined,'bad token','***','000','eA=','a'.repeat(8193),pack(null),
-    pack({...payload,v:2}),pack({...payload,city:'toString'}),pack({...payload,view:'4d'}),
+    pack({...payload,v:3}),pack({...payload,city:'toString'}),pack({...payload,view:'4d'}),
     pack({...payload,b:undefined}),pack({...payload,user:'person'}),pack({...payload,a:{...payload.a,logs:[1]}}),
     pack({...payload,a:{...payload.a,rainPlan:[{at:2,intensity:0,label:'prompt'}]}}),
     pack({...payload,a:{...payload.a,rainPlan:[{at:5,intensity:1},{at:5,intensity:0}]}}),
@@ -86,4 +86,66 @@ test('uses the current online path, but publishes a public link for local copies
     assert.match(url.hash,/^#s=/);
     assert.deepEqual(share.decode(url.hash.slice(3)),snapshot);
   }
+});
+
+const unpack=token=>JSON.parse(Buffer.from(token,'base64url').toString());
+
+test('old A/B links still decode and ordinary A/B snapshots still encode as v1',()=>{
+  const snapshot=sample();
+  assert.deepEqual(share.decode(pack({v:1,...snapshot})),snapshot);
+  assert.equal(unpack(share.encode(snapshot)).v,1);
+  const next={...snapshot,c:{...snapshot.b,reinforcement:{at:1800,stop:2,count:3}},cFrom:'b'};
+  assert.throws(()=>share.decode(pack({v:1,...next})),/invalidShare/);
+  assert.throws(()=>share.decode(pack({v:1,...snapshot,a:next.c})),/invalidShare/);
+});
+
+test('shares timed reinforcement with the right comparison source and no raw input',()=>{
+  const snapshot=sample();
+  const c={...snapshot.b,reinforcement:{at:1800,stop:2,count:3}};
+  const fromB={...snapshot,c,cFrom:'b'};
+  const edited={...fromB,c:{...c,command:'secret',reinforcement:{...c.reinforcement,note:'private'}}};
+  const token=share.encode(edited);
+  assert.deepEqual(unpack(token),{v:2,...fromB});
+  assert.deepEqual(share.decode(token),fromB);
+  const fromA={...snapshot,b:null,c:{...snapshot.a,reinforcement:{at:0,stop:0,count:1}},cFrom:'a'};
+  assert.deepEqual(share.decode(share.encode(fromA)),fromA);
+  assert.deepEqual(share.decode(share.encode({...snapshot,c:null,cFrom:null})),snapshot);
+  const onlyA={...snapshot,a:{...snapshot.a,reinforcement:{at:7199,stop:2,count:1}},b:null};
+  onlyA.a.reinforcement.count=30-onlyA.a.fleet.reduce((a,b)=>a+b,0);
+  assert.deepEqual(unpack(share.encode(onlyA)),{v:2,...onlyA});
+  onlyA.a.reinforcement.count++;
+  assert.throws(()=>share.encode(onlyA),/invalidShare/);
+});
+
+test('rejects bad branch origins, different demand and invalid reinforcement',()=>{
+  const snapshot=sample();
+  const c={...snapshot.b,reinforcement:{at:1800,stop:1,count:3}};
+  const valid={...snapshot,c,cFrom:'b'};
+  for(const bad of [
+    {...valid,cFrom:'prompt'}, {...valid,b:null}, {...valid,cFrom:undefined}, {...valid,c:undefined},
+    {...valid,c:{...c,arrivalMinutes:46}},
+    ...[{at:7200},{at:-1},{stop:3},{count:0},{count:31},{count:'2'},{count:2.5}]
+      .map(update=>({...valid,c:{...c,reinforcement:{...c.reinforcement,...update}}}))
+  ]){
+    assert.throws(()=>share.encode(bad),/invalidShare/);
+    assert.throws(()=>share.decode(pack({v:2,...bad})),/invalidShare/);
+  }
+  const extra={...valid,c:{...c,reinforcement:{...c.reinforcement,prompt:'private'}}};
+  assert.throws(()=>share.decode(pack({v:2,...extra})),/invalidShare/);
+});
+
+test('preserves attraction scheduling and rejects different visitor demand in a branch',()=>{
+  const a={...engine.defaults,profile:'attraction',arrivalMinutes:30,dwellMinutes:60,closingMinutes:90,entryRate:35};
+  const c={...a,reinforcement:{at:1200,stop:0,count:2}};
+  const snapshot={city:'toronto',view:'3d',a,b:null,c,cFrom:'a'};
+  const own=share.decode(share.encode({...snapshot,c:null,cFrom:null}));
+  assert.deepEqual(own.a,a);
+  assert.deepEqual(share.decode(share.encode(snapshot)),snapshot);
+  for(const field of ['dwellMinutes','closingMinutes','entryRate']){
+    const bad={...snapshot,c:{...c,[field]:c[field]+1}};
+    assert.throws(()=>share.encode(bad),/invalidShare/);
+    assert.throws(()=>share.decode(pack({v:2,...bad})),/invalidShare/);
+  }
+  assert.throws(()=>share.encode({...own,a:{...a,dwellMinutes:'60'}}),/invalidShare/);
+  assert.throws(()=>share.encode({...own,a:{...a,dwellMinutes:91}}),/invalidShare/);
 });

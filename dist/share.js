@@ -5,14 +5,18 @@
 const CityShare = (() => {
   const engine=typeof module==='undefined'?CityEngine:require('./engine.js');
   const venues=typeof module==='undefined'?CityVenues:require('./venues.js');
-  const version=1;
+  const legacyVersion=1;
+  const currentVersion=2;
   const limit=8192;
   const timeLimit=7200;
   const hosted='https://tangenhao2006.github.io/citybranch/dist/';
   const required=['people','start','rain','metro','capacity','fleet'];
   const optional=['profile','arrivalMinutes','rainIntensity','rainPlan','railReopensAt','incident'];
+  const attraction=['dwellMinutes','closingMinutes','entryRate'];
+  const expansion=['reinforcement',...attraction];
   const header=['city','view','a','b'];
-  const demand=['people','start','profile','arrivalMinutes'];
+  const headersV2=[...header,'c','cFrom'];
+  const demand=['people','start','profile','arrivalMinutes',...attraction];
   const bad=()=>new Error('invalidShare');
   const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   const shape=(value,keys)=>record(value)&&Object.keys(value).every(k=>keys.includes(k));
@@ -20,14 +24,15 @@ const CityShare = (() => {
   const validTime=t=>Number.isInteger(t)&&t>=0&&t<timeLimit;
   const tokenFor=json=>btoa(json).replaceAll('+','-').replaceAll('/','_').replace(/=+$/u,'');
 
-  function cleanConfig(config,strict) {
+  function cleanConfig(config,strict,extended) {
+    const fields=extended?[...optional,...expansion]:optional;
     if(!record(config)||!required.every(k=>Object.hasOwn(config,k))||
-        (strict&&!shape(config,[...required,...optional]))) throw bad();
+        (strict&&!shape(config,[...required,...fields]))) throw bad();
     const out={};
     for(const key of required) out[key]=config[key];
     if(!Array.isArray(out.fleet)||out.fleet.length!==3) throw bad();
     out.fleet=[out.fleet[0],out.fleet[1],out.fleet[2]];
-    for(const key of optional){
+    for(const key of fields){
       if(Object.hasOwn(config,key)&&config[key]!==undefined) out[key]=config[key];
     }
     if(out.rainPlan!==undefined){
@@ -46,22 +51,49 @@ const CityShare = (() => {
           (end!==null&&(!Number.isInteger(end)||end<=at||end>timeLimit))) throw bad();
       out.incident={type,target,at,end};
     }
+    if(out.reinforcement!==undefined){
+      const addition=out.reinforcement, keys=['at','stop','count'];
+      if(!record(addition)||!keys.every(k=>Object.hasOwn(addition,k))||
+          (strict&&!exact(addition,keys))) throw bad();
+      const {at,stop,count}=addition;
+      if(!validTime(at)||![0,1,2].includes(stop)||!Number.isInteger(count)||count<1||count>30) throw bad();
+      out.reinforcement={at,stop,count};
+    }
+    // Arrival timing and visitor decisions affect the crowd generated in every branch.
+    if(attraction.some(key=>Object.hasOwn(out,key)&&!Number.isInteger(out[key]))||
+        (!extended&&out.profile==='attraction')) throw bad();
     return engine.validate(out);
   }
 
-  function clean(snapshot,strict=false) {
+  function clean(snapshot,strict=false,extended=true) {
     if(!record(snapshot)||!header.every(k=>Object.hasOwn(snapshot,k))||
-        (strict&&!exact(snapshot,header))) throw bad();
+        (strict&&!shape(snapshot,extended?headersV2:header))) throw bad();
     const {city,view}=snapshot;
     if(typeof city!=='string'||!Object.hasOwn(venues.all,city)||!['2d','3d'].includes(view)) throw bad();
-    const a=cleanConfig(snapshot.a,strict), b=snapshot.b===null?null:cleanConfig(snapshot.b,strict);
+    const a=cleanConfig(snapshot.a,strict,extended);
+    const b=snapshot.b===null?null:cleanConfig(snapshot.b,strict,extended);
+    const out={city,view,a,b};
     if(b&&demand.some(key=>a[key]!==b[key])) throw bad();
-    return {city,view,a,b};
+    if(extended&&Object.hasOwn(snapshot,'c')&&snapshot.c!=null){
+      const c=cleanConfig(snapshot.c,strict,extended);
+      const cFrom=snapshot.cFrom;
+      if(!Object.hasOwn(snapshot,'cFrom')||!(cFrom==='a'||(cFrom==='b'&&b))||
+          demand.some(key=>a[key]!==c[key])) throw bad();
+      out.c=c;
+      out.cFrom=cFrom;
+    } else if(extended&&((strict&&(Object.hasOwn(snapshot,'c')||Object.hasOwn(snapshot,'cFrom')))||
+        (Object.hasOwn(snapshot,'cFrom')&&snapshot.cFrom!=null))){
+      throw bad();
+    }
+    return out;
   }
 
   function encode(snapshot) {
     try {
-      const token=tokenFor(JSON.stringify({v:version,...clean(snapshot)}));
+      const payload=clean(snapshot);
+      const extended=Boolean(payload.c)||[payload.a,payload.b].some(config=>config&&
+        (config.profile==='attraction'||expansion.some(key=>Object.hasOwn(config,key))));
+      const token=tokenFor(JSON.stringify({v:extended?currentVersion:legacyVersion,...payload}));
       if(token.length>limit) throw bad();
       return token;
     } catch {
@@ -75,9 +107,10 @@ const CityShare = (() => {
       const json=atob(token.replaceAll('-','+').replaceAll('_','/'));
       if(tokenFor(json)!==token) throw bad();
       const data=JSON.parse(json);
-      if(!exact(data,['v',...header])||data.v!==version) throw bad();
-      const {city,view,a,b}=data;
-      return clean({city,view,a,b},true);
+      if(!record(data)||!Object.hasOwn(data,'v')) throw bad();
+      const {v,...payload}=data;
+      if(v!==legacyVersion&&v!==currentVersion) throw bad();
+      return clean(payload,true,v===currentVersion);
     } catch {
       throw bad();
     }

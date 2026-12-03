@@ -199,10 +199,13 @@ class CityMap {
     const queues=[0,0,0,0];
     const sample=Math.max(1,Math.ceil(run.agents.length/760));
     for(const p of run.agents){
-      if(p.id%sample || p.start>time || (p.boarded!==null && p.boarded<=time)) continue;
+      if(p.id%sample || (p.boarded!==null && p.boarded<=time)) continue;
+      const visiting=CityEngine.visitorPosition(this.venue,p,time);
+      if(p.start>time && !visiting) continue;
       const end=this.venue.stopPoints[p.stop];
       let x,y;
-      if(time>=p.arrival){
+      if(visiting) [x,y]=visiting;
+      else if(time>=p.arrival){
         const row=queues[p.stop]++;
         x=end[0]-9-(row%12)*3.6; y=end[1]+10+Math.floor(row/12)*3.4;
       } else {
@@ -211,12 +214,15 @@ class CityMap {
         x+=((p.id%13)-6)*.85; y+=((p.jitter%11)-5)*.9;
       }
       const [sx,sy]=this.project(x,y,2);
-      ctx.fillStyle=CityMap.colors[p.stop];ctx.globalAlpha=.87;
+      ctx.fillStyle=visiting?{inbound:'#90d8fc',waiting:'#ffd281',inside:'#9bd2fc'}[visiting[2]]:CityMap.colors[p.stop];
+      ctx.globalAlpha=visiting?.[2]==='inside'?.65:.87;
       ctx.beginPath();ctx.arc(sx,sy,Math.max(1.1,this.scale*2.55),0,Math.PI*2);ctx.fill();
     }
     ctx.globalAlpha=1;
     run.buses.forEach(bus=>{
-      const [x,y,dx,dy]=CityEngine.busPosition(run,bus,time);
+      const position=CityEngine.busPosition(run,bus,time);
+      if(!position) return;
+      const [x,y,dx,dy]=position;
       const [sx,sy]=this.project(x,y,4),[tx,ty]=this.project(x+dx,y+dy,4);
       ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.atan2(ty-sy,tx-sx));
       const width=Math.max(10,this.scale*17);

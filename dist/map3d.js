@@ -426,7 +426,9 @@ void main() {
         objects.path(this.venue.shuttles[selected].points,4.1,2.2,color);
       }
       for(const bus of run.buses){
-        const [x,y,dx,dy]=CityEngine.busPosition(run,bus,time),a=Math.atan2(dy,dx);
+        const position=CityEngine.busPosition(run,bus,time);
+        if(!position) continue;
+        const [x,y,dx,dy]=position,a=Math.atan2(dy,dx);
         objects.box(x,y,2,24,9,7,rgb('#60d5b7'),a);
         objects.box(x+7*Math.cos(a),y+7*Math.sin(a),9,6,7.9,1,rgb('#c5f5de'),a);
       }
@@ -444,18 +446,21 @@ void main() {
       this.drawMesh(objects,'triangles');
 
       const crowd=new Mesh(), rows=[0,0,0,0], sample=Math.max(1,Math.ceil(run.agents.length/850));
-      const colors=palette.map(rgb);
+      const colors=palette.map(rgb), visitors={inbound:rgb('#90d8fc'),waiting:rgb('#ffd281'),inside:rgb('#9bd2fc')};
       for(const person of run.agents){
-        if(person.id%sample || person.start>time || (person.boarded!==null && person.boarded<=time)) continue;
+        if(person.id%sample || (person.boarded!==null && person.boarded<=time)) continue;
+        const visiting=CityEngine.visitorPosition(this.venue,person,time);
+        if(person.start>time && !visiting) continue;
         let x,y;
-        if(time>=person.arrival){
+        if(visiting) [x,y]=visiting;
+        else if(time>=person.arrival){
           const row=rows[person.stop]++, [a,b]=this.venue.stopPoints[person.stop];
           x=a-9-(row%12)*3.6;y=b+11+Math.floor(row/12)*3.4;
         } else{
           [x,y]=routeAt(person.route,run.weather.progress(person.start,person.arrival,time));
           x+=(person.id%13-6)*.85;y+=(person.jitter%11-5)*.9;
         }
-        crowd.vertex([x,y,6.5],colors[person.stop]);
+        crowd.vertex([x,y,6.5],visiting?visitors[visiting[2]]:colors[person.stop]);
       }
       this.drawMesh(crowd,'points',1,true);
       const level=run.weather.at(time);

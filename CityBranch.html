@@ -148,6 +148,24 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 .peak-buttons button[aria-pressed=true]{background:#234346;border-color:#79c9b5;color:#e2fff3}
 #share-fallback:not([hidden]){display:grid;gap:4px;color:var(--muted);font-size:12px;margin-top:6px}
 #share-url{width:100%;min-width:0;font:12px ui-monospace,monospace}
+
+/* Branch checkpoints and the three-up simulation share one clock. */
+.branch-panel{margin:12px 0;padding:13px 15px;border:1px solid #36465b;background:#131f2e;border-radius:12px}
+.branch-head,.branch-actions,#branch-form{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.branch-head{justify-content:space-between;margin-bottom:9px}
+.branch-head h2{font-size:16px;margin:0 0 4px}
+.branch-head p,#branch-output{font-size:13px;color:var(--muted);margin:0}
+#branch-form input{flex:1 1 240px;min-width:0;padding:9px 11px;color:var(--ink);background:#0b121b;border:1px solid #405369;border-radius:7px}
+#branch-output:not(:empty){margin:8px 0;color:#d8e7f3}
+#branch-output.error{color:#ffb1a4}
+.branch-panel [hidden],.visitor-status[hidden],.reinforcement-badge[hidden]{display:none}
+.maps .map-card.fork .map-badge{border-color:#a090e4;color:#e2d5ff}
+.reinforcement-badge{position:absolute;bottom:8px;inset-inline-end:8px;max-width:85%;padding:4px 6px;background:#251e3eef;color:#e6d7ff;border:1px solid #9b88dd;border-radius:5px;font-size:11px;pointer-events:none}
+.visitor-status{padding:8px 10px;color:#b9e7fc;background:#132835;border-top:1px solid #325263;font-size:12px}
+.metric .triple-values{font-size:clamp(12px,1.4vw,17px);display:grid;gap:4px}
+.metric .triple-values bdi{white-space:normal}
+@media(min-width:1040px){.maps.compare.triple{grid-template-columns:repeat(3,minmax(0,1fr))}.triple .map-viewport{aspect-ratio:1.2}.triple .queue{padding-inline:6px}}
+@media(min-width:571px) and (max-width:1039px){.triple .map-card.fork{grid-column:1/-1}.triple .map-card.fork .map-viewport{aspect-ratio:2.4}}
 </style>
 </head>
 <body>
@@ -209,6 +227,23 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 <textarea id="intervention" rows="2" maxlength="240" dir="auto" required></textarea>
 <button class="secondary" type="submit"><span aria-hidden="true">◈</span> <span class="button-label" data-copy="compare"></span></button>
 </form>
+</section>
+<section class="branch-panel" aria-labelledby="branch-heading">
+  <div class="branch-head">
+    <div><h2 id="branch-heading" data-copy="branchTitle"></h2><p data-copy="branchHint"></p></div>
+    <button id="branch-example" type="button" class="ghost" data-copy="branchTry"></button>
+  </div>
+  <form id="branch-form">
+    <label class="sr-only" for="branch-command" data-copy="branchTitle"></label>
+    <input id="branch-command" type="text" dir="auto" maxlength="180" required aria-describedby="branch-output">
+    <button class="secondary" type="submit" data-copy="branchPreview"></button>
+  </form>
+  <p id="branch-output" role="status" aria-live="polite"></p>
+  <div class="branch-actions">
+    <button id="branch-apply" type="button" class="primary" data-copy="branchApply" hidden></button>
+    <button id="branch-remove" type="button" class="ghost" data-copy="branchRemove" hidden></button>
+    <button id="branch-jump" type="button" class="ghost" data-copy="branchJump" hidden></button>
+  </div>
 </section>
 <div class="profile-cases" id="profile-cases" hidden>
   <strong data-copy="profileCases"></strong>
@@ -297,7 +332,7 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 <output id="clock" for="timeline">22:00:00</output>
 <input id="timeline" type="range" min="0" max="1" value="0" data-aria="timeline">
 <span class="elapsed" id="elapsed"></span>
-<label class="speed"><span class="sr-only" data-copy="speed"></span><select id="speed"><option value="6">6×</option><option value="12">12×</option><option value="30" selected>30×</option><option value="60">60×</option><option value="120">120×</option></select></label>
+<label class="speed"><span class="sr-only" data-copy="speed"></span><select id="speed"><option value="6">6×</option><option value="12">12×</option><option value="30" selected>30×</option><option value="60">60×</option><option value="120">120×</option><option value="240">240×</option></select></label>
 </div>
 </section>
 <section class="results" data-aria="results">
@@ -498,6 +533,56 @@ const CityVenues = (() => {
     return compile({id,siteName,siteZh,railName,railZh,source,nodes,roads:roadPaths,pedestrianLinks:paths,stops,
       stage:[cx,cy],exits:['westExit','southExit','eastExit'],rail:'rail',landmarks,accent,parks,water});
   }
+  // A purpose-built, fictional attraction district inspired by the
+  // Toronto waterfront. It is not a georeferenced or operating attraction.
+  function waterfrontAttraction(){
+    const nodes={
+      nw:[-448,-265], n:[55,-248], ne:[420,-244],
+      w:[-426,125], main:[-260,123], turn:[25,130], east:[370,111],
+      sw:[-410,279], dock:[20,275], se:[428,261], rail:[-397,-304],
+      gate:[-209,67], gallery:[-35,-36], court:[38,68], grove:[133,94],
+      westExit:[-159,66], eastExit:[174,59], northExit:[48,-145],
+      westApproach:[-366,179], boardwalk:[-84,220], northApproach:[-280,-170]
+    };
+    const roads=[
+      {name:'North Service Road',nodes:['nw','n','ne'],label:[38,-284]},
+      {name:'Garden Street',nodes:['w','main','turn','east'],label:[53,151]},
+      {name:'Designated east service route',nodes:['ne','east','se']},
+      {name:'Marina Loop',nodes:['sw','dock','se'],label:[188,295]},
+      {name:'West access',nodes:['nw','w','sw']},
+      {name:'Central shuttle road',nodes:['n','turn']},
+      {name:'Approach to Marina Loop',nodes:['turn','dock']}
+    ];
+    const pedestrianLinks=[
+      ['rail','nw'],['main','gate','westExit','gallery','northExit','n'],
+      ['gallery','court','grove','eastExit','east'],['westExit','court','turn'],
+      ['gate','westApproach','w'],['gate','boardwalk','dock'],['gate','northApproach','nw']
+    ];
+    const stops=[
+      {id:'main',node:'main',loop:['main','turn','dock','sw','w','main']},
+      {id:'east',node:'east',loop:['east','ne','n','turn','east']},
+      {id:'north',node:'n',loop:['n','nw','w','main','turn','n']}
+    ];
+    const rail='rail', exits=['westExit','eastExit','northExit'];
+    const landmarks=[
+      {name:'Ticket Pavilion',center:nodes.gate,size:[45,29],height:12,kind:'gate',label:[-222,91]},
+      {name:'Lakefront Gallery',center:[-18,-58],size:[173,90],height:33,kind:'hall',label:[-41,-77]},
+      {name:'Waterfront Garden',center:[150,76],size:[112,92],height:1,kind:'green',label:[121,25]},
+      {name:'Marina Boardwalk',center:[4,235],size:[165,23],height:1,kind:'green',label:[8,217]},
+      {name:'Waterfront Station (model)',center:nodes.rail,size:[90,39],height:12,kind:'rail',label:[-388,-324]}
+    ];
+    return compile({
+      id:'toronto-attraction',siteName:'Lakefront Discovery District (fictional)',siteZh:'湖畔探索景区（虚构）',
+      railName:'Waterfront Station (model)',railZh:'湖畔站（模型）',source:null,synthetic:true,
+      nodes,roads,pedestrianLinks,stops,stage:nodes.gallery,exits,rail,landmarks,accent:'#76c4ae',
+      parks:[[93,45,125,62],[-19,174,101,36],[-297,-149,102,83]],
+      water:{points:[[-618,323],[-391,325],[-65,313],[438,302],[594,290],[640,430],[-630,430]],label:[388,369],name:'Modeled harbour'},
+      attractionEntrance:nodes.gate,
+      attractionApproaches:[nodes.westApproach,nodes.boardwalk,nodes.northApproach],
+      attractionDwell:[nodes.gallery,nodes.court,nodes.grove]
+    });
+  }
+  const attractions=Object.freeze({toronto:waterfrontAttraction()});
   const all={
     toronto,
     beijing:stadium('beijing','National Stadium (Bird’s Nest)','国家体育场（鸟巢）','Olympic Sports Center',
@@ -575,7 +660,7 @@ const CityVenues = (() => {
         parks:[[-350,148,139,88],[-207,-207,105,62],[167,104,106,71]],accent:'#c19e7d'
       })
   };
-  return {all,name};
+  return {all,name,attractions};
 })();
 if (typeof module !== 'undefined') module.exports=CityVenues;
 </script>
@@ -804,6 +889,87 @@ if (typeof module !== 'undefined') module.exports=CityRainInput;
 <script>
 'use strict';
 
+// A synthetic visit: arrivals are staggered, admissions are FIFO and
+// rate-limited, and lingering guests head for exits at closing.
+const CityAttraction=(()=>{
+  const defaults=Object.freeze({arrivalMinutes:38,dwellMinutes:27,closingMinutes:60,entryRate:35});
+  const spans=[[0,.20,.17],[.20,.48,.34],[.48,.76,.30],[.76,1,.19]];
+  const clampInt=(value,min,max,fallback)=>Number.isInteger(value)&&value>=min&&value<=max?value:fallback;
+  const generator=seed=>{
+    let s=seed>>>0;
+    return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/2**32);
+  };
+  function choose(u,weights){
+    for(let i=0;i<weights.length;i++){u-=weights[i];if(u<0)return i;}
+    return weights.length-1;
+  }
+  function schedule(count,arrivalMinutes,seed=20271209,options={}){
+    const rng=generator(seed);
+    const arrivalWindow=clampInt(arrivalMinutes,5,90,defaults.arrivalMinutes)*60;
+    const dwell=clampInt(options.dwellMinutes,5,90,defaults.dwellMinutes)*60;
+    const closesAt=clampInt(options.closingMinutes,10,110,defaults.closingMinutes)*60;
+    const gap=60/clampInt(options.entryRate,1,250,defaults.entryRate);
+    const arrivals=Array.from({length:count},(_,id)=>{
+      const [lo,hi]=spans[choose(rng(),[.17,.34,.30,.19])];
+      const entry=Math.floor(arrivalWindow*(lo+(hi-lo)*rng()));
+      const visit=choose(rng(),[.24,.56,.20]);
+      // Varied visits from a quick stop to a more leisurely visit. All
+      // visitors keep their own draw if the site or transport plan changes.
+      const scale=[[.32,.70],[.66,1.37],[1.20,1.99]][visit];
+      const wanted=Math.max(60,Math.round(dwell*(scale[0]+(scale[1]-scale[0])*rng())));
+      const exitDraw=rng(), releaseDraw=rng(), approach=choose(rng(),[.50,.28,.22]);
+      const spot=choose(rng(),visit===0?[.53,.31,.16]:[.36,.37,.27]);
+      return {id,entry,wanted,exitDraw,releaseDraw,approach,spot};
+    }).sort((a,b)=>a.entry-b.entry||a.id-b.id);
+    let nextSlot=0;
+    for(const v of arrivals){
+      const slot=Math.max(nextSlot,v.entry);
+      v.admitted=Math.ceil(slot)<closesAt?Math.ceil(slot):null;
+      if(v.admitted!==null)nextSlot=slot+gap;
+      const intended=v.admitted===null?null:v.admitted+v.wanted;
+      v.forced=intended!==null && intended>=closesAt;
+      // A closing-time release includes movement out of the galleries and
+      // garden. It bunches strongly but not at one mathematically exact tick.
+      v.start=v.admitted===null?Math.max(v.entry,closesAt):
+        v.forced?closesAt+Math.floor(100*v.releaseDraw*v.releaseDraw):intended;
+      v.exit=v.admitted===null?0:choose(v.exitDraw,v.forced?[.56,.28,.16]:[.39,.35,.26]);
+      v.railShare=.32;
+      delete v.wanted;delete v.exitDraw;delete v.releaseDraw;
+    }
+    return arrivals.sort((a,b)=>a.id-b.id);
+  }
+  function snapshot(agents,time){
+    let arrived=0,admitted=0,inside=0,departed=0,waiting=0,turnedAway=0,closingDepartures=0;
+    for(const p of agents){
+      if(!Number.isInteger(p.entry)||p.entry>time)continue;
+      arrived++;
+      if(Number.isInteger(p.admitted)&&p.admitted<=time){
+        admitted++;
+        if(p.start>time)inside++;
+        else{departed++;if(p.forced)closingDepartures++;}
+      }else if(p.admitted===null&&p.start<=time)turnedAway++;
+      else waiting++;
+    }
+    return {arrived,admitted,inside,departed,waiting,turnedAway,closingDepartures};
+  }
+  function timeline(config,{seed=20271209}={}){
+    const visitors=schedule(config.people,config.arrivalMinutes,seed,config);
+    const closesAt=clampInt(config.closingMinutes,10,110,defaults.closingMinutes)*60;
+    const events=visitors.filter(v=>v.admitted!==null).flatMap(v=>[[v.admitted,1],[v.start,-1]]);
+    events.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    let occupancy=0,occupancyPeak=0;
+    for(const [,change] of events){occupancy+=change;occupancyPeak=Math.max(occupancyPeak,occupancy);}
+    const end=snapshot(visitors,Infinity);
+    return {visitors,closesAt,occupancyPeak,admitted:end.admitted,turnedAway:end.turnedAway,
+      closingDepartures:end.closingDepartures,snapshot:t=>snapshot(visitors,t),occupancyAt:t=>snapshot(visitors,t).inside};
+  }
+  return {defaults,schedule,snapshot,timeline};
+})();
+if(typeof module!=='undefined') module.exports=CityAttraction;
+</script>
+<script>
+'use strict';
+
 // Hypothetical crowd-flow templates, not measured event or transit data.
 // The simulation supplies a seeded RNG and still computes actual local routes.
 const CityScenarios = (() => {
@@ -819,20 +985,29 @@ const CityScenarios = (() => {
       beats:[[0,.12,.23,[.43,.14,.43]],[.12,.39,.50,[.44,.16,.40]],[.39,.68,.20,[.45,.21,.34]],[.68,1,.07,[.38,.28,.34]]]},
     other: {minutes:25,people:500,start:at(19,0),rain:false,metro:true,fleet:[3,2,2],rail:.25,
       beats:[[0,.25,.24,[.39,.33,.28]],[.25,.5,.28,[.36,.33,.31]],[.5,.75,.26,[.33,.34,.33]],[.75,1,.22,[.32,.31,.37]]]},
-    commute: {minutes:45,people:1500,start:at(17,30),rain:false,metro:false,fleet:[5,4,4],rail:.59}
+    commute: {minutes:45,people:1500,start:at(17,30),rain:false,metro:false,fleet:[5,4,4],rail:.59},
+    attraction: {minutes:38,people:620,start:at(16,0),rain:false,metro:true,fleet:[2,2,2],rail:.32,
+      dwellMinutes:27,closingMinutes:60,entryRate:35}
   });
 
   function has(id){return typeof id==='string' && Object.hasOwn(profiles,id);}
   function valid(config) {
     if(!config || typeof config!=='object') return false;
     const {profile,arrivalMinutes}=config;
+    const properties=[['dwellMinutes',5,90],['closingMinutes',10,110],['entryRate',1,250]];
     return (profile===undefined || has(profile)) &&
-      (arrivalMinutes===undefined || (Number.isInteger(arrivalMinutes)&&arrivalMinutes>=5&&arrivalMinutes<=90));
+      (arrivalMinutes===undefined || (Number.isInteger(arrivalMinutes)&&arrivalMinutes>=5&&arrivalMinutes<=90)) &&
+      properties.every(([key,min,max])=>config[key]===undefined ||
+        (profile==='attraction'&&Number.isInteger(config[key])&&config[key]>=min&&config[key]<=max));
   }
   function inputs(id){
     if(!has(id)) return null;
     const {minutes,people,start,rain,metro,fleet}=profiles[id];
-    return {profile:id,arrivalMinutes:minutes,people,start,rain,metro,fleet:[...fleet]};
+    const out={profile:id,arrivalMinutes:minutes,people,start,rain,metro,fleet:[...fleet]};
+    if(id==='attraction'){
+      for(const key of ['dwellMinutes','closingMinutes','entryRate'])out[key]=profiles[id][key];
+    }
+    return out;
   }
   function pick(weights,u){
     for(let i=0;i<weights.length-1;i++){u-=weights[i];if(u<0)return i;}
@@ -873,13 +1048,14 @@ const CityScenarios = (() => {
       const origin=start<40?[.60,.24,.16]:start<seconds*.53?[.48,.32,.20]:[.42,.32,.26];
       return {start,exit:pick(origin,random()),railShare:p.rail};
     }
-    const beats=p.beats;
+    const beats=p.beats || profiles.other.beats;
     const [from,to,,origin]=beats[pick(beats.map(beat=>beat[2]),random())];
     const start=Math.floor(seconds*(from+(to-from)*random()));
     return {start,exit:pick(origin,random()),railShare:p.rail};
   }
 
   const kinds={
+    attraction:/(?:景[点點]|景[区區]|[参參][观觀](?:景[点點]|博物[馆館]|美[术術][馆館]|[动動]物[园園]|公[园園]|水族[馆館])|博物[馆館]|美[术術][馆館]|[动動]物[园園]|游[乐樂][园園]|水族[馆館])|\b(?:tourist attraction|museum visit|visitors? (?:to|at) (?:the )?(?:museum|zoo|aquarium)|aquarium|theme park|zoo|attraction touristique|visite du musée|parque temático|museo turístico|atracción turística)\b|музей|туристическ\p{L}+\s+достопримечательност|متحف|حديقة\s+الحيوانات/iu,
     festival:/(?:音乐节|音樂節|艺术节|藝術節|文化节|文化節)|\b(?:music\s+festival|festival|festivales)\b|фестивал[ьяюеий]|مهرجان/iu,
     concert:/(?:演唱会|演唱會|音乐会|音樂會|演奏会|演奏會)|\b(?:concerts?|concertos?|conciertos?|recital)\b|концерт|حفلة\s+موسيقية|حفل\s+غنائي/iu,
     gala:/(?:晚会|晚會|晚间演出|晚間演出|晚宴|慈善晚会|慈善晚會|颁奖典礼|頒獎典禮|庆典|慶典|庆功宴|慶功宴|酒会|酒會)|\b(?:gala|banquets?|award\s+(?:ceremony|show)|evening\s+show|formal\s+dinner|banquete|cena\s+formal|soirée\s+de\s+gala)\b|гала|банкет|حفل\s+(?:عشاء|رسمي|خيري)/iu,
@@ -890,7 +1066,7 @@ const CityScenarios = (() => {
   const outage=/(?:停运|停運|中断|中斷|故障|关闭|關閉|延误|延誤)|\b(?:outage|breakdown|disruption|closed|closure|suspended|stoppage|delay(?:ed|s)?|interruption|fermé(?:e)?|ferm[ée]ture|cerrad[oa]|cierre|suspensión|retraso)\b|закрыт|останов|перебо|задерж|توقف|تعطل|إغلاق|تأخير/iu;
   function detect(text){
     const s=String(text).normalize('NFKC');
-    const event=['festival','concert','gala','sports'].find(id=>kinds[id].test(s));
+    const event=['festival','concert','gala','sports','attraction'].find(id=>kinds[id].test(s));
     if(commute.test(s) && (!event || outage.test(s))) return 'commute';
     if(event) return event;
     // Exhibition GO / Exhibition Place is a proper name, not an expo.
@@ -1185,6 +1361,7 @@ const CityEngine = (() => {
   const rain=typeof module === 'undefined' ? CityRain : require('./rain.js');
   const scenarios=typeof module === 'undefined' ? CityScenarios : require('./scenarios.js');
   const disruptions=typeof module === 'undefined' ? CityIncident : require('./incident.js');
+  const attraction=typeof module === 'undefined' ? CityAttraction : require('./attraction.js');
   const stations=venue.stops;
   const walkSpeed=1.34;
   const shuttleSpeed=8.3;
@@ -1214,13 +1391,23 @@ const CityEngine = (() => {
     return total + digit;
   }
   const match = (text, pattern) => text.match(new RegExp(pattern.replaceAll('{n}', '(' + quantity + ')'), 'iu'));
+  function validReinforcement(value,fleet) {
+    if(value===undefined) return true;
+    return value && Number.isInteger(value.at) && value.at>=0 && value.at<limit &&
+      Number.isInteger(value.stop) && value.stop>=0 && value.stop<3 && Number.isInteger(value.count) &&
+      value.count>=1 && value.count+fleet.reduce((a,b)=>a+b,0)<=30;
+  }
+  function fleetAt(config,stop,time) {
+    const add=config.reinforcement;
+    return config.fleet[stop]+(add?.stop===stop && time>=add.at ? add.count : 0);
+  }
   function validate(config) {
     if (!config || !Array.isArray(config.fleet)) throw new InputError('range');
     const integers = [config.people, config.start, config.capacity, ...config.fleet];
     if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
         config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
         config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
-        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config) || !scenarios.valid(config) || !disruptions.valid(config.incident) ||
+        !validReinforcement(config.reinforcement,config.fleet) || typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config) || !scenarios.valid(config) || !disruptions.valid(config.incident) ||
         (config.profile==='commute' && config.incident?.type==='exit') ||
         (config.railReopensAt!==undefined && (!Number.isInteger(config.railReopensAt) ||
           config.railReopensAt<0 || config.railReopensAt>=limit))) {
@@ -1232,7 +1419,7 @@ const CityEngine = (() => {
     text = text.toLowerCase().normalize('NFKC');
     const config = {...base, fleet:[...base.fleet]};
     let matched = false, totalAdd = 0;
-    const people = match(text, '{n}\\s*(?:名?\\s*(?:人|观众)|people|attendees)');
+    const people = match(text, '{n}\\s*(?:名?\\s*(?:人|观众|游客)|people|attendees|visitors)');
     const capacity = match(text, '{n}\\s*(?:个?\\s*(?:座位|座)|seats?)');
     const clock = text.match(/(?:(晚上|下午|早上|上午)\s*)?(\d{1,2})\s*(?::\s*(\d{2})|点\s*(\d{1,2})?\s*(?:分)?|(?=\s*(?:pm|am)\b))\s*(pm|am)?/i);
     if (kind === 'scenario' && people) {config.people = number(people[1]); matched = true;}
@@ -1317,6 +1504,12 @@ const CityEngine = (() => {
     (config.railReopensAt!==undefined && when>=config.railReopensAt);
   function population(count,site=venue,config=defaults) {
     const rng=random(20271209), walks=walksFor(site,config);
+    if(config.profile==='attraction'){
+      return attraction.schedule(count,config.arrivalMinutes,20271209,config).map(visitor=>{
+        const jitter=Math.floor(rng()*20), metro=rng()<visitor.railShare, choice=rng();
+        return {...visitor,stop:selectStop(walks,visitor.exit,choice),metro,jitter,choice};
+      });
+    }
     if(config.profile) {
       return Array.from({length:count},(_,id)=>{
         const point=scenarios.sample(config.profile,config.arrivalMinutes,rng);
@@ -1370,13 +1563,15 @@ const CityEngine = (() => {
       const baseDrive=Math.max(1,Math.round(dryDrive*(1+.46*weather.at(-1))));
       const loop=baseDrive+turnaround;
       const count=config.fleet[i];
-      return Array.from({length:count},(_,j)=>{
-        const bus={stop:i,route,trips:[]};
+      const add=config.reinforcement?.stop===i?config.reinforcement:null;
+      return Array.from({length:count+(add?.count??0)},(_,j)=>{
+        const activates=j<count ? undefined : add.at+Math.round((j-count)*loop/add.count);
+        const bus={stop:i,route,trips:[],activates};
         const nominal=Math.round(baseDrive/2)+Math.round(j*loop/count);
-        let start=nominal-baseDrive;
+        let start=activates ?? nominal-baseDrive;
         // The lead buses are already on their first circuit when the clock
         // begins. Preserve the old rounded dry duration for that approach.
-        let expectedDry=baseDrive/(1+.46*weather.at(-1));
+        let expectedDry=activates===undefined?baseDrive/(1+.46*weather.at(-1)):dryDrive;
         while(start<=limit){
           const plan=edge ? disruptions.drive(site,incident,i,start,expectedDry,weather) : null;
           const arrive=Math.max(start+1,Math.round(plan?.arrive ?? weather.advance(start,expectedDry)));
@@ -1395,6 +1590,7 @@ const CityEngine = (() => {
     });
     const railTail=config.railReopensAt===undefined ? 0 : Math.min(limit,config.railReopensAt+120);
     const eventTail=incident ? Math.min(limit,(incident.end ?? incident.at)+120) : 0;
+    const reinforcementTail=config.reinforcement ? Math.min(limit,config.reinforcement.at+120) : 0;
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
     const frames=summaryOnly?null:[];
@@ -1428,8 +1624,8 @@ const CityEngine = (() => {
       if(frames) frames.push({queues, boarded:boardTotal, metro:metroTotal});
       peakTotal=Math.max(peakTotal,queues[0]+queues[1]+queues[2]);
       duration=t;
-      if (t>=Math.max(finalArrival,summaryOnly?0:Math.max(weather.end,railTail,eventTail)) && (boardTotal+metroTotal===agents.length ||
-          waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
+      if (t>=Math.max(finalArrival,summaryOnly?0:Math.max(weather.end,railTail,eventTail,reinforcementTail)) && (boardTotal+metroTotal===agents.length ||
+          waiting.every((line,i)=>!line.length || (config.fleet[i]===0 && config.reinforcement?.stop!==i)))) break;
     }
     const demand=arrivals.map(list=>list.length);
     const arrivalDistances=arrivals.map(list=>list.length
@@ -1444,12 +1640,30 @@ const CityEngine = (() => {
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
       peakTotal,maxWait};
   }
+  function visitorPosition(site,p,time) {
+    if(!site.attractionEntrance || p.entry===undefined || time>=p.start || time<p.entry-85) return null;
+    const [gx,gy]=site.attractionEntrance;
+    const dx=(p.id%19-9)*2.2,dy=(Math.floor(p.id/19)%13-6)*2.1;
+    if(time<p.entry){
+      const from=site.attractionApproaches[p.approach];
+      const f=(time-p.entry+85)/85;
+      return [from[0]+(gx-from[0])*f+dx*.35,from[1]+(gy-from[1])*f+dy*.35,'inbound'];
+    }
+    if(p.admitted===null || time<p.admitted) return [gx+dx,gy+dy,'waiting'];
+    const to=site.attractionDwell[p.spot];
+    const exit=site.nodes[site.exits[p.exit]];
+    const motion=40;
+    const f=Math.min(1,(time-p.admitted)/motion),g=Math.max(0,1-(p.start-time)/motion);
+    const x=gx+(to[0]+dx-gx)*f, y=gy+(to[1]+dy-gy)*f;
+    return [x+(exit[0]-x)*g,y+(exit[1]-y)*g,'inside'];
+  }
   function nextBus(run,index,time) {
     const times=run.buses.filter(bus=>bus.stop===index).map(bus=>bus.trips.find(trip=>trip.arrive>=time)?.arrive)
       .filter(t=>Number.isFinite(t)&&t<=limit);
     return times.length ? Math.min(...times) : null;
   }
   function busPosition(run,bus,time) {
+    if(bus.activates!==undefined && time<bus.activates) return null;
     const trip=bus.trips.find(leg=>leg.arrive>time);
     if(trip?.segments?.length){
       const path=trip.segments;
@@ -1468,7 +1682,7 @@ const CityEngine = (() => {
     }
     return [...points.at(-1),1,0];
   }
-  return {stations, defaults, InputError, parse,validate,population,simulate,nextBus,railOpen,busPosition};
+  return {stations, defaults, InputError, parse,validate,population,simulate,nextBus,railOpen,busPosition,fleetAt,visitorPosition};
 })();
 if (typeof module !== 'undefined') module.exports=CityEngine;
 </script>
@@ -1536,14 +1750,18 @@ if (typeof module !== 'undefined') module.exports=CityEngine;
 const CityShare = (() => {
   const engine=typeof module==='undefined'?CityEngine:require('./engine.js');
   const venues=typeof module==='undefined'?CityVenues:require('./venues.js');
-  const version=1;
+  const legacyVersion=1;
+  const currentVersion=2;
   const limit=8192;
   const timeLimit=7200;
   const hosted='https://tangenhao2006.github.io/citybranch/dist/';
   const required=['people','start','rain','metro','capacity','fleet'];
   const optional=['profile','arrivalMinutes','rainIntensity','rainPlan','railReopensAt','incident'];
+  const attraction=['dwellMinutes','closingMinutes','entryRate'];
+  const expansion=['reinforcement',...attraction];
   const header=['city','view','a','b'];
-  const demand=['people','start','profile','arrivalMinutes'];
+  const headersV2=[...header,'c','cFrom'];
+  const demand=['people','start','profile','arrivalMinutes',...attraction];
   const bad=()=>new Error('invalidShare');
   const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   const shape=(value,keys)=>record(value)&&Object.keys(value).every(k=>keys.includes(k));
@@ -1551,14 +1769,15 @@ const CityShare = (() => {
   const validTime=t=>Number.isInteger(t)&&t>=0&&t<timeLimit;
   const tokenFor=json=>btoa(json).replaceAll('+','-').replaceAll('/','_').replace(/=+$/u,'');
 
-  function cleanConfig(config,strict) {
+  function cleanConfig(config,strict,extended) {
+    const fields=extended?[...optional,...expansion]:optional;
     if(!record(config)||!required.every(k=>Object.hasOwn(config,k))||
-        (strict&&!shape(config,[...required,...optional]))) throw bad();
+        (strict&&!shape(config,[...required,...fields]))) throw bad();
     const out={};
     for(const key of required) out[key]=config[key];
     if(!Array.isArray(out.fleet)||out.fleet.length!==3) throw bad();
     out.fleet=[out.fleet[0],out.fleet[1],out.fleet[2]];
-    for(const key of optional){
+    for(const key of fields){
       if(Object.hasOwn(config,key)&&config[key]!==undefined) out[key]=config[key];
     }
     if(out.rainPlan!==undefined){
@@ -1577,22 +1796,49 @@ const CityShare = (() => {
           (end!==null&&(!Number.isInteger(end)||end<=at||end>timeLimit))) throw bad();
       out.incident={type,target,at,end};
     }
+    if(out.reinforcement!==undefined){
+      const addition=out.reinforcement, keys=['at','stop','count'];
+      if(!record(addition)||!keys.every(k=>Object.hasOwn(addition,k))||
+          (strict&&!exact(addition,keys))) throw bad();
+      const {at,stop,count}=addition;
+      if(!validTime(at)||![0,1,2].includes(stop)||!Number.isInteger(count)||count<1||count>30) throw bad();
+      out.reinforcement={at,stop,count};
+    }
+    // Arrival timing and visitor decisions affect the crowd generated in every branch.
+    if(attraction.some(key=>Object.hasOwn(out,key)&&!Number.isInteger(out[key]))||
+        (!extended&&out.profile==='attraction')) throw bad();
     return engine.validate(out);
   }
 
-  function clean(snapshot,strict=false) {
+  function clean(snapshot,strict=false,extended=true) {
     if(!record(snapshot)||!header.every(k=>Object.hasOwn(snapshot,k))||
-        (strict&&!exact(snapshot,header))) throw bad();
+        (strict&&!shape(snapshot,extended?headersV2:header))) throw bad();
     const {city,view}=snapshot;
     if(typeof city!=='string'||!Object.hasOwn(venues.all,city)||!['2d','3d'].includes(view)) throw bad();
-    const a=cleanConfig(snapshot.a,strict), b=snapshot.b===null?null:cleanConfig(snapshot.b,strict);
+    const a=cleanConfig(snapshot.a,strict,extended);
+    const b=snapshot.b===null?null:cleanConfig(snapshot.b,strict,extended);
+    const out={city,view,a,b};
     if(b&&demand.some(key=>a[key]!==b[key])) throw bad();
-    return {city,view,a,b};
+    if(extended&&Object.hasOwn(snapshot,'c')&&snapshot.c!=null){
+      const c=cleanConfig(snapshot.c,strict,extended);
+      const cFrom=snapshot.cFrom;
+      if(!Object.hasOwn(snapshot,'cFrom')||!(cFrom==='a'||(cFrom==='b'&&b))||
+          demand.some(key=>a[key]!==c[key])) throw bad();
+      out.c=c;
+      out.cFrom=cFrom;
+    } else if(extended&&((strict&&(Object.hasOwn(snapshot,'c')||Object.hasOwn(snapshot,'cFrom')))||
+        (Object.hasOwn(snapshot,'cFrom')&&snapshot.cFrom!=null))){
+      throw bad();
+    }
+    return out;
   }
 
   function encode(snapshot) {
     try {
-      const token=tokenFor(JSON.stringify({v:version,...clean(snapshot)}));
+      const payload=clean(snapshot);
+      const extended=Boolean(payload.c)||[payload.a,payload.b].some(config=>config&&
+        (config.profile==='attraction'||expansion.some(key=>Object.hasOwn(config,key))));
+      const token=tokenFor(JSON.stringify({v:extended?currentVersion:legacyVersion,...payload}));
       if(token.length>limit) throw bad();
       return token;
     } catch {
@@ -1606,9 +1852,10 @@ const CityShare = (() => {
       const json=atob(token.replaceAll('-','+').replaceAll('_','/'));
       if(tokenFor(json)!==token) throw bad();
       const data=JSON.parse(json);
-      if(!exact(data,['v',...header])||data.v!==version) throw bad();
-      const {city,view,a,b}=data;
-      return clean({city,view,a,b},true);
+      if(!record(data)||!Object.hasOwn(data,'v')) throw bad();
+      const {v,...payload}=data;
+      if(v!==legacyVersion&&v!==currentVersion) throw bad();
+      return clean(payload,true,v===currentVersion);
     } catch {
       throw bad();
     }
@@ -1632,6 +1879,163 @@ const CityShare = (() => {
   return {encode,decode,link};
 })();
 if(typeof module!=='undefined') module.exports=CityShare;
+</script>
+<script>
+'use strict';
+
+const CBBranch=(()=>{
+  const limit=7200;
+  const enWords={
+    zero:0,a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,
+    eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,
+    twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,half:.5
+  };
+  const zhWords={零:0,〇:0,一:1,二:2,两:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,半:.5};
+  const enCompound='(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[- ](?:one|two|three|four|five|six|seven|eight|nine)';
+  const baseNumber='[+-]?\\d+(?:\\.\\d+)?';
+  const enNumber='('+baseNumber+'|'+enCompound+'|'+Object.keys(enWords).join('|')+')';
+  const zhNumber='('+baseNumber+'|[零〇一二两兩三四五六七八九十百半]+)';
+  const enUnits='(minutes?|mins?|hours?|hrs?|seconds?|secs?)';
+  const zhUnits='(分钟|分鐘|分|小时|小時|钟头|鐘頭|秒钟|秒鐘|秒)';
+  const knownStops=[
+    ['中央接驳站','中央接駁站','中心接驳站','中心接駁站','中央站','中心站','中央','中心','central shuttle hub','central hub','central stop','central station','main stop','main station','main hub','downtown stop','bmo field'],
+    ['东门','東門','东侧接驳站','東側接駁站','east gate','east stop','east station','princes’ gates',"princes' gates",'princes gates'],
+    ['北门','北門','北侧接驳站','北側接駁站','north gate','north stop','north station','manitoba drive']
+  ];
+  const bad=error=>({error});
+  const escape=s=>s.replace(/[.*+?^$(){}|[\]\\]/gu,'\\$&').replace(/\s+/gu,'\\s+');
+  const tidy=s=>s.trim().replace(/^[\s,，、:：;；.!?。！？]+|[\s,，、:：;；.!?。！？]+$/gu,'').replace(/\s+/gu,' ');
+  function numeric(raw) {
+    const s=raw.toLowerCase();
+    if(/^[+-]?\d+(?:\.\d+)?$/u.test(s))return Number(s);
+    if(Object.hasOwn(enWords,s))return enWords[s];
+    if(Object.hasOwn(zhWords,s))return zhWords[s];
+    if(/^[a-z]+[- ][a-z]+$/u.test(s)){
+      const [left,right]=s.split(/[- ]/u);
+      return (enWords[left]??NaN)+(enWords[right]??NaN);
+    }
+    if(!/^[零〇一二两兩三四五六七八九十百]+$/u.test(s))return NaN;
+    let current=null,total=0,lastUnit=1000;
+    for(const ch of s){
+      if(ch==='十'||ch==='百'){
+        const unit=ch==='十'?10:100;
+        if(unit>=lastUnit)return NaN;
+        total+=(current??1)*unit;current=null;lastUnit=unit;
+      }else if(current!==null&&current!==0)return NaN;
+      else current=zhWords[ch];
+    }
+    return total+(current??0);
+  }
+  function seconds(raw,unit) {
+    const n=numeric(raw);
+    if(n<0)return NaN;
+    const multiplier=/^(?:小时|小時|钟头|鐘頭|h)/iu.test(unit)?3600:/^(?:秒|s)/iu.test(unit)?1:60;
+    const amount=n*multiplier;
+    return Math.abs(amount-Math.round(amount))<1e-7?Math.round(amount):NaN;
+  }
+  const sourcePattern=/(?:\b(?:from|based\s+on|start(?:ing)?\s+from|build\s+on|fork\s+from)\s+(?:(?:scenario|branch|run)\s+)?([abc])\b|(?:从|從|以|基于|基於|根据|根據)\s*(?:(?:场景|場景|分支|方案)\s*)?([abc])(?=\s*(?:[,:，：;；]|出发|出發|开始|開始|作为|作為|为|為|基础|基礎|的|雨|等|第|开|開|加|增|再|立|马|馬|\d|$))(?:\s*(?:出发|出發|开始|開始|为基础|為基礎|作为基础|作為基礎|的基础上|的基礎上))?)/giu;
+  const openingSource=/^\s*([abc])\s*[:：]/iu;
+  const verbEn=new RegExp('\\b(?:add|send|deploy|dispatch)\\s+'+enNumber+'\\s+(?:(?:more|extra|additional)\\s+)?(?:shuttle(?:\\s+bus(?:es)?)?s?|bus(?:es)?|vehicles?)\\b','giu');
+  const verbZh=new RegExp('(?:再\\s*)?(?:增加|增派|加派|新增|加|派|安排)\\s*'+zhNumber+'\\s*(?:辆|輛|台|部)\\s*(?:接驳(?:车|車|巴士)|接駁(?:车|車|巴士)|公交车|巴士|车辆|車輛|车|車)?','gu');
+  const stopRain=/(?:\b(?:(?:after|once|when|as\s+soon\s+as)(?:\s+the)?\s+rain\s+(?:(?:has|is)\s+)?(?:stop(?:s|ped)?|clear(?:s|ed)?|end(?:s|ed)?|let(?:s)?\s+up)|(?:after|once|when)\s+it\s+stops\s+raining|after\s+(?:the\s+)?end\s+of\s+(?:the\s+)?rain)\b|(?:等(?:到)?(?:雨停|停雨)(?:了)?(?:以后|以後|之后|之後|后|後|再|才)?|当雨停(?:时)?|當雨停(?:時)?|雨(?:一)?停(?:止)?(?:了)?(?:以后|以後|之后|之後|后|後|就|时|時)|停雨(?:以后|以後|之后|之後|后|後)))/giu;
+  const timing=[
+    [new RegExp('\\b(?:at|on)\\s+(?:the\\s+)?'+enUnits+'\\s+'+enNumber+'\\b','giu'),m=>seconds(m[2],m[1]),false],
+    [new RegExp('\\bat\\s+'+enNumber+'\\s+'+enUnits+'(?:\\s+into\\s+(?:the\\s+)?(?:simulation|scenario))?\\b','giu'),m=>seconds(m[1],m[2]),false],
+    [new RegExp('\\b(?:in|after)\\s+'+enNumber+'\\s*'+enUnits+'\\b','giu'),m=>seconds(m[1],m[2]),true],
+    [new RegExp('(?<![\\p{L}\\p{N}.+-])'+enNumber+'\\s*'+enUnits+'\\s+(?:later|into\\s+(?:the\\s+)?(?:simulation|scenario))\\b','giu'),m=>seconds(m[1],m[2]),m=>/later$/iu.test(m[0])],
+    [new RegExp('(?:第|(?:模拟|模擬|场景|場景)?(?:开始|開始|开场|開場)(?:后|後))\\s*'+zhNumber+'\\s*'+zhUnits+'(?:\\s*(?:时|時|后|後))?','giu'),m=>seconds(m[1],m[2]),false],
+    [new RegExp('(?<![\\p{N}.+-])'+zhNumber+'\\s*'+zhUnits+'\\s*(?:之|以)?[后後]','giu'),m=>seconds(m[1],m[2]),true],
+    [/\+(\d{1,3}):([0-5]\d)(?!\d)/gu,m=>Number(m[1])*60+Number(m[2]),false]
+  ];
+  const immediate=/(?:\b(?:right\s+now|immediately|now|at\s+once)\b|立即|马上|馬上|立刻|现在|現在|即刻|当下|當下)/giu;
+  const rainStart=config=>config.rainIntensity??(config.rain ? .5 : 0);
+  function resolvedRainStop(run,now) {
+    const config=run.config??run;
+    const points=config.rainPlan;
+    if(!Array.isArray(points))return null;
+    let current=rainStart(config);
+    for(const change of points){
+      const next=change.intensity??rainStart(config);
+      if(change.at>=now&&current>0&&next===0)return change.at;
+      current=next;
+    }
+    return null;
+  }
+  const matchAll=(text,pattern)=>Array.from(text.matchAll(pattern));
+  const remove=(text,m)=>text.slice(0,m.index)+' '.repeat(m[0].length)+text.slice(m.index+m[0].length);
+  function parse(text,{runs,labels,now=0,defaultSource}={}) {
+    if(typeof text!=='string' || !text.trim())return bad('branchSyntax');
+    if(!Number.isInteger(now)||now<0||now>=limit)return bad('branchTime');
+    let rest=text.normalize('NFKC').replace(/[٠-٩۰-۹]/gu,ch=>String(ch.charCodeAt(0)&15));
+    const runA=runs?.A??runs?.[0], runB=runs?.B??runs?.[1];
+    const candidates=matchAll(rest,sourcePattern);
+    const initial=rest.match(openingSource);
+    if(initial)candidates.unshift(initial);
+    if(candidates.length>1)return bad('branchSource');
+    if(/\b(?:from|based\s+on)\s+(?:(?:scenario|branch|run)\s+)?[abc]\s+(?:or|and)\s+[abc]\b/iu.test(rest))return bad('branchSource');
+    const raw=candidates[0]?.[1]??candidates[0]?.[2];
+    const preferred=raw??defaultSource??(runB?'B':'A');
+    if(typeof preferred!=='string')return bad('branchSource');
+    const source=preferred.toUpperCase();
+    const run=source==='A'?runA:source==='B'?runB:null;
+    if(!run || typeof run!=='object')return bad('branchSource');
+    if(candidates.length)rest=remove(rest,candidates[0]);
+    if(/(?:不(?:要|用|再|许|准)|別|别|莫)\s*(?:再\s*)?(?:增加|增派|加派|新增|加|派)|\b(?:never|do\s+not|don't)\s+(?:add|send|deploy|dispatch)\b/iu.test(rest))return bad('branchSyntax');
+    const actions=[...matchAll(rest,verbEn),...matchAll(rest,verbZh)];
+    if(actions.length!==1)return bad('branchSyntax');
+    const action=actions[0],count=numeric(action[1]);
+    const config=run.config??run;
+    const fleet=config.fleet;
+    if(!Number.isInteger(count)||count<1||count>30||(Array.isArray(fleet)&&fleet.reduce((sum,n)=>sum+n,0)+count>30))return bad('branchRange');
+
+    rest=remove(rest,action);
+    const rainMatches=matchAll(rest,stopRain);
+    const times=[];
+    for(const [pattern,value,relative] of timing)for(const m of matchAll(rest,pattern)){
+      // Specific absolute syntax takes precedence over a nested relative form,
+      // for example 第 15 分钟后 and 开始后 15 分钟后.
+      if(times.some(x=>m.index>=x.m.index&&m.index+m[0].length<=x.m.index+x.m[0].length))continue;
+      const offset=value(m), isRelative=typeof relative==='function'?relative(m):relative;
+      times.push({m,at:offset+(isRelative?now:0)});
+    }
+    const immediateMatches=matchAll(rest,immediate);
+    if(times.length+rainMatches.length+immediateMatches.length>1)return bad('branchTime');
+    let trigger='immediate',at=now;
+    if(rainMatches.length){
+      trigger='rainStops'; at=resolvedRainStop(run,now);
+      if(at===null)return bad('branchRain');
+      rest=remove(rest,rainMatches[0]);
+    }else if(times.length){
+      trigger='minutes'; at=times[0].at;
+      rest=remove(rest,times[0].m);
+    }else if(immediateMatches.length)rest=remove(rest,immediateMatches[0]);
+    else if(/(?:\d+|[一二三四五六七八九十半]+)\s*(?:分[钟鐘]?|小[时時]|秒)\s*(?:[后後]|[以之][后後])|(?:\bin|\bafter|\bat)\s+[+-]?\d|\b(?:until|before)\s+.*rain|雨停前|雨最大时/iu.test(rest))return bad('branchTime');
+    if(!Number.isInteger(at)||at<0||at>=limit||(trigger!=='immediate'&&at<now))return bad('branchTime');
+
+    // Only consider a placement in the clause that contains the addition. A
+    // destination in a separate command is not silently used for this addition.
+    const left=rest.slice(0,action.index), right=rest.slice(action.index+action[0].length);
+    const begin=left.search(/[^,，;；。!?！？]*$/u),tail=right.match(/^[^,，;；。!?！？]*/u)[0];
+    const nearby=rest.slice(begin,action.index+action[0].length+tail.length);
+    let stop=0;
+    const spots=[];
+    for(let i=0;i<knownStops.length;i++){
+      const local=Array.isArray(labels?.[i])?labels[i]:[labels?.[i]];
+      const names=[...new Set([...knownStops[i],...local].filter(x=>typeof x==='string'&&x.trim()))]
+        .sort((a,b)=>b.length-a.length).map(x=>escape(x.normalize('NFKC'))).join('|');
+      const qualified=new RegExp('(?:(?:\\b(?:to|at|for|toward)\\s+(?:the\\s+)?|(?:给|給|往|到|在|去|至|向|派往|分配到)\\s*)(?:'+names+')(?![a-z0-9])|^\\s*(?:the\\s+)?(?:'+names+')(?:\\s*[:：])?\\s*$)','iu');
+      const found=nearby.match(qualified);
+      if(found){found.index+=begin;spots.push({i,found});}
+    }
+    if(spots.length>1)return bad('branchStop');
+    if(spots.length){stop=spots[0].i;rest=remove(rest,spots[0].found);}
+    else if(/^\s*(?:(?:to|at|for|toward)\s+\S|(?:给|給|往|到|在|去|至|向)\\s*\\S)/iu.test(tail))return bad('branchStop');
+    return {source,at,stop,count,trigger,rest:tidy(rest)};
+  }
+  return {parse,limit};
+})();
+if(typeof window !== 'undefined') window.CBBranch=CBBranch;
+if(typeof module !== 'undefined') module.exports=CBBranch;
 </script>
 <script>
 'use strict';
@@ -1828,6 +2232,8 @@ if(typeof module!=='undefined') module.exports=CityAdvisor;
 const CityI18n = (() => {
   const locales = {
     en: {
+      branchTitle:'Fork a third timeline', branchHint:'Preview one timed shuttle change in English or Chinese. C keeps its source settings and runs on the same clock.', branchTry:'Try the rain-stop example', branchExample:'From B, add two shuttles after the rain stops', branchSetup:'B now starts with rain that stops after 5 minutes. Preview C below.', branchPreview:'Preview command', branchApply:'Create C', branchRemove:'Remove C', branchJump:'Jump to dispatch', branchEmpty:'Enter a command, or try the rain-stop example.', branchSyntax:'Try “From A, add 2 shuttles after 10 minutes” or “From B, add 2 shuttles after the rain stops”.', branchSource:'Run B first, or choose A as the source.', branchRain:'This source has no scheduled change from rain to dry. Schedule one first, or give a time in minutes.', branchRange:'Choose a positive bus count that keeps the total fleet at 30 or fewer.', branchStop:'Choose the central hub, East Gate or North Gate.', branchTime:'Choose a whole minute from 0 to 119.', branchPlan:'Source {source} → C · {time} (+{elapsed}{trigger}) · dispatch {n} extra shuttles to {stop}. All other settings are unchanged.', branchTrigger:'; rain stops', branchSaved:'C is running from {source}. {time} · {stop} +{n} shuttles.', branchFrom:'Fork from {source}', branchPending:'{stop} +{n} scheduled at {time}', branchActive:'{stop} +{n} dispatched', branchReset:'A/B or starting rain changed. Preview C again from the updated source.', branchMetric:'A, B and C use the same simulated clock.', branchShareCopied:'Link copied. It contains scenario settings, not your typed instructions.', branchShareRestored:'Shared scenario settings restored.',
+      profileAttraction:'Tourist attraction', profileAttractionNote:'A fictional Toronto waterfront attraction. Arrivals are staggered, entry is metered, and visitors leave after different visit lengths or during the closing wave. Not live visitor data.', attractionCityHint:'The attraction preset uses its own Toronto map.', attractionVisitors:'Visitors', attractionInput:'Simulated arrivals at the attraction entrance', attractionChartHint:'Each bar covers 5 minutes of arrivals, not admissions or departures.', attractionScenario:'{site} opens at {time}. {n} visitors arrive gradually.', attractionLive:'{arrived} arrived · {inside} visiting · {waiting} in entry queue · {departed} left · {rejected} turned away · closes at {time}', attractionStats:'{admitted} admitted · {peak} peak visitors inside · {closing} departed in the closing wave · {rejected} turned away',
       incidentPanel:"Traffic incidents", incidentPanelHint:"Time a crash, road closure or exit closure", incidentKind:"Type", incidentCrash:"Crash", incidentRoad:"Road closed", incidentExit:"Venue exit closed", incidentNone:"Clear incident", incidentTarget:"Nearest stop or exit", incidentStart:"Starts after (min)", incidentLength:"Duration (min; 0 = to end)", incidentApply:"Apply to B", incidentNoneNote:"Remove the incident from B without changing other settings.", incidentExitNote:"Newly departing people at that exit use another modeled exit. People already outside keep their routes.", incidentLocalLink:"Modeled road segment near {stop}", incidentRoadNote:"Blocked segment: {road}. Shuttles may detour or wait until reopening; pedestrian paths remain open.", incidentWindow:"{start} to {end}", incidentUntilEnd:"end of run", incidentRerouted:"{n} people rerouted", incidentDetours:"{n} shuttle circuits detoured", incidentInvalid:"Use whole minutes within the two-hour simulation.", incidentEventOnly:"Venue exits only apply to event scenarios. Try a road closure during rush hour.", replayTitle:"Congestion replay", replayHint:"Jump to either peak to compare both runs at the same moment.", replayPeak:"{side} peak: {n} at {time}", replayClear:"{time}: no shuttle queue", replayQueue:"{time}: {total} waiting · busiest: {stop}, {queue} · {next}", replayLastStop:"{side} last boarding: {stop} at {time}", shareLabel:"Share this run", shareCopyManually:"Copy this link", shareCopied:"Link copied. It contains A/B settings, not your typed instructions.", shareReady:"Copy the link below.", shareInvalid:"This link does not contain a valid simulation.", shareRestored:"A/B settings restored from the link.",
       profileApply:"Apply", profilePassengers:"Passengers", profileLast:"Last shuttle boarding",
       profileRailRiders:"Rail riders",
@@ -1872,6 +2278,8 @@ const CityI18n = (() => {
       timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
+      branchTitle:'创建第三条时间线', branchHint:'用中文或英文写一句定时增派接驳车。先确认系统的理解，再让 C 保留来源设定并跟 A、B 同步播放。', branchTry:'试试「雨停后加车」', branchExample:'从 B 出发，雨停后加两辆接驳车', branchSetup:'B 已设为开场下雨，5 分钟后雨停。现在可以预览 C。', branchPreview:'预览指令', branchApply:'创建 C', branchRemove:'移除 C', branchJump:'跳到加车时刻', branchEmpty:'输入一句指令，或试试「雨停后加车」。', branchSyntax:'试试「从 A 出发，10 分钟后加两辆接驳车」或「从 B 出发，雨停后加两辆接驳车」。', branchSource:'先运行 B，或改为从 A 出发。', branchRain:'这条时间线没有安排雨停。先设定从下雨到无雨的变化，或直接指定几分钟后加车。', branchRange:'请填写正整数，且总车数不能超过 30 辆。', branchStop:'请选择中央接驳站、东门或北门。', branchTime:'请输入 0 至 119 之间的整分钟。', branchPlan:'来源 {source} → C · {time}（开始后 {elapsed}{trigger}）· 向{stop}加派 {n} 辆接驳车。其他设定不变。', branchTrigger:'，此时雨停', branchSaved:'C 从 {source} 分支。{time} 向{stop}加派 {n} 辆接驳车。', branchFrom:'从 {source} 分支', branchPending:'{stop}将在 {time} 增派 {n} 辆', branchActive:'{stop}已增派 {n} 辆', branchReset:'A、B 或起始雨势已变化。请从新设定重新预览 C。', branchMetric:'A、B、C 使用同一模拟时钟。', branchShareCopied:'已复制链接。链接包含场景设定，不含你输入的原文。', branchShareRestored:'已恢复分享链接里的场景设定。',
+      profileAttraction:'旅游景区／景点', profileAttractionNote:'多伦多滨水虚拟景点。游客分批到达，入口限速放行，停留时间各不相同，闭馆前后有一波离场。不是实时客流。', attractionCityHint:'景点场景使用独立的多伦多地图。', attractionVisitors:'游客', attractionInput:'景点入口模拟到达量', attractionChartHint:'每柱代表 5 分钟内到达的游客，不等于入场或离场人数。', attractionScenario:'{site}在 {time} 开放，{n} 名游客陆续到达。', attractionLive:'已到 {arrived} · 在场 {inside} · 入场排队 {waiting} · 已离场 {departed} · 未能入场 {rejected} · {time} 闭馆', attractionStats:'入场 {admitted} · 在场峰值 {peak} · 闭馆一波离场 {closing} · 未能入场 {rejected}',
       incidentPanel:"意外事故与封路", incidentPanelHint:"定时设置车祸、封路或出口关闭", incidentKind:"事故类型", incidentCrash:"车祸", incidentRoad:"道路封闭", incidentExit:"场馆出口关闭", incidentNone:"清除事故", incidentTarget:"附近站点／出口", incidentStart:"开始于第几分钟", incidentLength:"持续多久（分钟，0 表示到结束）", incidentApply:"应用到 B", incidentNoneNote:"只移除 B 的事故，保留其他条件。", incidentExitNote:"原本要从这里离开、但还没出场的人会改走其他出口；已经出场的人保持原路线。", incidentLocalLink:"{stop}附近的模拟路段", incidentRoadNote:"受影响路段：{road}。接驳车会绕行或等到恢复，步行通道保持开放。", incidentWindow:"{start} 至 {end}", incidentUntilEnd:"模拟结束", incidentRerouted:"{n} 人改走其他出口", incidentDetours:"{n} 次接驳车绕行", incidentInvalid:"请用两小时模拟范围内的整数分钟设置事故。", incidentEventOnly:"只有活动场景才有场馆出口；晚高峰可用道路封闭。", replayTitle:"拥堵复盘", replayHint:"点任一峰值，跳到那一刻对比 A 和 B。", replayPeak:"{side} 峰值：{n} · {time}", replayClear:"{time} 没有接驳排队", replayQueue:"{time}：共 {total}等候 · 最拥堵是{stop}（{queue}）· {next}", replayLastStop:"{side} 最后一位上车：{stop} · {time}", shareLabel:"分享本次模拟", shareCopyManually:"复制这个链接", shareCopied:"已复制链接。链接只包含 A/B 设置，不包含你输入的原文。", shareReady:"请复制下方链接。", shareInvalid:"这个链接没有有效的模拟参数。", shareRestored:"已从链接恢复 A/B 设置。",
       profileApply:"应用", profilePassengers:"乘客", profileLast:"最后一位接驳乘客上车",
       profileRailRiders:"改乘轨道交通人数",
@@ -1916,6 +2324,7 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
+      profileAttraction:'Site touristique', profileAttractionNote:'Un site fictif sur le front de mer torontois : arrivées étalées, entrée régulée, visites de durées variables et vague de départs à la fermeture.', attractionCityHint:'Ce scénario utilise sa propre carte de Toronto.', attractionVisitors:'Visiteurs', attractionInput:'Arrivées simulées à l’entrée du site', attractionChartHint:'Chaque barre couvre cinq minutes d’arrivées, pas les entrées ni les départs.', attractionScenario:'{site} ouvre à {time}. {n} visiteurs arrivent progressivement.', attractionLive:'{arrived} arrivés · {inside} en visite · {waiting} en file · {departed} partis · {rejected} refusés · ferme à {time}', attractionStats:'{admitted} entrées · pic de {peak} visiteurs · {closing} départs à la fermeture · {rejected} refusés',
       incidentPanel:"Incidents routiers", incidentPanelHint:"Programmer un accident, une fermeture de route ou de sortie", incidentKind:"Type", incidentCrash:"Accident", incidentRoad:"Route fermée", incidentExit:"Sortie fermée", incidentNone:"Retirer l’incident", incidentTarget:"Arrêt ou sortie proche", incidentStart:"Début après (min)", incidentLength:"Durée (min, 0 = jusqu’à la fin)", incidentApply:"Appliquer à B", incidentNoneNote:"Retire seulement l’incident dans B.", incidentExitNote:"Les futurs sortants changent de sortie ; ceux déjà dehors gardent leur trajet.", incidentLocalLink:"Segment simulé près de {stop}", incidentRoadNote:"Segment fermé : {road}. Les navettes dévient ou attendent ; les voies piétonnes restent ouvertes.", incidentWindow:"{start} à {end}", incidentUntilEnd:"fin", incidentRerouted:"{n} personnes redirigées", incidentDetours:"{n} circuits déviés", incidentInvalid:"Utilisez des minutes entières dans les deux heures.", incidentEventOnly:"Les sorties concernent les événements. En heure de pointe, utilisez une fermeture de route.", replayTitle:"Relecture de la congestion", replayHint:"Allez à un pic pour comparer les deux scénarios au même instant.", replayPeak:"Pic {side} : {n} à {time}", replayClear:"{time} : pas de file", replayQueue:"{time} : {total} en attente · {stop}, {queue} · {next}", replayLastStop:"Dernier embarquement {side} : {stop} à {time}", shareLabel:"Partager la simulation", shareCopyManually:"Copier le lien", shareCopied:"Lien copié. Il contient les paramètres A/B, pas vos phrases.", shareReady:"Copiez le lien ci-dessous.", shareInvalid:"Ce lien ne contient pas de simulation valide.", shareRestored:"Paramètres A/B restaurés.",
       profileApply:"Appliquer", profilePassengers:"Voyageurs", profileLast:"Dernier embarquement en navette",
       profileRailRiders:"Voyageurs en train",
@@ -1960,6 +2369,7 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
+      profileAttraction:'Atracción turística', profileAttractionNote:'Atracción ficticia en la costa de Toronto: llegadas escalonadas, acceso regulado, estancias variables y una oleada de salidas al cerrar.', attractionCityHint:'Este escenario usa su propio mapa de Toronto.', attractionVisitors:'Visitantes', attractionInput:'Llegadas simuladas a la entrada', attractionChartHint:'Cada barra representa llegadas durante cinco minutos, no admisiones ni salidas.', attractionScenario:'{site} abre a las {time}. Llegan {n} visitantes de forma escalonada.', attractionLive:'{arrived} llegadas · {inside} dentro · {waiting} en cola · {departed} salidas · {rejected} sin entrar · cierra a las {time}', attractionStats:'{admitted} admitidos · pico de {peak} dentro · {closing} salidas al cierre · {rejected} sin entrar',
       incidentPanel:"Incidentes viales", incidentPanelHint:"Programa un accidente o cierre de vía o salida", incidentKind:"Tipo", incidentCrash:"Accidente", incidentRoad:"Vía cerrada", incidentExit:"Salida cerrada", incidentNone:"Quitar incidente", incidentTarget:"Parada o salida cercana", incidentStart:"Inicio después de (min)", incidentLength:"Duración (min; 0 = hasta el final)", incidentApply:"Aplicar a B", incidentNoneNote:"Quita únicamente el incidente de B.", incidentExitNote:"Quienes aún no han salido cambian de salida; quienes ya salieron mantienen su ruta.", incidentLocalLink:"Tramo modelado cerca de {stop}", incidentRoadNote:"Tramo cerrado: {road}. Los autobuses se desvían o esperan; las rutas peatonales siguen abiertas.", incidentWindow:"{start} a {end}", incidentUntilEnd:"fin", incidentRerouted:"{n} personas desviadas", incidentDetours:"{n} recorridos desviados", incidentInvalid:"Usa minutos enteros dentro de dos horas.", incidentEventOnly:"Las salidas son para eventos. En hora punta prueba un cierre de vía.", replayTitle:"Repetición de la congestión", replayHint:"Salta a un pico y compara los dos escenarios en ese instante.", replayPeak:"Pico {side}: {n} a las {time}", replayClear:"{time}: sin cola", replayQueue:"{time}: {total} en espera · {stop}, {queue} · {next}", replayLastStop:"Último embarque {side}: {stop} a las {time}", shareLabel:"Compartir simulación", shareCopyManually:"Copiar el enlace", shareCopied:"Enlace copiado. Incluye los ajustes A/B, no tus frases.", shareReady:"Copia el enlace de abajo.", shareInvalid:"Este enlace no contiene una simulación válida.", shareRestored:"Ajustes A/B restaurados.",
       profileApply:"Aplicar", profilePassengers:"Viajeros", profileLast:"Último embarque en autobús",
       profileRailRiders:"Viajeros en tren",
@@ -2004,6 +2414,7 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
+      profileAttraction:'Туристическая достопримечательность', profileAttractionNote:'Вымышленный объект на набережной Торонто: посетители приезжают постепенно, проходят через вход с ограниченной пропускной способностью и уходят в разное время или к закрытию.', attractionCityHint:'В этом сценарии используется отдельная карта Торонто.', attractionVisitors:'Посетители', attractionInput:'Смоделированный поток ко входу', attractionChartHint:'Столбец показывает прибытия за пять минут, а не число вошедших или ушедших.', attractionScenario:'{site} открывается в {time}. Постепенно прибывают {n} посетителей.', attractionLive:'Прибыло {arrived} · внутри {inside} · в очереди {waiting} · ушло {departed} · не попало {rejected} · закрытие в {time}', attractionStats:'Вошло {admitted} · пик {peak} · ушло к закрытию {closing} · не попало {rejected}',
       incidentPanel:"Дорожные инциденты", incidentPanelHint:"Задайте ДТП, перекрытие дороги или закрытие выхода", incidentKind:"Тип", incidentCrash:"ДТП", incidentRoad:"Дорога закрыта", incidentExit:"Выход закрыт", incidentNone:"Убрать инцидент", incidentTarget:"Ближайшая остановка или выход", incidentStart:"Начало через (мин)", incidentLength:"Длительность (мин; 0 = до конца)", incidentApply:"Применить к B", incidentNoneNote:"Убирает только инцидент в B.", incidentExitNote:"Те, кто ещё не вышел, идут через другой выход; остальные не меняют путь.", incidentLocalLink:"Участок возле {stop}", incidentRoadNote:"Закрыт участок: {road}. Автобусы объезжают его или ждут; проходы открыты.", incidentWindow:"{start} — {end}", incidentUntilEnd:"конец", incidentRerouted:"Выход сменили: {n}", incidentDetours:"Рейсов с объездом: {n}", incidentInvalid:"Введите целые минуты в пределах двух часов.", incidentEventOnly:"Выходы есть в сценариях событий. В час пик можно закрыть дорогу.", replayTitle:"Разбор очередей", replayHint:"Перейдите к пику, чтобы сравнить оба сценария в один момент.", replayPeak:"Пик {side}: {n} в {time}", replayClear:"{time}: очередей нет", replayQueue:"{time}: в ожидании {total} · {stop}, {queue} · {next}", replayLastStop:"Последняя посадка {side}: {stop} в {time}", shareLabel:"Поделиться симуляцией", shareCopyManually:"Скопировать ссылку", shareCopied:"Ссылка скопирована. В ней настройки A/B, а не ваши фразы.", shareReady:"Скопируйте ссылку ниже.", shareInvalid:"В ссылке нет корректной симуляции.", shareRestored:"Настройки A/B восстановлены.",
       profileApply:"Применить", profilePassengers:"Пассажиры", profileLast:"Последняя посадка в автобус",
       profileRailRiders:"Поехали на поезде",
@@ -2048,6 +2459,7 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      profileAttraction:'معلم سياحي', profileAttractionNote:'معلم افتراضي على الواجهة البحرية لتورونتو. يصل الزوار تدريجياً، ويُضبط الدخول، وتختلف مدة الزيارة، وتزداد المغادرة قرب الإغلاق.', attractionCityHint:'يستخدم هذا السيناريو خريطة خاصة بتورونتو.', attractionVisitors:'الزوار', attractionInput:'الوصول المحاكى إلى المدخل', attractionChartHint:'يمثل كل عمود الوصول خلال خمس دقائق، لا الدخول أو المغادرة.', attractionScenario:'يفتح {site} في {time}. يصل {n} زائر تدريجياً.', attractionLive:'وصل {arrived} · داخل الموقع {inside} · ينتظر {waiting} · غادر {departed} · لم يدخل {rejected} · يغلق في {time}', attractionStats:'دخل {admitted} · ذروة الوجود {peak} · غادر وقت الإغلاق {closing} · لم يدخل {rejected}',
       incidentPanel:"الحوادث المرورية", incidentPanelHint:"حدد وقت حادث أو إغلاق طريق أو مخرج", incidentKind:"النوع", incidentCrash:"حادث مروري", incidentRoad:"طريق مغلق", incidentExit:"مخرج مغلق", incidentNone:"إزالة الحادث", incidentTarget:"أقرب محطة أو مخرج", incidentStart:"البدء بعد (دقيقة)", incidentLength:"المدة (دقيقة؛ ٠ حتى النهاية)", incidentApply:"طبّق على B", incidentNoneNote:"يزيل الحادث فقط من B.", incidentExitNote:"من لم يغادر بعد يستخدم مخرجًا آخر، ويحتفظ الباقون بمسارهم.", incidentLocalLink:"مقطع مفترض قرب {stop}", incidentRoadNote:"المقطع المغلق: {road}. تنحرف الحافلات أو تنتظر، وتبقى ممرات المشاة مفتوحة.", incidentWindow:"{start} إلى {end}", incidentUntilEnd:"نهاية المحاكاة", incidentRerouted:"غيّر {n} شخصًا المخرج", incidentDetours:"دورات حافلات غيّرت المسار: {n}", incidentInvalid:"أدخل دقائق صحيحة ضمن ساعتين.", incidentEventOnly:"تخص المخارج الفعاليات. في ساعة الذروة استخدم إغلاق طريق.", replayTitle:"إعادة عرض الازدحام", replayHint:"انتقل إلى ذروة للمقارنة بين السيناريوهين في اللحظة نفسها.", replayPeak:"ذروة {side}: {n} عند {time}", replayClear:"{time}: لا طوابير", replayQueue:"{time}: ينتظر {total} · {stop}، {queue} · {next}", replayLastStop:"آخر صعود في {side}: {stop} عند {time}", shareLabel:"شارك المحاكاة", shareCopyManually:"انسخ الرابط", shareCopied:"نُسخ الرابط. يتضمن إعدادات A/B وليس النص الذي كتبته.", shareReady:"انسخ الرابط أدناه.", shareInvalid:"لا يتضمن الرابط محاكاة صالحة.", shareRestored:"استُعيدت إعدادات A/B من الرابط.",
       profileApply:"تطبيق", profilePassengers:"الركاب", profileLast:"صعود آخر راكب للحافلة",
       profileRailRiders:"ركاب القطار",
@@ -2417,10 +2829,13 @@ class CityMap {
     const queues=[0,0,0,0];
     const sample=Math.max(1,Math.ceil(run.agents.length/760));
     for(const p of run.agents){
-      if(p.id%sample || p.start>time || (p.boarded!==null && p.boarded<=time)) continue;
+      if(p.id%sample || (p.boarded!==null && p.boarded<=time)) continue;
+      const visiting=CityEngine.visitorPosition(this.venue,p,time);
+      if(p.start>time && !visiting) continue;
       const end=this.venue.stopPoints[p.stop];
       let x,y;
-      if(time>=p.arrival){
+      if(visiting) [x,y]=visiting;
+      else if(time>=p.arrival){
         const row=queues[p.stop]++;
         x=end[0]-9-(row%12)*3.6; y=end[1]+10+Math.floor(row/12)*3.4;
       } else {
@@ -2429,12 +2844,15 @@ class CityMap {
         x+=((p.id%13)-6)*.85; y+=((p.jitter%11)-5)*.9;
       }
       const [sx,sy]=this.project(x,y,2);
-      ctx.fillStyle=CityMap.colors[p.stop];ctx.globalAlpha=.87;
+      ctx.fillStyle=visiting?{inbound:'#90d8fc',waiting:'#ffd281',inside:'#9bd2fc'}[visiting[2]]:CityMap.colors[p.stop];
+      ctx.globalAlpha=visiting?.[2]==='inside'?.65:.87;
       ctx.beginPath();ctx.arc(sx,sy,Math.max(1.1,this.scale*2.55),0,Math.PI*2);ctx.fill();
     }
     ctx.globalAlpha=1;
     run.buses.forEach(bus=>{
-      const [x,y,dx,dy]=CityEngine.busPosition(run,bus,time);
+      const position=CityEngine.busPosition(run,bus,time);
+      if(!position) return;
+      const [x,y,dx,dy]=position;
       const [sx,sy]=this.project(x,y,4),[tx,ty]=this.project(x+dx,y+dy,4);
       ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.atan2(ty-sy,tx-sx));
       const width=Math.max(10,this.scale*17);
@@ -2888,7 +3306,9 @@ void main() {
         objects.path(this.venue.shuttles[selected].points,4.1,2.2,color);
       }
       for(const bus of run.buses){
-        const [x,y,dx,dy]=CityEngine.busPosition(run,bus,time),a=Math.atan2(dy,dx);
+        const position=CityEngine.busPosition(run,bus,time);
+        if(!position) continue;
+        const [x,y,dx,dy]=position,a=Math.atan2(dy,dx);
         objects.box(x,y,2,24,9,7,rgb('#60d5b7'),a);
         objects.box(x+7*Math.cos(a),y+7*Math.sin(a),9,6,7.9,1,rgb('#c5f5de'),a);
       }
@@ -2906,18 +3326,21 @@ void main() {
       this.drawMesh(objects,'triangles');
 
       const crowd=new Mesh(), rows=[0,0,0,0], sample=Math.max(1,Math.ceil(run.agents.length/850));
-      const colors=palette.map(rgb);
+      const colors=palette.map(rgb), visitors={inbound:rgb('#90d8fc'),waiting:rgb('#ffd281'),inside:rgb('#9bd2fc')};
       for(const person of run.agents){
-        if(person.id%sample || person.start>time || (person.boarded!==null && person.boarded<=time)) continue;
+        if(person.id%sample || (person.boarded!==null && person.boarded<=time)) continue;
+        const visiting=CityEngine.visitorPosition(this.venue,person,time);
+        if(person.start>time && !visiting) continue;
         let x,y;
-        if(time>=person.arrival){
+        if(visiting) [x,y]=visiting;
+        else if(time>=person.arrival){
           const row=rows[person.stop]++, [a,b]=this.venue.stopPoints[person.stop];
           x=a-9-(row%12)*3.6;y=b+11+Math.floor(row/12)*3.4;
         } else{
           [x,y]=routeAt(person.route,run.weather.progress(person.start,person.arrival,time));
           x+=(person.id%13-6)*.85;y+=(person.jitter%11-5)*.9;
         }
-        crowd.vertex([x,y,6.5],colors[person.stop]);
+        crowd.vertex([x,y,6.5],visiting?visitors[visiting[2]]:colors[person.stop]);
       }
       this.drawMesh(crowd,'points',1,true);
       const level=run.weather.at(time);
@@ -2989,8 +3412,11 @@ try{
   if(token!==null) snapshot=CityShare.decode(token);
 }catch(error){shareInvalid=true;}
 if(snapshot){city=snapshot.city;mapMode=snapshot.view;}
-let venue=CityVenues.all[city];
 let scenarioSource=snapshot?.a??CityEngine.defaults;
+if(!snapshot && new URLSearchParams(location.search).get('demo')==='attraction')
+  scenarioSource={...CityEngine.defaults,...CityScenarios.inputs('attraction')};
+const siteFor=(profile,cityId)=>profile==='attraction'?CityVenues.attractions.toronto:CityVenues.all[cityId];
+let venue=siteFor(scenarioSource.profile,city);
 let comparisonSource=snapshot?.b??null;
 let rainOverride=null;
 let rainFrame=0;
@@ -2998,6 +3424,11 @@ let config = scenarioSource;
 let people = CityEngine.population(config.people,venue,config);
 let baseline = CityEngine.simulate(config,people,venue);
 let variant=comparisonSource?CityEngine.simulate(comparisonSource,people,venue):null;
+let fork=snapshot?.c?CityEngine.simulate(snapshot.c,people,venue):null;
+let forkFrom=snapshot?.cFrom?.toUpperCase()??null;
+let branchPlan=null,branchMessage=null;
+const side=index=>'ABC'[index];
+const activeRuns=()=>[[baseline,0],[variant,1],[fork,2]].filter(([run])=>run);
 let replayFocus=0;
 let cards = [];
 let selected = null;
@@ -3034,11 +3465,11 @@ function profileSample(id,lang,site,params){
     n:new Intl.NumberFormat(lang,{useGrouping:false}).format(params.people),
     time:clock(params.start).slice(0,5),event:CityI18n.message(lang,profileKey(id))
   };
-  return CityI18n.message(lang,id==='commute'?'profileScenarioTransit':'profileScenarioEvent',values);
+  return CityI18n.message(lang,id==='attraction'?'attractionScenario':id==='commute'?'profileScenarioTransit':'profileScenarioEvent',values);
 }
 function renderCrowdProfile(){
   const current=scenarioSource.profile;
-  $('crowd-legend').textContent=msg(current==='commute'?'profilePassengers':'attendees');
+  $('crowd-legend').textContent=msg(current==='attraction'?'attractionVisitors':current==='commute'?'profilePassengers':'attendees');
   $('profile').value=current||'';
   $('profile-note').textContent=msg(profileKey(current)+'Note');
   $('profile-window').hidden=!current;
@@ -3049,9 +3480,10 @@ function renderCrowdProfile(){
   const input=$('arrival-minutes');
   input.value=String(minutes);
   const bins=new Array(Math.max(1,Math.ceil(minutes/5))).fill(0);
-  for(const p of people) bins[Math.min(bins.length-1,Math.floor(p.start/300))]++;
+  for(const p of people) bins[Math.min(bins.length-1,Math.floor((p.entry??p.start)/300))]++;
   const max=Math.max(1,...bins);
-  $('profile-chart-title').textContent=msg(current==='commute'?'profileChartCommute':'profileChartEvent');
+  $('profile-chart-title').textContent=msg(current==='attraction'?'attractionInput':current==='commute'?'profileChartCommute':'profileChartEvent');
+  $('profile-chart-hint').textContent=msg(current==='attraction'?'attractionChartHint':'profileChartHint');
   $('profile-axis-end').textContent=msg('profileAxis',{n:numbers.format(minutes)});
   $('profile-bars').replaceChildren(...bins.map((n,i)=>{
     const bar=document.createElement('span');
@@ -3081,15 +3513,19 @@ function presetRun(next,replaceText) {
     if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
     rainOverride=null;
   }
+  const previous=venue;
   scenarioSource=CityEngine.validate(next);
+  venue=siteFor(next.profile,city);
   config=effectiveConfig(scenarioSource);
   comparisonSource=null;variant=null;
+  clearFork();
   people=CityEngine.population(config.people,venue,config);
   baseline=CityEngine.simulate(config,people,venue);
   selected=null;time=0;feedback={prefix:'A'};
   if(replaceText){
     $('scenario').value=next.profile?profileSample(next.profile,language,venue,next):sample('scenario',language,venue);
   }
+  if(previous!==venue) localizePage(language,previous);
   rebuild();renderFeedback();
 }
 
@@ -3104,15 +3540,19 @@ function localizePage(previousLanguage,previousVenue=venue) {
     option.textContent=CityVenues.name(site.id,language);
     return option;
   }));
-  $('city').value=city;
+  $('city').value=venue.synthetic?'toronto':city;
+  $('city').disabled=commandBusy||Boolean(venue.synthetic);
   $('profile').replaceChildren(...[null,...Object.keys(CityScenarios.profiles)].map(id=>{
     const option=document.createElement('option');
     option.value=id||'';option.textContent=msg(profileKey(id));return option;
   }));
   $('profile').value=scenarioSource.profile||'';
-  const site=context(venue).site, cityName=CityVenues.name(city,language);
+  const site=context(venue).site, cityName=CityVenues.name(venue.synthetic?'toronto':city,language);
+  $('city').closest('.venue-select').querySelector('.venue-note').dataset.copy=venue.synthetic?'attractionCityHint':'cityNote';
   $('venue-name').textContent=language==='zh' ? cityName+' · '+site : site+' · '+cityName;
-  $('venue-source').href=venue.source;
+  const source=$('venue-source');
+  source.hidden=!venue.source;
+  if(venue.source) source.href=venue.source; else source.removeAttribute('href');
   for (const element of document.querySelectorAll('[data-copy]')) {
     element.textContent=msg(element.dataset.copy);
   }
@@ -3248,6 +3688,7 @@ function applyAdvisor(index) {
   if(!candidate) return;
   invalidateShare();replayFocus=0;
   advisorReport.applied=index;
+  clearFork();
   comparisonSource={...scenarioSource,fleet:[...candidate.fleet]};
   variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
   time=0;
@@ -3256,6 +3697,7 @@ function applyAdvisor(index) {
 }
 function clearFailedComparison(){
   setPlaying(false);time=0;selected=null;
+  clearFork();
   comparisonSource=null;variant=null;feedback={prefix:'A'};
   rebuild();renderFeedback();renderAdvisor();renderDemoStory();
 }
@@ -3325,7 +3767,10 @@ function setCommandBusy(active){
   commandBusy=active;
   document.querySelectorAll('.command button').forEach(button=>button.disabled=active);
   $('language').disabled=active;
-  $('city').disabled=active;
+  $('city').disabled=active||venue.synthetic;
+  $('branch-example').disabled=active;
+  $('branch-form').querySelector('button').disabled=active;
+  $('branch-apply').disabled=active;
   $('demo-play').disabled=active;
   $('profile').disabled=active;
   $('arrival-minutes').disabled=active;
@@ -3343,6 +3788,7 @@ async function startLondonDemo() {
     demoActive=true;city='london';venue=CityVenues.all[city];
     mapMode='3d';mapFallback=false;Object.assign(camera,CityMap3D.viewDefault);
     rainOverride=null;scenarioSource=CityEngine.defaults;config=scenarioSource;
+    clearFork();
     comparisonSource=null;variant=null;time=0;selected=null;feedback={prefix:'A'};
     people=CityEngine.population(config.people,venue,config);
     baseline=CityEngine.simulate(config,people,venue);
@@ -3385,7 +3831,7 @@ function renderIncidentPanel(){
   $('incident-model-note').textContent=type==='none'?msg('incidentNoneNote'):type==='exit'?msg('incidentExitNote'):
     msg('incidentRoadNote',{road:incidentRouteName(hypothetical)});
   const schedule=$('incident-schedule');
-  const runs=[baseline,variant].flatMap((r,i)=>r?.config.incident?[[r,i]]:[]);
+  const runs=activeRuns().filter(([r])=>r.config.incident);
   schedule.hidden=!runs.length;
   schedule.textContent=runs.map(([r,i])=>{
     const d=r.config.incident,stats=r.incidentStats;
@@ -3393,7 +3839,7 @@ function renderIncidentPanel(){
       end:d.end===null?msg('incidentUntilEnd'):clock(r.config.start+d.end)});
     const detail=d.type==='exit'?msg('incidentRerouted',{n:numbers.format(stats?.peopleRerouted||0)}):
       msg('incidentDetours',{n:numbers.format(stats?.detours||0)});
-    return (i?'B':'A')+' / '+msg(incidentKindKey(d))+' · '+incidentRouteName(d)+' · '+period+' · '+detail;
+    return side(i)+' / '+msg(incidentKindKey(d))+' · '+incidentRouteName(d)+' · '+period+' · '+detail;
   }).join(' | ');
 }
 function incidentFeedback(error){
@@ -3417,6 +3863,7 @@ function applyIncident(){
   }
   CityEngine.validate(next);
   exitDemo();clearAdvisor();invalidateShare();replayFocus=0;
+  clearFork();
   comparisonSource=next;
   variant=CityEngine.simulate(effectiveConfig(next),people,venue);
   time=0;selected=null;feedback={prefix:'B'};
@@ -3424,22 +3871,22 @@ function applyIncident(){
 }
 function replayText(run,index,elapsed){
   const info=CityReplay.snapshot(run,elapsed);
-  const prefix=index?'B':'A';
+  const prefix=side(index);
   if(info.stop===null) return prefix+' / '+msg('replayClear',{time:clock(config.start+elapsed)});
   const next=info.next===null?msg('noBus'):msg('nextBus',{time:duration(info.next-elapsed)});
   return prefix+' / '+msg('replayQueue',{time:clock(config.start+elapsed),
     total:countLabel(info.total),stop:msg(CityEngine.stations[info.stop].id),queue:countLabel(info.queue),next});
 }
 function renderReplay(){
-  const runs=variant?[baseline,variant]:[baseline];
+  const runs=activeRuns();
   if(replayFocus>=runs.length) replayFocus=0;
-  const peaks=runs.map(CityReplay.peak);
+  const peaks=runs.map(([run])=>CityReplay.peak(run));
   const elapsed=peaks[replayFocus].time;
   $('peak-buttons').replaceChildren(...peaks.map((point,i)=>{
     const button=document.createElement('button');
     button.className='ghost';button.type='button';
     button.setAttribute('aria-pressed',String(replayFocus===i));
-    button.textContent=msg('replayPeak',{side:i?'B':'A',n:countLabel(point.total),time:clock(config.start+point.time)});
+    button.textContent=msg('replayPeak',{side:side(runs[i][1]),n:countLabel(point.total),time:clock(config.start+point.time)});
     button.addEventListener('click',()=>{
       replayFocus=i;time=point.time;selected=point.stop;setPlaying(false);renderReplay();
       $('peak-buttons').children[i]?.focus({preventScroll:true});
@@ -3447,11 +3894,11 @@ function renderReplay(){
     });
     return button;
   }));
-  const stops=runs.flatMap((run,i)=>{
+  const stops=runs.flatMap(([run,index])=>{
     const last=CityReplay.bottleneck(run);
-    return last?[msg('replayLastStop',{side:i?'B':'A',stop:msg(CityEngine.stations[last.stop].id),time:clock(config.start+last.time)})]:[];
+    return last?[msg('replayLastStop',{side:side(index),stop:msg(CityEngine.stations[last.stop].id),time:clock(config.start+last.time)})]:[];
   });
-  $('replay-detail').textContent=[...runs.map((r,i)=>replayText(r,i,elapsed)),...stops].join(' | ');
+  $('replay-detail').textContent=[...runs.map(([r,i])=>replayText(r,i,elapsed)),...stops].join(' | ');
 }
 function invalidateShare(){
   $('share-status').hidden=true;$('share-fallback').hidden=true;
@@ -3462,13 +3909,13 @@ async function copyShare(){
   status.hidden=false;
   let link;
   try{
-    link=CityShare.link({city,view:mapMode,a:baseline.config,b:variant?.config??null},location.href);
+    link=CityShare.link({city,view:mapMode,a:baseline.config,b:variant?.config??null,c:fork?.config??null,cFrom:forkFrom?.toLowerCase()??null},location.href);
   }catch(error){status.textContent=msg('shareInvalid');return;}
   field.value=link;
   try{
     if(!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
     await navigator.clipboard.writeText(link);
-    fallback.hidden=true;status.textContent=msg('shareCopied');
+    fallback.hidden=true;status.textContent=msg('branchShareCopied');
   }catch(error){
     fallback.hidden=false;status.textContent=msg('shareReady');field.focus();field.select();
   }
@@ -3491,9 +3938,9 @@ function renderRainControl() {
   $('rain-value').value=label;
   input.setAttribute('aria-valuetext',label+(level===0?' · '+msg('rainDry'):level===1?' · '+msg('rainHeavy'):''));
   $('rain-follow').disabled=rainOverride===null;
-  const active=[baseline,variant].filter(Boolean);
-  const lines=active.flatMap((run,j)=>!run.config.rainPlan?.length ? [] :
-    [msg(j?'adjusted':'original')+': '+run.config.rainPlan.map(change=>
+  const active=activeRuns();
+  const lines=active.flatMap(([run,j])=>!run.config.rainPlan?.length ? [] :
+    [side(j)+': '+run.config.rainPlan.map(change=>
       msg('rainOffset',{time:duration(change.at)})+' → '+phaseLabel(change.intensity ?? CityRain.initial(run.config))).join(' · ')]);
   $('rain-schedule').hidden=!lines.length;
   $('rain-schedule').textContent=lines.join(' | ');
@@ -3547,17 +3994,17 @@ function switchToSoftware() {
 }
 function createCard(run,index) {
   const element=document.createElement('article');
-  const name=msg(index?'adjusted':'original');
+  const name=index===2?msg('branchFrom',{source:forkFrom}):msg(index?'adjusted':'original');
   element.dir=document.documentElement.dir;
-  element.className='map-card'+(index?' variant':'');
-  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div><div class="incident-badge" hidden></div></div><div class="queues"></div><div class="inspector" hidden></div>';
+  element.className='map-card'+(index===2?' fork':index?' variant':'');
+  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div><div class="incident-badge" hidden></div><div class="reinforcement-badge" hidden></div></div><div class="visitor-status" hidden></div><div class="queues"></div><div class="inspector" hidden></div>';
   let canvas=element.querySelector('canvas');
   canvas.setAttribute('aria-label',msg(mapMode==='3d'?'canvas3D':'canvas',{name}));
   if(mapMode==='3d'){
     canvas.tabIndex=0;
     canvas.setAttribute('aria-describedby','camera-guide');
   }
-  element.querySelector('.map-badge').textContent=(index?'B / ':'A / ')+name;
+  element.querySelector('.map-badge').textContent=side(index)+' / '+name;
   const weather=element.querySelector('.weather'), incidentBadge=element.querySelector('.incident-badge');
   const viewport=element.querySelector('.map-viewport');
   const queues=element.querySelector('.queues');
@@ -3590,17 +4037,17 @@ function createCard(run,index) {
       map=new CityMap3D.View(canvas,pins,venue,camera,moveCamera,switchToSoftware,true);
     }
   } else map=new CityMap(canvas,pins,venue);
-  return {element,map,run,weather,incidentBadge,inspector:element.querySelector('.inspector'),queueButtons,pins};
+  return {element,map,run,weather,incidentBadge,visitors:element.querySelector('.visitor-status'),dispatch:element.querySelector('.reinforcement-badge'),inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
   for(const card of cards) card.map.dispose?.();
   cards=[];
   mapRegion.replaceChildren();
-  mapRegion.classList.toggle('compare',Boolean(variant));
+  mapRegion.classList.toggle('compare',Boolean(variant||fork));
+  mapRegion.classList.toggle('triple',Boolean(variant&&fork));
   syncViewControls();
   try {
-    cards.push(createCard(baseline,0));
-    if(variant) cards.push(createCard(variant,1));
+    for(const [run,index] of activeRuns()) cards.push(createCard(run,index));
   } catch(error) {
     if(mapMode!=='3d') throw error;
     lost3D();
@@ -3612,10 +4059,11 @@ function rebuild() {
   renderIncidentPanel();
   renderReplay();
   renderMetrics();
+  renderBranch();
   render();
 }
 function endTime() {
-  return Math.max(baseline.duration,variant?.duration || 0);
+  return Math.max(baseline.duration,variant?.duration || 0,fork?.duration || 0);
 }
 function formatDistance(metres) {
   return metres<1000 ? msg('metres',{n:numbers.format(Math.round(metres))}) :
@@ -3639,7 +4087,7 @@ function inspect(run,index,time,frame) {
   const detail=queue>0 ? msg(next===null?'stranded':queue>run.config.capacity?'overload':'waiting') :
     msg(cleared!==null && time>=cleared?'cleared':'walking');
   const status=msg('inspector',{
-    station:msg(station.id),buses:numbers.format(run.config.fleet[index]),
+    station:msg(station.id),buses:numbers.format(CityEngine.fleetAt(run.config,index,time)),
     seats:numbers.format(run.config.capacity),soon,detail
   });
   return status+'\n'+routeDetails(run,index);
@@ -3650,7 +4098,7 @@ function render() {
   transport.timeline.value=t;
   transport.timeline.setAttribute('aria-valuetext',clock(config.start+t));
   transport.clock.value=clock(config.start+t);
-  transport.elapsed.textContent='+'+clock(t).slice(3);
+  transport.elapsed.textContent='+'+clock(t).slice(t<3600?3:0);
   transport.play.textContent=playing?'Ⅱ':'▶';
   transport.play.setAttribute('aria-label',msg(playing?'pause':finished?'replay':'play'));
   $('run-status').textContent=msg(finished?'finished':playing?'running':t?'paused':'ready');
@@ -3666,6 +4114,21 @@ function render() {
     if(visible){
       const text=msg(incidentKindKey(incident))+' · '+incidentRouteName(incident);
       if(card.incidentBadge.textContent!==text) card.incidentBadge.textContent=text;
+    }
+    const addition=card.run.config.reinforcement;
+    card.dispatch.hidden=!addition;
+    if(addition){
+      const text=dispatchText(card.run.config,addition,t);
+      if(card.dispatch.textContent!==text) card.dispatch.textContent=text;
+    }
+    card.visitors.hidden=card.run.config.profile!=='attraction';
+    if(!card.visitors.hidden){
+      const v=CityAttraction.snapshot(card.run.agents,t);
+      const label=msg('attractionLive',{
+        ...Object.fromEntries(Object.entries(v).map(([k,value])=>[k,numbers.format(value)])),
+        rejected:numbers.format(v.turnedAway),time:clock(config.start+closeAt(card.run.config))
+      });
+      if(card.visitors.textContent!==label) card.visitors.textContent=label;
     }
     card.map.draw(card.run,time,msg('metroClosed'),selected);
     frame.queues.forEach((count,i)=>{
@@ -3697,24 +4160,43 @@ function renderMetrics() {
       variant&&numbers.format(variant.shuttleDemand-variant.remaining),'']
   ];
   const showRail=baseline.config.profile==='commute' || baseline.config.railReopensAt!==undefined ||
-    (variant?.config.railReopensAt!==undefined);
+    activeRuns().some(([r])=>r.config.railReopensAt!==undefined);
   if(showRail) rows.push(['profileRailRiders',numbers.format(baseline.metroTotal),variant&&numbers.format(variant.metroTotal),'']);
   $('metrics').classList.toggle('with-rail',showRail);
+  const formatFork={last:finish,profileLast:finish,first,peak:r=>countLabel(r.peakTotal),
+    transported:r=>numbers.format(r.shuttleDemand-r.remaining),profileRailRiders:r=>numbers.format(r.metroTotal)};
   const items=rows.map(([label,a,b,delta])=>{
     const card=document.createElement('div');
     card.className='metric';
     const title=document.createElement('p'),value=document.createElement('strong'),note=document.createElement('small');
     title.textContent=msg(label);
-    if (variant) {
+    if(fork){
+      value.className='triple-values';
+      for(const [entry,index] of activeRuns()){
+        const item=document.createElement('bdi');
+        item.textContent=side(index)+' · '+formatFork[label](entry);
+        value.append(item);
+      }
+    } else if (variant) {
       const left=document.createElement('bdi'),right=document.createElement('bdi');
       left.textContent=a;right.textContent=b;
       value.className='metric-times';
       value.append(left,' → ',right);
     } else value.textContent=a;
-    note.textContent=delta || msg(variant?'pairNote':'baseNote');
+    note.textContent=fork?msg('branchMetric'):delta || msg(variant?'pairNote':'baseNote');
     card.append(title,value,note);
     return card;
   });
+  if(baseline.config.profile==='attraction'){
+    const info=CityAttraction.timeline(config);
+    const p=document.createElement('p');
+    p.className='visitor-status';
+    p.textContent=msg('attractionStats',{
+      admitted:numbers.format(info.admitted),peak:numbers.format(info.occupancyPeak),
+      closing:numbers.format(info.closingDepartures),rejected:numbers.format(info.turnedAway)
+    });
+    p.style.gridColumn='1/-1';items.push(p);
+  }
   $('metrics').replaceChildren(...items);
 }
 function tick(now) {
@@ -3765,7 +4247,11 @@ async function parseInput(text,kind,base) {
     next=payload.config;
     if(base.rainPlan && CityRain.initial(base)===CityRain.initial(next)) next.rainPlan=base.rainPlan;
     if(base.railReopensAt!==undefined && next.metro===base.metro) next.railReopensAt=base.railReopensAt;
-    if(base.profile){next.profile=base.profile;next.arrivalMinutes=base.arrivalMinutes;}
+    if(base.profile){
+      next.profile=base.profile;
+      for(const key of ['arrivalMinutes','dwellMinutes','closingMinutes','entryRate'])
+        if(base[key]!==undefined) next[key]=base[key];
+    }
     if(base.incident) next.incident=base.incident;
   } else {
     try{
@@ -3788,9 +4274,13 @@ function refreshRain(){
   config=effectiveConfig(scenarioSource);
   baseline=CityEngine.simulate(config,people,venue);
   if(comparisonSource) variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
+  const hadFork=Boolean(fork);
+  clearFork();
+  time=Math.min(time,endTime());
+  if(hadFork){rebuild();renderFeedback();return;}
   cards[0].run=baseline;
   if(variant) cards[1].run=variant;
-  time=Math.min(time,endTime());
+  renderBranch();
   transport.timeline.max=Math.max(1,endTime());
   renderRainControl();
   renderIncidentPanel();
@@ -3817,16 +4307,21 @@ async function submit(event,kind) {
     }
     let base=scenarioSource;
     if(isScenario){
-      const legacySample=input===sample('scenario',language,venue);
+      const legacySample=input===sample('scenario',language,venue) && scenarioSource.profile!=='attraction';
       const detected=legacySample?null:CityScenarios.detect(input);
       const profile=legacySample?null:(detected||scenarioSource.profile);
       base=profile?{...CityEngine.defaults,...CityScenarios.inputs(profile)}:CityEngine.defaults;
-      if(profile&&profile===scenarioSource.profile) base.arrivalMinutes=scenarioSource.arrivalMinutes;
+      if(profile&&profile===scenarioSource.profile)
+        for(const key of ['arrivalMinutes','dwellMinutes','closingMinutes','entryRate'])
+          if(scenarioSource[key]!==undefined) base[key]=scenarioSource[key];
     }
     const next=await parseInput(input,kind,base);
+    const previous=venue;
     clearAdvisor();
+    clearFork();
     if(isScenario){
       scenarioSource=next;
+      venue=siteFor(next.profile,city);
       config=effectiveConfig(scenarioSource);
       comparisonSource=null;
       people=CityEngine.population(config.people,venue,config);
@@ -3838,6 +4333,7 @@ async function submit(event,kind) {
       variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
     }
     time=0;
+    if(previous!==venue) localizePage(language,previous);
     rebuild();
     setPlaying(true);
     feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
@@ -3928,7 +4424,8 @@ $('city').addEventListener('change',event=>{
   exitDemo();
   clearAdvisor(true);
   city=event.target.value;
-  venue=CityVenues.all[city];
+  venue=siteFor(config.profile,city);
+  clearFork();
   try {
     localStorage.setItem('citybranch-city',city);
     if(location.protocol!=='file:'){
@@ -3967,6 +4464,99 @@ if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   fetch('/api/status').then(response=>response.ok?response.json():null)
     .then(status=>{llmEnabled=status?.llm===true;}).catch(()=>{});
 }
+const closeAt=config=>(config.closingMinutes??CityAttraction.defaults.closingMinutes)*60;
+const stopName=index=>msg(CityEngine.stations[index].id);
+function dispatchText(cfg,add,t){
+  return msg(t<add.at?'branchPending':'branchActive',{
+    stop:stopName(add.stop),n:numbers.format(add.count),time:clock(cfg.start+add.at)
+  });
+}
+function invalidateBranchPreview(){
+  branchPlan=null;branchMessage=null;renderBranch();
+}
+function clearFork(){
+  if(fork || branchPlan) branchMessage='branchReset';
+  fork=null;forkFrom=null;branchPlan=null;
+}
+function runFor(source){return source==='B'?variant:baseline;}
+function renderBranch(){
+  const output=$('branch-output'),plan=branchPlan,add=fork?.config.reinforcement;
+  let text=branchMessage?msg(branchMessage):'';
+  if(plan) text=msg('branchPlan',{
+    source:plan.source,time:clock(config.start+plan.at),elapsed:duration(plan.at),
+    trigger:plan.trigger==='rainStops'?msg('branchTrigger'):'',
+    n:numbers.format(plan.count),stop:stopName(plan.stop)
+  });
+  else if(!text&&add) text=msg('branchSaved',{
+    source:forkFrom,time:clock(config.start+add.at),n:numbers.format(add.count),stop:stopName(add.stop)
+  });
+  output.textContent=text;
+  output.classList.toggle('error',Boolean(branchMessage && !['branchSetup','branchReset'].includes(branchMessage)));
+  $('branch-apply').hidden=!plan;
+  $('branch-remove').hidden=!fork;
+  $('branch-jump').hidden=!add;
+  $('branch-command').placeholder=msg('branchExample');
+}
+function parseBranch(){
+  return CBBranch.parse($('branch-command').value,{
+    runs:{A:baseline,B:variant},labels:[0,1,2].map(stopName)
+  });
+}
+function previewBranch(){
+  const result=parseBranch();
+  const error=result.error || (/[p{L}p{N}]/u.test(result.rest??'')?'branchSyntax':null);
+  branchPlan=error?null:result;
+  branchMessage=error;
+  renderBranch();
+}
+$('branch-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(commandBusy) return;
+  if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();}
+  previewBranch();
+});
+$('branch-command').addEventListener('input',invalidateBranchPreview);
+$('branch-example').addEventListener('click',()=>{
+  if(commandBusy) return;
+  if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();}
+  const text=msg('branchExample');
+  $('branch-command').value=text;
+  const result=parseBranch();
+  if(result.error==='branchSource'||result.error==='branchRain'){
+    exitDemo();clearAdvisor();invalidateShare();clearFork();
+    comparisonSource={...(comparisonSource??scenarioSource),rain:true,rainPlan:[{at:0,intensity:.5},{at:300,intensity:0}]};
+    delete comparisonSource.rainIntensity;
+    variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
+    replayFocus=0;time=0;setPlaying(false);feedback={prefix:'B'};
+    branchMessage='branchSetup';
+    rebuild();renderFeedback();
+  }else invalidateBranchPreview();
+  $('branch-command').focus();
+});
+$('branch-apply').addEventListener('click',()=>{
+  if(!branchPlan || commandBusy) return;
+  if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();return;}
+  const {source,at,stop,count}=branchPlan;
+  const base=runFor(source).config;
+  const next=CityEngine.validate({...base,reinforcement:{at,stop,count}});
+  const nextFork=CityEngine.simulate(next,people,venue);
+  exitDemo();invalidateShare();replayFocus=0;
+  fork=nextFork;forkFrom=source;
+  branchPlan=null;branchMessage=null;
+  // Keep playback and the camera on the same clock; applying C never rewinds A/B.
+  rebuild();
+});
+$('branch-remove').addEventListener('click',()=>{
+  invalidateShare();clearFork();branchMessage=null;
+  replayFocus=0;time=Math.min(time,endTime());rebuild();
+});
+$('branch-jump').addEventListener('click',()=>{
+  if(!fork?.config.reinforcement)return;
+  time=fork.config.reinforcement.at;
+  setPlaying(false);
+  $('workspace').scrollIntoView({block:'start',behavior:'auto'});
+});
+
 localizePage(language);
 rebuild();
 renderFeedback();
@@ -3974,9 +4564,14 @@ if(snapshot){
   $('scenario').value='';
   $('intervention').value='';
   $('share-status').hidden=false;
-  $('share-status').textContent=msg('shareRestored');
+  $('share-status').textContent=msg('branchShareRestored');
 } else if(shareInvalid){
   $('share-status').hidden=false;$('share-status').textContent=msg('shareInvalid');
 } else if(new URLSearchParams(location.search).get('demo')==='london') startLondonDemo();
+
+if(!snapshot && scenarioSource.profile==='attraction'){
+  transport.speed.value='240';
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true);
+}
 </script>
 </body></html>

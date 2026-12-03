@@ -15,20 +15,29 @@ const CityScenarios = (() => {
       beats:[[0,.12,.23,[.43,.14,.43]],[.12,.39,.50,[.44,.16,.40]],[.39,.68,.20,[.45,.21,.34]],[.68,1,.07,[.38,.28,.34]]]},
     other: {minutes:25,people:500,start:at(19,0),rain:false,metro:true,fleet:[3,2,2],rail:.25,
       beats:[[0,.25,.24,[.39,.33,.28]],[.25,.5,.28,[.36,.33,.31]],[.5,.75,.26,[.33,.34,.33]],[.75,1,.22,[.32,.31,.37]]]},
-    commute: {minutes:45,people:1500,start:at(17,30),rain:false,metro:false,fleet:[5,4,4],rail:.59}
+    commute: {minutes:45,people:1500,start:at(17,30),rain:false,metro:false,fleet:[5,4,4],rail:.59},
+    attraction: {minutes:38,people:620,start:at(16,0),rain:false,metro:true,fleet:[2,2,2],rail:.32,
+      dwellMinutes:27,closingMinutes:60,entryRate:35}
   });
 
   function has(id){return typeof id==='string' && Object.hasOwn(profiles,id);}
   function valid(config) {
     if(!config || typeof config!=='object') return false;
     const {profile,arrivalMinutes}=config;
+    const properties=[['dwellMinutes',5,90],['closingMinutes',10,110],['entryRate',1,250]];
     return (profile===undefined || has(profile)) &&
-      (arrivalMinutes===undefined || (Number.isInteger(arrivalMinutes)&&arrivalMinutes>=5&&arrivalMinutes<=90));
+      (arrivalMinutes===undefined || (Number.isInteger(arrivalMinutes)&&arrivalMinutes>=5&&arrivalMinutes<=90)) &&
+      properties.every(([key,min,max])=>config[key]===undefined ||
+        (profile==='attraction'&&Number.isInteger(config[key])&&config[key]>=min&&config[key]<=max));
   }
   function inputs(id){
     if(!has(id)) return null;
     const {minutes,people,start,rain,metro,fleet}=profiles[id];
-    return {profile:id,arrivalMinutes:minutes,people,start,rain,metro,fleet:[...fleet]};
+    const out={profile:id,arrivalMinutes:minutes,people,start,rain,metro,fleet:[...fleet]};
+    if(id==='attraction'){
+      for(const key of ['dwellMinutes','closingMinutes','entryRate'])out[key]=profiles[id][key];
+    }
+    return out;
   }
   function pick(weights,u){
     for(let i=0;i<weights.length-1;i++){u-=weights[i];if(u<0)return i;}
@@ -69,13 +78,14 @@ const CityScenarios = (() => {
       const origin=start<40?[.60,.24,.16]:start<seconds*.53?[.48,.32,.20]:[.42,.32,.26];
       return {start,exit:pick(origin,random()),railShare:p.rail};
     }
-    const beats=p.beats;
+    const beats=p.beats || profiles.other.beats;
     const [from,to,,origin]=beats[pick(beats.map(beat=>beat[2]),random())];
     const start=Math.floor(seconds*(from+(to-from)*random()));
     return {start,exit:pick(origin,random()),railShare:p.rail};
   }
 
   const kinds={
+    attraction:/(?:景[点點]|景[区區]|[参參][观觀](?:景[点點]|博物[馆館]|美[术術][馆館]|[动動]物[园園]|公[园園]|水族[馆館])|博物[馆館]|美[术術][馆館]|[动動]物[园園]|游[乐樂][园園]|水族[馆館])|\b(?:tourist attraction|museum visit|visitors? (?:to|at) (?:the )?(?:museum|zoo|aquarium)|aquarium|theme park|zoo|attraction touristique|visite du musée|parque temático|museo turístico|atracción turística)\b|музей|туристическ\p{L}+\s+достопримечательност|متحف|حديقة\s+الحيوانات/iu,
     festival:/(?:音乐节|音樂節|艺术节|藝術節|文化节|文化節)|\b(?:music\s+festival|festival|festivales)\b|фестивал[ьяюеий]|مهرجان/iu,
     concert:/(?:演唱会|演唱會|音乐会|音樂會|演奏会|演奏會)|\b(?:concerts?|concertos?|conciertos?|recital)\b|концерт|حفلة\s+موسيقية|حفل\s+غنائي/iu,
     gala:/(?:晚会|晚會|晚间演出|晚間演出|晚宴|慈善晚会|慈善晚會|颁奖典礼|頒獎典禮|庆典|慶典|庆功宴|慶功宴|酒会|酒會)|\b(?:gala|banquets?|award\s+(?:ceremony|show)|evening\s+show|formal\s+dinner|banquete|cena\s+formal|soirée\s+de\s+gala)\b|гала|банкет|حفل\s+(?:عشاء|رسمي|خيري)/iu,
@@ -86,7 +96,7 @@ const CityScenarios = (() => {
   const outage=/(?:停运|停運|中断|中斷|故障|关闭|關閉|延误|延誤)|\b(?:outage|breakdown|disruption|closed|closure|suspended|stoppage|delay(?:ed|s)?|interruption|fermé(?:e)?|ferm[ée]ture|cerrad[oa]|cierre|suspensión|retraso)\b|закрыт|останов|перебо|задерж|توقف|تعطل|إغلاق|تأخير/iu;
   function detect(text){
     const s=String(text).normalize('NFKC');
-    const event=['festival','concert','gala','sports'].find(id=>kinds[id].test(s));
+    const event=['festival','concert','gala','sports','attraction'].find(id=>kinds[id].test(s));
     if(commute.test(s) && (!event || outage.test(s))) return 'commute';
     if(event) return event;
     // Exhibition GO / Exhibition Place is a proper name, not an expo.

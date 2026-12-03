@@ -141,3 +141,21 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 .peak-buttons button[aria-pressed=true]{background:#234346;border-color:#79c9b5;color:#e2fff3}
 #share-fallback:not([hidden]){display:grid;gap:4px;color:var(--muted);font-size:12px;margin-top:6px}
 #share-url{width:100%;min-width:0;font:12px ui-monospace,monospace}
+
+/* Branch checkpoints and the three-up simulation share one clock. */
+.branch-panel{margin:12px 0;padding:13px 15px;border:1px solid #36465b;background:#131f2e;border-radius:12px}
+.branch-head,.branch-actions,#branch-form{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.branch-head{justify-content:space-between;margin-bottom:9px}
+.branch-head h2{font-size:16px;margin:0 0 4px}
+.branch-head p,#branch-output{font-size:13px;color:var(--muted);margin:0}
+#branch-form input{flex:1 1 240px;min-width:0;padding:9px 11px;color:var(--ink);background:#0b121b;border:1px solid #405369;border-radius:7px}
+#branch-output:not(:empty){margin:8px 0;color:#d8e7f3}
+#branch-output.error{color:#ffb1a4}
+.branch-panel [hidden],.visitor-status[hidden],.reinforcement-badge[hidden]{display:none}
+.maps .map-card.fork .map-badge{border-color:#a090e4;color:#e2d5ff}
+.reinforcement-badge{position:absolute;bottom:8px;inset-inline-end:8px;max-width:85%;padding:4px 6px;background:#251e3eef;color:#e6d7ff;border:1px solid #9b88dd;border-radius:5px;font-size:11px;pointer-events:none}
+.visitor-status{padding:8px 10px;color:#b9e7fc;background:#132835;border-top:1px solid #325263;font-size:12px}
+.metric .triple-values{font-size:clamp(12px,1.4vw,17px);display:grid;gap:4px}
+.metric .triple-values bdi{white-space:normal}
+@media(min-width:1040px){.maps.compare.triple{grid-template-columns:repeat(3,minmax(0,1fr))}.triple .map-viewport{aspect-ratio:1.2}.triple .queue{padding-inline:6px}}
+@media(min-width:571px) and (max-width:1039px){.triple .map-card.fork{grid-column:1/-1}.triple .map-card.fork .map-viewport{aspect-ratio:2.4}}
