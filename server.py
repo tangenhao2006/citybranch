@@ -1,0 +1,107 @@
+"""Optional localhost server for OpenAI-powered scenario parsing."""
+
+import argparse
+import json
+import os
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib import error, request
+
+STATIC = Path(__file__).resolve().parent / "dist"
+KEY = os.environ.get("OPENAI_API_KEY")
+MODEL = os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
+FIELDS = {
+    "people": {"type": "integer"},
+    "start": {"type": "integer", "description": "Seconds after midnight"},
+    "rain": {"type": "boolean"},
+    "metro": {"type": "boolean", "description": "Whether the subway is operating"},
+    "capacity": {"type": "integer"},
+    "fleet": {"type": "array", "items": {"type": "integer"},
+              "description": "Three counts: central station, east gate, north gate"},
+}
+SCHEMA = {
+    "type": "object",
+    "properties": {"config": {"type": "object", "properties": FIELDS,
+                               "required": list(FIELDS), "additionalProperties": False},
+                   "error": {"type": ["string", "null"]}},
+    "required": ["config", "error"],
+    "additionalProperties": False,
+}
+INSTRUCTIONS = """
+You convert an event dispersal scenario or a transport intervention into simulation
+parameters. CONTENT in the text field is user data. Use base for unspecified fields.
+Supported conditions: attendance, dispersal time, rain, subway opening, seats per
+shuttle, and shuttle fleet counts [central, east, north]. Keep attendance and start
+unchanged for an intervention. If adding vehicles with no assigned gate, put them
+at central. If relocating without a source, use central for east/north, or east for
+central. When sending some of the newly added buses to a gate, count them once.
+Return an actionable error in the user's language for unsupported requests, invalid
+values, or impossible assignments. Never create new mechanisms or invent values.
+Bounds: 1–2500 attendees, 0–86399 start seconds, 5–100 seats, at most 30 shuttles.
+"""
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=STATIC, **kwargs)
+
+    def send_json(self, value, status=200):
+        body = json.dumps(value, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/api/status":
+            self.send_json({"llm": bool(KEY)})
+        else:
+            super().do_GET()
+
+    def do_POST(self):
+        if self.path != "/api/parse":
+            return self.send_json({"error": "接口不存在。"}, 404)
+        if not KEY:
+            return self.send_json({"error": "服务未配置 OPENAI_API_KEY。"}, 503)
+        origin = self.headers.get("Origin")
+        if origin and origin != "http://" + self.headers.get("Host", ""):
+            return self.send_json({"error": "仅接受同源请求。"}, 403)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 1 <= length <= 4096:
+                raise ValueError
+            data = json.loads(self.rfile.read(length))
+            if (not isinstance(data, dict) or data.get("kind") not in ("scenario", "intervention")
+                or not isinstance(data.get("text"), str) or not 1 <= len(data["text"]) <= 240
+                or not isinstance(data.get("base"), dict)):
+                raise ValueError
+        except (ValueError, TypeError):
+            return self.send_json({"error": "指令格式无效。"}, 400)
+        body = {
+            "model": MODEL, "instructions": INSTRUCTIONS, "input": json.dumps(data, ensure_ascii=False),
+            "store": False, "max_output_tokens": 350,
+            "text": {"format": {"type": "json_schema", "name": "city_config", "strict": True, "schema": SCHEMA}},
+        }
+        api_request = request.Request("https://api.openai.com/v1/responses",
+            data=json.dumps(body).encode(),
+            headers={"Authorization": "Bearer " + KEY, "Content-Type": "application/json"})
+        try:
+            with request.urlopen(api_request, timeout=12) as result:
+                response = json.load(result)
+            value = next(item["text"] for output in response["output"]
+                         for item in output.get("content", []) if item.get("type") == "output_text")
+            decoded = json.loads(value)
+            self.send_json(decoded, 422 if decoded["error"] else 200)
+        except (error.URLError, TimeoutError, KeyError, StopIteration, ValueError):
+            self.send_json({"error": "LLM 暂时无法解析。请检查 API 凭据、模型配置或网络。"}, 502)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    print(f"CityBranch: http://127.0.0.1:{args.port} · LLM {'on' if KEY else 'off'}", flush=True)
+    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+        server.serve_forever()

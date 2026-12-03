@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1017">
+<title>CityBranch · 一句话，模拟一座城市</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./engine.js"></script>
+<script defer src="./map.js"></script>
+<script defer src="./app.js"></script>
+</head>
+<body>
+<header class="top"><div class="brand"><span class="logo" aria-hidden="true">◈</span><strong>CityBranch</strong><span class="brand-sub">城市模拟实验室</span></div><button class="ghost" id="model">模拟规则 <span aria-hidden="true">ⓘ</span></button></header>
+<main>
+<section class="hero">
+<div class="eyebrow"><span></span> CITY SCENARIO SIMULATOR</div>
+<h1>一句话，模拟一座城市<span>。</span></h1>
+<p>用一句话设定突发状况，再改变一个条件，看看同一座城会发生什么。</p>
+</section>
+<section class="commands" aria-label="场景与干预">
+<form id="scenario-form" class="command">
+<label for="scenario"><span class="step">A</span> 设置场景 <small>SCENARIO</small></label>
+<textarea id="scenario" rows="2" maxlength="240" required>音乐节晚上 10 点散场，突然下雨，地铁站临时关闭。600 人要坐接驳车离开。</textarea>
+<button class="primary" type="submit"><span aria-hidden="true">▶</span> 运行场景</button>
+</form>
+<form id="intervention-form" class="command intervention">
+<label for="intervention"><span class="step">B</span> 改变条件 <small>WHAT IF</small></label>
+<textarea id="intervention" rows="2" maxlength="240" required>加三辆车，把其中一辆调到东门。</textarea>
+<button class="secondary" type="submit"><span aria-hidden="true">◈</span> 创建对比</button>
+</form>
+</section>
+<p id="feedback" role="status" aria-live="polite"></p>
+<section class="workspace" aria-label="模拟工作台">
+<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2>城市沙盘</h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i>观众</span><span><i class="bus"></i>接驳车</span><span><i class="station"></i>站点</span></div></div>
+<div class="maps" id="maps"></div>
+<div class="transport">
+<button class="play" id="play" type="button" aria-label="播放">▶</button>
+<button class="icon-button" id="reset" type="button" aria-label="回到起点" title="回到起点">↺</button>
+<output id="clock" for="timeline">22:00:00</output>
+<input id="timeline" type="range" min="0" max="1" value="0" aria-label="模拟时间轴">
+<span class="elapsed" id="elapsed"></span>
+<label class="speed"><span class="sr-only">播放速度</span><select id="speed"><option value="6">6×</option><option value="12" selected>12×</option><option value="30">30×</option><option value="60">60×</option></select></label>
+</div>
+</section>
+<section class="results" aria-label="模拟结果">
+<div class="results-title"><h2>结果对比</h2><span>按完整模拟计算</span></div>
+<div id="metrics" class="metrics"></div>
+</section>
+<footer><span>CityBranch</span><span>离散事件模拟 · 站点与路线为虚构示意</span></footer>
+</main>
+<dialog id="model-dialog"><form method="dialog"><button class="icon-button close" aria-label="关闭">×</button></form><h2>模拟规则</h2><p>当前沙盘支持音乐节等活动的散场交通。可用中文或英文指定散场时间、人数、天气、地铁状态、车队规模和单车座位数。干预还支持向东门或北门增派、调配车辆。</p><p>两边共用同一批观众和抵达时间。每秒更新步行、排队、车辆到站和上车事件。下雨会放慢步行和车速。地铁开放时，部分观众会改乘地铁。</p><p>页面使用本地指令解析。站点运力、路程和人群分配均为演示模型参数。需要 LLM 解析更自由的表达时，可以用项目附带的可选服务启动。</p></dialog>
+</body></html>

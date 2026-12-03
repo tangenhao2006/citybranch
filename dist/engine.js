@@ -1,0 +1,174 @@
+'use strict';
+
+const CityEngine = (() => {
+  const stations = [
+    {id:'main', name:'中央接驳站', walk:54, first:82, loop:181},
+    {id:'east', name:'东门', walk:75, first:101, loop:164},
+    {id:'north', name:'北门', walk:93, first:121, loop:196}
+  ];
+  const defaults = {people:600, start:22*3600, rain:true, metro:false, capacity:24, fleet:[3,1,1]};
+  const limit = 7200;
+  const numberPattern = '[0-9零〇一二两三四五六七八九十百千]+';
+  const digits = '零一二三四五六七八九';
+  const english = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+  const quantity = numberPattern + '|' + Object.keys(english).join('|');
+  function number(value) {
+    if (/^\d+$/.test(value)) return Number(value);
+    if (Object.hasOwn(english, value)) return english[value];
+    let total = 0, digit = 0;
+    for (const char of value) {
+      if ('十百千'.includes(char)) {
+        total += (digit || 1) * ({十:10,百:100,千:1000}[char]);
+        digit = 0;
+      } else digit = char === '两' ? 2 : char === '〇' ? 0 : digits.indexOf(char);
+    }
+    return total + digit;
+  }
+  const match = (text, pattern) => text.match(new RegExp(pattern.replaceAll('{n}', '(' + quantity + ')'), 'iu'));
+  function validate(config) {
+    const integers = [config.people, config.start, config.capacity, ...config.fleet];
+    if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
+        config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
+        config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
+        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean') {
+      throw new Error('参数超出范围。人数支持 1–2500，座位数支持 5–100，车队最多 30 辆。');
+    }
+    return config;
+  }
+  function parse(text, kind, base = defaults) {
+    text = text.toLowerCase().normalize('NFKC');
+    const config = {...base, fleet:[...base.fleet]};
+    let matched = false, totalAdd = 0;
+    const people = match(text, '{n}\\s*(?:名?\\s*(?:人|观众)|people|attendees)');
+    const capacity = match(text, '{n}\\s*(?:个?\\s*(?:座位|座)|seats?)');
+    const clock = text.match(/(?:(晚上|下午|早上|上午)\s*)?(\d{1,2})\s*(?::\s*(\d{2})|点\s*(\d{1,2})?\s*(?:分)?|(?=\s*(?:pm|am)\b))\s*(pm|am)?/i);
+    if (kind === 'scenario' && people) {config.people = number(people[1]); matched = true;}
+    if (capacity) {config.capacity = number(capacity[1]); matched = true;}
+    if (kind === 'scenario' && clock) {
+      const hour = Number(clock[2]), minute = Number(clock[3] || clock[4] || 0);
+      if (hour > 23 || minute > 59) throw new Error('请输入有效的散场时间。');
+      const pm = /晚上|下午/.test(clock[1] || '') || clock[5] === 'pm';
+      const am = /早上|上午/.test(clock[1] || '') || clock[5] === 'am';
+      config.start = ((pm && hour < 12 ? hour + 12 : am && hour === 12 ? 0 : hour) * 60 + minute) * 60;
+      matched = true;
+    }
+    if (/(?:不再?下雨|没下雨|雨停|晴天|晴朗|no rain|clear skies|dry weather|rain stops)/.test(text)) {config.rain = false; matched = true;}
+    else if (/下雨|降雨|暴雨|\brain(?:ing|y|fall)?\b/.test(text)) {config.rain = true; matched = true;}
+    if (/(?:地铁|metro|subway)[^，。,.；;]{0,20}(?:关闭|停运|停用|closed|shut|suspend)/.test(text)) {config.metro = false; matched = true;}
+    else if (/(?:开放|恢复|重开|open|reopen)[^，。,.；;]{0,12}(?:地铁|metro|subway)|(?:地铁|metro|subway)[^，。,.；;]{0,18}(?:开放|恢复|重开|\bopen\b|reopen)/.test(text)) {config.metro = true; matched = true;}
+    if (kind === 'scenario') {
+      const buses = match(text, '{n}\\s*(?:辆\\s*(?:接驳车|公交车|巴士|车)?|(?:shuttle )?bus(?:es)?)');
+      if (buses) {
+        const fleet = number(buses[1]);
+        config.fleet = [fleet - Math.min(fleet, 2), Number(fleet > 0), Number(fleet > 1)];
+        matched = true;
+      }
+    } else {
+      const clauses = text.split(/[，,。；;]/);
+      for (const clause of clauses) {
+        const target = /东门|east gate/.test(clause) ? 1 : /北门|north gate/.test(clause) ? 2 : /中央|main (?:hub|station)/.test(clause) ? 0 : -1;
+        const add = match(clause, '(?:增加|增派|新增|加派|加|add|send)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
+        const remove = match(clause, '(?:减少|撤掉|撤走|减|remove)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
+        const move = match(clause, '{n}\\s*辆(?:车|接驳车)?[^，。,.；;]{0,8}(?:调|派|分配)(?:到|去|往|给)|(?:move|assign|reassign|调派|调|派)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
+        if (add) {
+          const count = number(add[1]);
+          config.fleet[Math.max(target,0)] += count;
+          if (target === -1) totalAdd += count;
+          matched = true;
+        } else if (remove) {
+          config.fleet[Math.max(target,0)] -= number(remove[1]);
+          matched = true;
+        } else if (move && target >= 0) {
+          const count = number(move[1] || move[2]);
+          if (target !== 0) {config.fleet[0] -= count; config.fleet[target] += count;}
+          else {config.fleet[1] -= count; config.fleet[0] += count;}
+          if (/其中|of (?:them|those)/.test(clause) && count > totalAdd) throw new Error('调配给其他站点的新增车辆超过了实际新增数量。');
+          matched = true;
+        }
+      }
+    }
+    if (!matched && !(kind === 'scenario' && /散场|音乐节|演唱会|festival|concert/.test(text))) {
+      throw new Error(kind === 'scenario' ? '请输入一个散场场景，例如 600 人、下雨、地铁关闭。' : '未识别到可模拟的调整。试试「加三辆车，把其中一辆调到东门」或「恢复地铁」。');
+    }
+    if (config.fleet.some(n => n < 0)) throw new Error('调走的车辆超过了该站可用车数。');
+    return validate(config);
+  }
+
+  function random(seed) {
+    return () => {
+      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  }
+  function population(count) {
+    const rng = random(20271209);
+    return Array.from({length:count}, (_,id) => {
+      const choice = rng(), metro = rng() < .26;
+      const start = Math.floor((rng() + rng()) * 51);
+      const jitter = Math.floor(rng() * 30);
+      return {id, stop:choice < .5 ? 0 : choice < .83 ? 1 : 2, metro, start, jitter};
+    });
+  }
+  function simulate(config, people = population(config.people)) {
+    const traffic = config.rain ? 1.23 : 1;
+    const agents = people.map(p => {
+      const stop = config.metro && p.metro ? 3 : p.stop;
+      const walk = stop === 3 ? 72 : stations[stop].walk;
+      return {...p, stop, arrival:p.start + Math.round((walk+p.jitter)*traffic), boarded:null};
+    });
+    const arrivals = stations.map((_, i) => agents.filter(p=>p.stop===i).sort((a,b)=>a.arrival-b.arrival || a.id-b.id));
+    const buses = stations.flatMap((station,i) => {
+      const first = Math.round(station.first*traffic);
+      const loop = Math.round(station.loop*traffic);
+      const count = config.fleet[i];
+      return Array.from({length:count}, (_,j)=>({stop:i,index:j,first:first+Math.round(j*loop/count),loop}));
+    });
+    const metroRiders = agents.filter(p=>p.stop===3);
+    metroRiders.forEach(p=>{p.boarded=p.arrival;});
+    const frames = [];
+    const waiting = stations.map(()=>[]);
+    const cursor = [0,0,0];
+    const peak = [0,0,0], cleared = [null,null,null];
+    const finalArrival = Math.max(0,...agents.map(p=>p.arrival));
+    let boardTotal = 0, lastBoard = null;
+    const metroArrivals = new Uint16Array(limit+1);
+    metroRiders.forEach(p=>metroArrivals[p.arrival]++);
+    let metroTotal = 0;
+    for (let t=0; t<=limit; t++) {
+      metroTotal += metroArrivals[t];
+      for (let i=0;i<stations.length;i++) {
+        while (cursor[i]<arrivals[i].length && arrivals[i][cursor[i]].arrival <= t) {
+          waiting[i].push(arrivals[i][cursor[i]++]);
+        }
+      }
+      for (const bus of buses) {
+        if (t < bus.first || (t-bus.first)%bus.loop !== 0) continue;
+        const boarding = waiting[bus.stop].splice(0,config.capacity);
+        boarding.forEach(p=>{p.boarded=t;});
+        boardTotal += boarding.length;
+        if (boarding.length) lastBoard=t;
+      }
+      const queues = waiting.map((line,i) => {
+        peak[i] = Math.max(peak[i],line.length);
+        if (!line.length && cursor[i] === arrivals[i].length && arrivals[i].length && cleared[i] === null) cleared[i]=t;
+        return line.length;
+      });
+      frames.push({queues, boarded:boardTotal, metro:metroTotal});
+      if (t>=finalArrival && (boardTotal+metroTotal===agents.length ||
+          waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
+    }
+    const duration = frames.length-1;
+    const shuttleDemand = agents.length-metroRiders.length;
+    const remaining = shuttleDemand-boardTotal;
+    return {config, agents, buses, frames, duration, peak, cleared, shuttleDemand,
+      lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
+      peakTotal:Math.max(...frames.map(frame=>frame.queues.reduce((a,b)=>a+b,0)))};
+  }
+  function nextBus(run,index,time) {
+    const times = run.buses.filter(bus=>bus.stop===index).map(bus=>
+      time<=bus.first ? bus.first : bus.first+Math.ceil((time-bus.first)/bus.loop)*bus.loop);
+    return times.length ? Math.min(...times) : null;
+  }
+  return {stations, defaults, parse, validate, population, simulate, nextBus};
+})();
+if (typeof module !== 'undefined') module.exports=CityEngine;
