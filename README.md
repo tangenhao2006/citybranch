@@ -13,6 +13,12 @@ Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator 
 
 The original Toronto example adds three shuttles and assigns one of those to East Gate. The Toronto baseline assigns 303 people to the central stop, 107 to East Gate and 190 to North Gate. East Gate clears at 22:25:11 in the original run and 22:22:12 after the change. The final boarding moves from 22:25:11 to 22:23:44 because North Gate becomes the last stop to clear. These figures describe the illustrative model.
 
+## Rotatable 3D view
+
+Use the **2.5D / 3D** buttons above the map. In 3D, drag to orbit, and pinch or use the scroll wheel to zoom. There are also camera buttons and keyboard controls (arrows, +, and −). In comparison mode the two viewports share one camera and simulation clock. Switching views does not restart a run or change its results.
+
+The offline HTML and the live site both include the 3D renderer without an external library. This is a WebGL model of the venue district, not a photorealistic or navigational map. Browsers without WebGL fall back to the existing 2.5D map. Add `view=3d` to the link query to open in 3D by default.
+
 ## Rain intensity and timed weather
 
 Drag **Starting rain** anywhere between 0% (dry) and 100% (heavy rain). No preset stops are required. The slider overrides the starting intensity in both runs, while any scheduled changes still happen at their planned times. **Use text weather** restores the starting intensity from the instructions.

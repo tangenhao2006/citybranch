@@ -57,6 +57,27 @@
 #rain-intensity::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#ddf7ff;border:2px solid #305d77;box-shadow:0 0 8px #64b4d477}
 #rain-schedule{margin:7px 2px 1px}
 @media(max-width:570px){.rain-panel{grid-template-columns:minmax(0,1fr);gap:9px}#rain-intensity{height:36px}}
+
+.map-controls{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0;padding:6px 14px 9px}
+.view-picker,.camera-tools{display:inline-flex;align-items:center;gap:4px;direction:ltr}
+.view-picker{padding:3px;border:1px solid #3a4c61;border-radius:9px;background:#0e1722}
+.view-picker button,.camera-button{border:1px solid transparent;border-radius:6px;background:transparent;color:#b5c8de;font-size:13px;font-weight:750;min-height:32px;padding:0 9px;white-space:nowrap}
+.view-picker button[aria-pressed=true]{color:#101e2e;background:#a9d9ef;border-color:#bceafa}
+.view-picker button:hover:not([aria-pressed=true]),.camera-button:hover{background:#293d50;color:#f6fcff}
+.camera-tools[hidden],.three-dimensional [hidden]{display:none!important}
+.camera-button{min-width:34px;padding:0 6px;background:#172636;border-color:#3a4d62;font-size:17px}
+#camera-guide,#map-fallback{color:var(--muted);font-size:12px;line-height:1.45;margin:0}
+#map-fallback{color:#f8bfab}
+.three-dimensional .map-viewport{aspect-ratio:2.42;min-height:300px}
+.three-dimensional.compare .map-viewport{aspect-ratio:1.54;min-height:265px}
+.three-dimensional canvas{touch-action:none;cursor:grab}
+.three-dimensional canvas:focus-visible{outline:2px solid #a9d9ef;outline-offset:-3px}
+.three-dimensional canvas.grabbing{cursor:grabbing}
+.three-dimensional .map-pin{z-index:2}
+.three-dimensional .map-badge,.three-dimensional .weather{z-index:3}
+.landmark-3d{position:absolute;z-index:1;pointer-events:none;white-space:nowrap;transform:translate(-50%,-100%);font-size:11px;font-weight:750;color:#dceaf7;text-shadow:0 1px 2px #0a1725,0 0 5px #091018;background:#0b1825bf;padding:2px 5px;border-radius:4px}
+.landmark-3d.rail-closed{color:#ffb1a4}
+@media(max-width:570px){.map-controls{padding:5px 8px 8px}.camera-button{min-height:38px;min-width:38px}.three-dimensional .map-viewport,.three-dimensional.compare .map-viewport{aspect-ratio:1.42;min-height:225px}.landmark-3d{font-size:9px}}
 </style>
 </head>
 <body>
@@ -115,6 +136,21 @@
 <p id="feedback" role="status" aria-live="polite"></p>
 <section class="workspace" data-aria="workspace">
 <div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 id="venue-name"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
+<div class="map-controls">
+  <div class="view-picker" role="group" data-aria="viewMode">
+    <button id="view-2d" type="button" aria-pressed="true">2.5D</button>
+    <button id="view-3d" type="button" aria-pressed="false">3D</button>
+  </div>
+  <div class="camera-tools" id="camera-tools" role="group" data-aria="cameraTools" hidden>
+    <button class="camera-button" id="camera-left" type="button" data-aria="cameraLeft" data-title="cameraLeft">↶</button>
+    <button class="camera-button" id="camera-right" type="button" data-aria="cameraRight" data-title="cameraRight">↷</button>
+    <button class="camera-button" id="camera-in" type="button" data-aria="cameraIn" data-title="cameraIn">+</button>
+    <button class="camera-button" id="camera-out" type="button" data-aria="cameraOut" data-title="cameraOut">−</button>
+    <button class="camera-button" id="camera-reset" type="button" data-aria="cameraReset" data-title="cameraReset">⌂</button>
+  </div>
+  <p id="camera-guide" data-copy="cameraGuide" hidden></p>
+  <p id="map-fallback" role="status" data-copy="cameraFallback" hidden></p>
+</div>
 <div class="maps" id="maps"></div>
 <div class="transport" dir="ltr">
 <button class="play" id="play" type="button">▶</button>
@@ -846,6 +882,7 @@ if (typeof module !== 'undefined') module.exports=CityEngine;
 const CityI18n = (() => {
   const locales = {
     en: {
+      viewMode:"Map view", cameraTools:"3D camera", cameraLeft:"Rotate left", cameraRight:"Rotate right", cameraIn:"Zoom in", cameraOut:"Zoom out", cameraReset:"Reset camera", cameraGuide:"Drag to orbit. Pinch or scroll to zoom. Comparison maps share the camera.", cameraFallback:"3D is unavailable here; the simulation is still running in 2.5D.", canvas3D:"Rotatable 3D city map for {name}",
       rainIntensity:"Starting rain", rainDry:"No rain", rainHeavy:"Heavy rain", rainLight:"Light rain", rainRegular:"Rain", rainHint:"Drag anywhere to adjust the starting rain in both scenarios. Timed changes still run.", rainTry:"Try a timed command", rainFromText:"Use text weather", rainExample:"In 30 minutes, heavy rain for 10 minutes, then light rain", weatherSchedule:"Use a timed instruction such as “In 30 minutes, heavy rain for 10 minutes, then light rain.” Keep changes within two simulated hours.", rainOffset:"+{time}",
       city:'City', cityNote:'One venue district per city · Switching cities resets the comparison', citySource:'Venue and transit reference',
       venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Assigned: {people} · Walk: {walk} · Shuttle loop: {loop}',
@@ -883,6 +920,7 @@ const CityI18n = (() => {
       timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
+      viewMode:"地图视图", cameraTools:"3D 镜头", cameraLeft:"向左旋转", cameraRight:"向右旋转", cameraIn:"放大", cameraOut:"缩小", cameraReset:"重置镜头", cameraGuide:"拖动旋转，双指或滚轮缩放。双屏共用同一个视角。", cameraFallback:"此浏览器暂时无法显示 3D，模拟已切回 2.5D。", canvas3D:"{name}的可旋转 3D 城市地图",
       rainIntensity:"开场雨势", rainDry:"无雨", rainHeavy:"暴雨", rainLight:"小雨", rainRegular:"中雨", rainHint:"拖动可调两边的开场雨势，之后的天气变化仍按指令执行。", rainTry:"试试定时天气", rainFromText:"按文本设定", rainExample:"30分钟后下暴雨维持10分钟，然后保持小雨", weatherSchedule:"请输入类似「30分钟后下暴雨维持10分钟，然后保持小雨」的指令。天气变化需在模拟开始后的两小时内。", rainOffset:"+{time}",
       city:'选择城市', cityNote:'每座城市取一个活动街区 · 切换城市会重置对比', citySource:'场馆与交通参考资料',
       venueName:'多伦多 · {site}', metres:'{n} 米', metreRange:'{min}–{max} 米', kilometres:'{n} 公里', routeDetails:'分配 {people} · 步行 {walk} · 车辆环线 {loop}',
@@ -920,6 +958,7 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
+      viewMode:"Vue de la carte", cameraTools:"Caméra 3D", cameraLeft:"Tourner à gauche", cameraRight:"Tourner à droite", cameraIn:"Zoom avant", cameraOut:"Zoom arrière", cameraReset:"Réinitialiser la caméra", cameraGuide:"Faites glisser pour tourner, pincez ou utilisez la molette pour zoomer. Les deux cartes partagent la caméra.", cameraFallback:"La 3D est indisponible ici. La simulation continue en 2,5D.", canvas3D:"Carte 3D pivotante pour {name}",
       rainIntensity:"Pluie au départ", rainDry:"Pas de pluie", rainHeavy:"Fortes pluies", rainLight:"Pluie légère", rainRegular:"Pluie", rainHint:"Glissez pour régler la pluie initiale dans les deux scénarios. Les changements programmés sont conservés.", rainTry:"Essayer une commande", rainFromText:"Suivre le texte", rainExample:"Dans 30 minutes, fortes pluies pendant 10 minutes, puis pluie légère", weatherSchedule:"Essayez « Dans 30 minutes, fortes pluies pendant 10 minutes, puis pluie légère ». Limitez les changements aux deux premières heures.", rainOffset:"+{time}",
       city:'Ville', cityNote:'Un quartier par ville · Changer de ville réinitialise la comparaison', citySource:'Sources sur le lieu et les transports',
       venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Affectation : {people} · Marche : {walk} · Circuit : {loop}',
@@ -957,6 +996,7 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
+      viewMode:"Vista del mapa", cameraTools:"Cámara 3D", cameraLeft:"Girar a la izquierda", cameraRight:"Girar a la derecha", cameraIn:"Acercar", cameraOut:"Alejar", cameraReset:"Restablecer cámara", cameraGuide:"Arrastra para girar; pellizca o usa la rueda para acercar. Los dos mapas comparten la cámara.", cameraFallback:"La vista 3D no está disponible aquí. La simulación sigue en 2,5D.", canvas3D:"Mapa 3D giratorio para {name}",
       rainIntensity:"Lluvia inicial", rainDry:"Sin lluvia", rainHeavy:"Lluvia intensa", rainLight:"Lluvia ligera", rainRegular:"Lluvia", rainHint:"Desliza para ajustar la lluvia inicial de ambos escenarios. Los cambios programados se conservan.", rainTry:"Probar una instrucción", rainFromText:"Usar el texto", rainExample:"En 30 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera", weatherSchedule:"Prueba «En 30 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera». Los cambios deben ocurrir durante las dos primeras horas.", rainOffset:"+{time}",
       city:'Ciudad', cityNote:'Un barrio por ciudad · Cambiar de ciudad reinicia la comparación', citySource:'Referencia del recinto y el transporte',
       venueName:'{site} · Toronto', metres:'{n} m', metreRange:'{min}–{max} m', kilometres:'{n} km', routeDetails:'Asignación: {people} · A pie: {walk} · Circuito: {loop}',
@@ -994,6 +1034,7 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
+      viewMode:"Вид карты", cameraTools:"3D-камера", cameraLeft:"Повернуть влево", cameraRight:"Повернуть вправо", cameraIn:"Приблизить", cameraOut:"Отдалить", cameraReset:"Сбросить камеру", cameraGuide:"Перетаскивайте для поворота, меняйте масштаб жестом или колёсиком. Камера общая для обеих карт.", cameraFallback:"Режим 3D недоступен. Моделирование продолжается в 2,5D.", canvas3D:"Вращаемая 3D-карта: {name}",
       rainIntensity:"Дождь в начале", rainDry:"Без дождя", rainHeavy:"Ливень", rainLight:"Слабый дождь", rainRegular:"Дождь", rainHint:"Перетащите ползунок, чтобы изменить дождь в начале обоих сценариев. Изменения по расписанию сохраняются.", rainTry:"Пример расписания", rainFromText:"По тексту", rainExample:"Через 30 минут ливень на 10 минут, затем слабый дождь", weatherSchedule:"Пример: «Через 30 минут ливень на 10 минут, затем слабый дождь». Изменения должны быть в пределах первых двух часов.", rainOffset:"+{time}",
       city:'Город', cityNote:'Один район на город · Смена города сбрасывает сравнение', citySource:'Источник о площадке и транспорте',
       venueName:'{site} · Торонто', metres:'{n} м', metreRange:'{min}–{max} м', kilometres:'{n} км', routeDetails:'Назначено: {people} · Пешком: {walk} · Кольцевой маршрут: {loop}',
@@ -1031,6 +1072,7 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      viewMode:"عرض الخريطة", cameraTools:"كاميرا ثلاثية الأبعاد", cameraLeft:"تدوير إلى اليسار", cameraRight:"تدوير إلى اليمين", cameraIn:"تكبير", cameraOut:"تصغير", cameraReset:"إعادة ضبط الكاميرا", cameraGuide:"اسحب للتدوير، واستخدم إصبعين أو عجلة الفأرة للتكبير. تشترك الخريطتان في زاوية العرض.", cameraFallback:"العرض ثلاثي الأبعاد غير متاح هنا. تستمر المحاكاة في وضع 2.5D.", canvas3D:"خريطة مدينة ثلاثية الأبعاد قابلة للدوران: {name}",
       rainIntensity:"المطر عند البداية", rainDry:"بلا مطر", rainHeavy:"أمطار غزيرة", rainLight:"أمطار خفيفة", rainRegular:"أمطار", rainHint:"حرّك المؤشر لضبط المطر عند بداية السيناريوهين. تبقى تغيّرات الطقس المجدولة سارية.", rainTry:"جرّب أمرًا موقّتًا", rainFromText:"اتّبع النص", rainExample:"بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة", weatherSchedule:"جرّب «بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة». يجب أن تكون التغيّرات خلال أول ساعتين.", rainOffset:"+{time}",
       city:'المدينة', cityNote:'حي واحد لكل مدينة · تغيير المدينة يعيد ضبط المقارنة', citySource:'مرجع الموقع والنقل',
       venueName:'{site} · تورونتو', metres:'{n} م', metreRange:'{min}–{max} م', kilometres:'{n} كم', routeDetails:'المخصصون: {people} · المشي: {walk} · مسار الحافلة: {loop}',
@@ -1425,6 +1467,362 @@ class CityMap {
 <script>
 'use strict';
 
+// Dependency-free WebGL viewport. World coordinates are local metres: x east,
+// y south and z above the ground. The simulator remains the source of all motion.
+const CityMap3D = (() => {
+  const near=35, far=6200, focal=1.56;
+  const viewDefault={yaw:-1.07,pitch:.82,zoom:1};
+  const palette=['#fce38f','#82d7fc','#c0a8fc','#87e8be'];
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const rgb=hex=>[1,3,5].map(i=>Number.parseInt(hex.slice(i,i+2),16)/255);
+  const shade=(col,n)=>col.map(v=>Math.min(1,v*n));
+  const subtract=(a,b)=>a.map((v,i)=>v-b[i]);
+  const dot=(a,b)=>a.reduce((v,n,i)=>v+n*b[i],0);
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const unit=a=>a.map(v=>v/Math.hypot(...a));
+
+  function pose(width,height,camera) {
+    const aspect=width/height;
+    const radius=Math.max(1330,1150/aspect)/camera.zoom;
+    const target=[57,18,-10];
+    const h=radius*Math.cos(camera.pitch);
+    const eye=[target[0]+h*Math.cos(camera.yaw),target[1]+h*Math.sin(camera.yaw),target[2]+radius*Math.sin(camera.pitch)];
+    const forward=unit(subtract(target,eye));
+    const right=unit(cross(forward,[0,0,1]));
+    const up=cross(right,forward);
+    return {width,height,aspect,eye,right,up,forward};
+  }
+  function project(p,cam) {
+    const v=subtract(p,cam.eye), depth=dot(v,cam.forward);
+    if(depth<near || depth>far) return null;
+    const nx=dot(v,cam.right)*focal/(cam.aspect*depth);
+    const ny=dot(v,cam.up)*focal/depth;
+    return [(nx+1)*cam.width/2,(1-ny)*cam.height/2,depth];
+  }
+
+  class Mesh {
+    constructor(){this.data=[];}
+    vertex(p,color){this.data.push(...p,...color);}
+    tri(a,b,c,col){this.vertex(a,col);this.vertex(b,col);this.vertex(c,col);}
+    quad(a,b,c,d,col){this.tri(a,b,c,col);this.tri(a,c,d,col);}
+    polygon(points,z,col){
+      const coords=points.map(([x,y])=>[x,y,z]);
+      for(let i=2;i<coords.length;i++) this.tri(coords[0],coords[i-1],coords[i],col);
+    }
+    box(x,y,z,w,d,h,col,yaw=0) {
+      const co=Math.cos(yaw), si=Math.sin(yaw);
+      const floor=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]]
+        .map(([u,v])=>[x+u*co-v*si,y+u*si+v*co,z]);
+      const roof=floor.map(([a,b])=>[a,b,z+h]);
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4;
+        this.quad(floor[i],floor[j],roof[j],roof[i],shade(col,[.67,.86,.81,.56][i]));
+      }
+      this.quad(...roof,shade(col,1.18));
+    }
+    strip(a,b,width,z,col) {
+      const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+      if(!len) return;
+      const x=-dy/len*width/2,y=dx/len*width/2;
+      this.quad([a[0]+x,a[1]+y,z],[b[0]+x,b[1]+y,z],[b[0]-x,b[1]-y,z],[a[0]-x,a[1]-y,z],col);
+    }
+    path(points,width,z,col,dashes=false){
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],b=points[i];
+        if(!dashes){this.strip(a,b,width,z,col);continue;}
+        const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+        for(let t=0;t<len;t+=15) {
+          const stop=Math.min(t+6,len);
+          this.strip([a[0]+dx*t/len,a[1]+dy*t/len],[a[0]+dx*stop/len,a[1]+dy*stop/len],width,z,col);
+        }
+      }
+    }
+  }
+
+  function stadium(mesh,cx,cy,w,d,h,col) {
+    const N=36;
+    const ring=(angle,scale,z)=>[cx+Math.cos(angle)*scale*w/2,cy+Math.sin(angle)*scale*d/2,z];
+    for(let i=0;i<N;i++){
+      const a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N;
+      const outer=shade(col,i%3===0?1.1:.75+Math.sin(a)*.21);
+      mesh.quad(ring(a,1,1),ring(b,1,1),ring(b,1,h),ring(a,1,h),outer);
+      mesh.quad(ring(a,1,h),ring(b,1,h),ring(b,.70,h),ring(a,.70,h),shade(col,1.35));
+      mesh.quad(ring(a,.70,h),ring(b,.70,h),ring(b,.53,6),ring(a,.53,6),shade(col,.59));
+      mesh.tri([cx,cy,5.9],ring(a,.54,5.9),ring(b,.54,5.9),rgb('#2f625c'));
+    }
+    mesh.strip([cx,cy-d*.17],[cx,cy+d*.17],1.7,6.1,rgb('#6da396'));
+  }
+  function tree(mesh,x,y,h) {
+    mesh.box(x,y,.7,2.6,2.6,h*.72,rgb('#4a5150'));
+    const col=rgb('#358173');
+    const d=h*.29;
+    const verts=[[x-d,y-d,h*.40],[x+d,y-d,h*.40],[x+d,y+d,h*.40],[x-d,y+d,h*.40]];
+    for(let i=0;i<4;i++) mesh.tri(verts[i],verts[(i+1)%4],[x,y,h],shade(col,.70+i*.14));
+  }
+  function landscape(venue) {
+    const mesh=new Mesh();
+    const accent=rgb(venue.accent || '#829cae');
+    const land=rgb('#243945');
+    mesh.box(64,45,-76,1500,875,68,rgb('#2e4553'));
+    mesh.box(64,45,-8,1500,875,8,land);
+    if(venue.id==='toronto') {
+      const shore=[[-667,383],[-362,353],[-210,373],[116,322],[433,278],[797,211]];
+      for(let i=1;i<shore.length;i++){
+        const a=shore[i-1],b=shore[i];
+        mesh.quad([...a,.1],[...b,.1],[b[0],481,.1],[a[0],481,.1],rgb('#193e57'));
+      }
+      mesh.path(shore,3,.20,rgb('#3c6981'));
+    } else if(venue.water) {
+      mesh.polygon(venue.water.points.map(([x,y])=>[clamp(x,-685,813),clamp(y,-391,481)]),.14,rgb('#234e67'));
+    }
+    const parks=venue.parks||[[-429,148,163,132],[130,125,196,79],[395,132,123,61],[637,-90,95,57],[-367,-105,137,72]];
+    for(const [x,y,w,d] of parks) {
+      mesh.box(x+w/2,y+d/2,.30,w,d,.4,rgb('#285145'));
+      for(let a=14;a<w-8;a+=22) for(const b of [9,d-12]) tree(mesh,x+a,y+b,14+(a%5));
+    }
+    for(const road of venue.roads){
+      const pts=venue.route(road.nodes).points;
+      const w=road.arterial?27:16;
+      mesh.path(pts,w+4,1.0,rgb('#567283'));
+      mesh.path(pts,w,1.18,rgb('#293945'));
+      mesh.path(pts,1.25,1.32,rgb('#80939e'),true);
+    }
+    venue.pedestrianLinks.forEach((path,i)=>mesh.path(venue.route(path).points,2.3,1.38,rgb(i%2?'#5a6058':'#677878')));
+    venue.shuttles.forEach((r,i)=>mesh.path(r.points,1.6,1.55,shade(rgb(palette[i]),.57),true));
+    for(const [i,place] of venue.landmarks.entries()){
+      const {center:[x,y],size:[w,d],kind,height}=place;
+      const h=Math.max(6,height*1.35);
+      if(kind==='stadium') stadium(mesh,x,y,w,d,h,accent);
+      else if(kind==='park'){
+        mesh.box(x,y,1,w*.8,d*.7,1,rgb('#315947'));
+        mesh.box(x-10,y-5,2,45,34,14,rgb('#9b77b8'));
+      } else if(kind!=='green' && kind!=='water'){
+        const col=shade(accent,.67+(i%3)*.07);
+        mesh.box(x,y,1,w,d,h,col);
+        mesh.box(x,y,h+1,w*.88,d*.86,2,shade(col,1.05));
+        for(let dx=-w/2+9;dx<w/2-5;dx+=13){
+          mesh.box(x+dx,y+d/2+.45,Math.max(5,h*.37),4.3,1.2,2.9,rgb('#d8b680'));
+          mesh.box(x+dx,y-d/2-.45,Math.max(5,h*.59),4.3,1.2,2.9,rgb('#9cbdd0'));
+        }
+      }
+    }
+    venue.stopPoints.slice(0,3).forEach(([x,y],i)=>{
+      const color=rgb(palette[i]);
+      mesh.box(x,y,1.4,30,24,.8,shade(color,.62));
+      for(const dx of [-8,8]) mesh.box(x+dx,y,2,2,2,10,rgb('#677b93'));
+      mesh.box(x,y,12,23,12,2.2,color);
+    });
+    return mesh;
+  }
+
+  function routeAt(route,p) {
+    let left=clamp(p,0,1)*route.metres;
+    for(let i=0;i<route.lengths.length;i++){
+      const [x,y]=route.points[i], [a,b]=route.points[i+1], len=route.lengths[i];
+      if(!len) continue;
+      if(left<=len) return [x+(a-x)*left/len,y+(b-y)*left/len,Math.atan2(b-y,a-x)];
+      left-=len;
+    }
+    return [...route.points.at(-1),0];
+  }
+
+  const vertexSource=`
+attribute vec3 aPosition;
+attribute vec3 aColor;
+uniform vec3 uEye, uRight, uUp, uForward;
+uniform float uAspect, uPixels;
+varying vec3 vColor;
+void main() {
+  vec3 v=aPosition-uEye;
+  float z=dot(v,uForward);
+  float n=${near.toFixed(1)};
+  float f=${far.toFixed(1)};
+  gl_Position=vec4(dot(v,uRight)*${focal.toFixed(2)}/uAspect,dot(v,uUp)*${focal.toFixed(2)},z*(f+n)/(f-n)-2.0*f*n/(f-n),z);
+  gl_PointSize=clamp(5900.0/max(1.0,z),2.6,8.4)*uPixels;
+  vColor=mix(aColor,vec3(.06,.10,.15),smoothstep(1050.0,3100.0,z)*.64);
+}`;
+  const fragmentSource=`
+precision mediump float;
+uniform float uAlpha;
+uniform bool uPoints;
+varying vec3 vColor;
+void main() {
+  if(uPoints){
+    float r=length(gl_PointCoord-vec2(.5,.5));
+    if(r>.5) discard;
+    gl_FragColor=vec4(vColor*(1.13-r*.55),1.0-smoothstep(.36,.5,r));
+  }else{
+    gl_FragColor=vec4(vColor,uAlpha);
+  }
+}`;
+
+  function makeShader(gl,type,source) {
+    const shader=gl.createShader(type);
+    gl.shaderSource(shader,source);gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) {
+      const error=gl.getShaderInfoLog(shader);gl.deleteShader(shader);throw new Error(error || '3D shader failed');
+    }
+    return shader;
+  }
+  class View {
+    constructor(canvas,pins,venue,camera,change,onLost) {
+      this.canvas=canvas;this.pins=pins;this.venue=venue;this.camera=camera;
+      this.gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'low-power'});
+      if(!this.gl) throw new Error('WebGL is not available');
+      const gl=this.gl;
+      const vs=makeShader(gl,gl.VERTEX_SHADER,vertexSource),fs=makeShader(gl,gl.FRAGMENT_SHADER,fragmentSource);
+      const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);
+      gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS)) {gl.deleteProgram(program);throw new Error('3D program failed');}
+      this.program=program;
+      this.u=Object.fromEntries(['Eye','Right','Up','Forward','Aspect','Pixels','Alpha','Points'].map(n=>[n,gl.getUniformLocation(program,'u'+n)]));
+      this.a=['Position','Color'].map(n=>gl.getAttribLocation(program,'a'+n));
+      this.ground=gl.createBuffer();this.dynamic=gl.createBuffer();
+      const terrain=new Float32Array(landscape(venue).data);
+      this.terrainCount=terrain.length/6;
+      gl.bindBuffer(gl.ARRAY_BUFFER,this.ground);gl.bufferData(gl.ARRAY_BUFFER,terrain,gl.STATIC_DRAW);
+      gl.clearColor(.043,.078,.119,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      this.labels=venue.landmarks.filter(p=>p.kind==='stadium'||p.kind==='rail'||p.kind==='gate').slice(0,5)
+        .map(p=>{
+          const element=document.createElement('span');
+          element.className='landmark-3d';element.textContent=p.name;element.dir='auto';
+          element.setAttribute('aria-hidden','true');
+          if(p.kind==='rail') element.dataset.rail='true';
+          canvas.parentElement.append(element);
+          return {element,point:[...p.center,Math.max(17,p.height*1.35+7)]};
+        });
+      this.attach(change);
+      canvas.addEventListener('webglcontextlost',event=>{
+        event.preventDefault();
+        if(!this.disposed) onLost();
+      });
+    }
+    attach(change) {
+      const c=this.canvas, touches=new Map();
+      const gap=()=>{const [a,b]=[...touches.values()];return Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]));};
+      c.addEventListener('pointerdown',e=>{
+        if(e.pointerType==='mouse' && e.button!==0) return;
+        if(touches.size>=2) return;
+        touches.set(e.pointerId,[e.clientX,e.clientY]);c.setPointerCapture(e.pointerId);
+        if(e.pointerType==='mouse') c.focus({preventScroll:true});
+        c.classList.add('grabbing');
+      });
+      c.addEventListener('pointermove',e=>{
+        if(!touches.has(e.pointerId)) return;
+        const [x,y]=touches.get(e.pointerId);
+        const g=touches.size===2?gap():0;
+        touches.set(e.pointerId,[e.clientX,e.clientY]);
+        if(g) change(0,0,gap()/g);
+        else change((x-e.clientX)*.009,(e.clientY-y)*.007,1);
+      });
+      const release=e=>{touches.delete(e.pointerId);if(!touches.size)c.classList.remove('grabbing');};
+      for(const ev of ['pointerup','pointercancel','lostpointercapture']) c.addEventListener(ev,release);
+      c.addEventListener('wheel',e=>{e.preventDefault();change(0,0,Math.exp(-clamp(e.deltaY,-120,120)*.003));},{passive:false});
+      c.addEventListener('keydown',e=>{
+        const action={ArrowLeft:[.15,0,1],ArrowRight:[-.15,0,1],ArrowUp:[0,.12,1],ArrowDown:[0,-.12,1],
+          '+':[0,0,1.18],'=':[0,0,1.18],'-':[0,0,1/1.18]}[e.key];
+        if(action){e.preventDefault();change(...action);}
+      });
+    }
+    dispose() {
+      this.disposed=true;
+      const gl=this.gl;
+      gl.deleteBuffer(this.ground);gl.deleteBuffer(this.dynamic);gl.deleteProgram(this.program);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+    geometry(buffer,count,type,alpha=1,points=false){
+      const gl=this.gl;
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      this.a.forEach((loc,i)=>{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,24,i*12);});
+      gl.uniform1f(this.u.Alpha,alpha);
+      gl.uniform1i(this.u.Points,Number(points));
+      gl.drawArrays(type,0,count);
+    }
+    drawMesh(mesh,type,alpha=1,points=false){
+      if(!mesh.data.length) return;
+      const gl=this.gl;
+      gl.bindBuffer(gl.ARRAY_BUFFER,this.dynamic);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh.data),gl.DYNAMIC_DRAW);
+      this.geometry(this.dynamic,mesh.data.length/6,type,alpha,points);
+    }
+    draw(run,time,metroClosed,selected) {
+      const {width,height}=this.canvas.getBoundingClientRect();
+      if(!width||!height||this.disposed) return;
+      const pixels=Math.min(window.devicePixelRatio||1,1.75);
+      const w=Math.ceil(width*pixels),h=Math.ceil(height*pixels);
+      if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
+      const cam=pose(width,height,this.camera),gl=this.gl;
+      gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(this.program);
+      for(const key of ['Eye','Right','Up','Forward']) gl.uniform3fv(this.u[key],cam[key.toLowerCase()]);
+      gl.uniform1f(this.u.Aspect,cam.aspect);gl.uniform1f(this.u.Pixels,pixels);
+      this.geometry(this.ground,this.terrainCount,gl.TRIANGLES);
+
+      const objects=new Mesh();
+      if(selected!==null){
+        const color=rgb(palette[selected]);
+        this.venue.walks.forEach(routes=>objects.path(routes[selected].points,3,2.0,rgb('#e1eff8'),true));
+        objects.path(this.venue.shuttles[selected].points,4.1,2.2,color);
+      }
+      for(const bus of run.buses){
+        const trip=bus.trips.find(leg=>leg.arrive>time);
+        const progress=trip?run.weather.progress(trip.start,trip.arrive,time):1;
+        const [x,y,a]=routeAt(bus.route,progress);
+        objects.box(x,y,2,24,9,7,rgb('#60d5b7'),a);
+        objects.box(x+7*Math.cos(a),y+7*Math.sin(a),9,6,7.9,1,rgb('#c5f5de'),a);
+      }
+      this.drawMesh(objects,gl.TRIANGLES);
+
+      const crowd=new Mesh(), rows=[0,0,0,0], sample=Math.max(1,Math.ceil(run.agents.length/850));
+      const colors=palette.map(rgb);
+      for(const person of run.agents){
+        if(person.id%sample || person.start>time || (person.boarded!==null && person.boarded<=time)) continue;
+        let x,y;
+        if(time>=person.arrival){
+          const row=rows[person.stop]++, [a,b]=this.venue.stopPoints[person.stop];
+          x=a-9-(row%12)*3.6;y=b+11+Math.floor(row/12)*3.4;
+        } else{
+          [x,y]=routeAt(person.route,run.weather.progress(person.start,person.arrival,time));
+          x+=(person.id%13-6)*.85;y+=(person.jitter%11-5)*.9;
+        }
+        crowd.vertex([x,y,6.5],colors[person.stop]);
+      }
+      this.drawMesh(crowd,gl.POINTS,1,true);
+      const level=run.weather.at(time);
+      if(level>0){
+        const rain=new Mesh(), col=rgb('#8bcaff');
+        for(let i=0;i<Math.ceil(260*level);i++){
+          const z=190-(i*13.07+time*(20+level*17))%190;
+          const x=(i*73.137+z*.27)%1410-635,y=(i*41.443)%850-380;
+          rain.vertex([x,y,z],col);rain.vertex([x-4,y+2,Math.max(0,z-15-level*13)],col);
+        }
+        gl.depthMask(false);this.drawMesh(rain,gl.LINES,.17+level*.28);gl.depthMask(true);
+      }
+      const place=(element,point,pad)=>{
+        const at=project(point,cam);
+        const hide=!at||at[0]<pad||at[0]>width-pad||at[1]<25||at[1]>height-8;
+        if(element.hidden!==hide) element.hidden=hide;
+        if(!hide){element.style.left=at[0]+'px';element.style.top=at[1]+'px';}
+      };
+      this.pins.forEach((pin,i)=>place(pin,[...this.venue.stopPoints[i],21],32));
+      this.labels.forEach(({element,point})=>place(element,point,43));
+      const railIndex=this.labels.findIndex(({element})=>element.dataset.rail==='true');
+      if(railIndex>=0){
+        const rail=this.labels[railIndex].element;
+        const label=run.config.metro ? this.venue.railName : '× '+metroClosed;
+        if(rail.textContent!==label) rail.textContent=label;
+        rail.classList.toggle('rail-closed',!run.config.metro);
+      }
+      this.canvas.dataset.rendered='3d';
+    }
+  }
+  return {View,pose,project,landscape,routeAt,viewDefault};
+})();
+if(typeof module!=='undefined') module.exports=CityMap3D;
+</script>
+<script>
+'use strict';
+
 const $ = id => document.getElementById(id);
 const mapRegion = $('maps');
 const transport = {play:$('play'),timeline:$('timeline'),clock:$('clock'),elapsed:$('elapsed'),speed:$('speed')};
@@ -1440,6 +1838,16 @@ try {
   if(Object.hasOwn(CityVenues.all,fromUrl)) city=fromUrl;
   else if(Object.hasOwn(CityVenues.all,saved)) city=saved;
 } catch {}
+let mapMode='2d';
+try {
+  const param=new URLSearchParams(location.search).get('view');
+  const saved=localStorage.getItem('citybranch-view');
+  if(['2d','3d'].includes(param)) mapMode=param;
+  else if(['2d','3d'].includes(saved)) mapMode=saved;
+} catch {}
+let mapFallback=false;
+let cameraFrame=0;
+const camera={...CityMap3D.viewDefault};
 let venue = CityVenues.all[city];
 let scenarioSource=CityEngine.defaults;
 let comparisonSource=null;
@@ -1543,13 +1951,54 @@ function renderFeedback() {
     : prefix+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
   $('feedback').classList.toggle('error',Boolean(error));
 }
+function syncViewControls() {
+  const in3D=mapMode==='3d';
+  $('view-2d').setAttribute('aria-pressed',String(!in3D));
+  $('view-3d').setAttribute('aria-pressed',String(in3D));
+  $('camera-tools').hidden=!in3D;
+  $('camera-guide').hidden=!in3D;
+  $('map-fallback').hidden=!mapFallback;
+  mapRegion.classList.toggle('three-dimensional',in3D);
+}
+function cameraChanged() {
+  if(!cameraFrame) cameraFrame=requestAnimationFrame(()=>{cameraFrame=0;render();});
+}
+function moveCamera(yaw,pitch,scale) {
+  camera.yaw=(camera.yaw+yaw)%(Math.PI*2);
+  camera.pitch=Math.max(.27,Math.min(1.37,camera.pitch+pitch));
+  camera.zoom=Math.max(.66,Math.min(2.6,camera.zoom*scale));
+  cameraChanged();
+}
+function switchView(mode) {
+  if(mode===mapMode) return;
+  mapMode=mode;mapFallback=false;
+  rebuild();
+  if(mapFallback) return;
+  try {
+    localStorage.setItem('citybranch-view',mapMode);
+    if(location.protocol!=='file:'){
+      const url=new URL(location.href);
+      url.searchParams.set('view',mapMode);
+      history.replaceState(null,'',url);
+    }
+  } catch {}
+}
+function lost3D() {
+  if(mapMode!=='3d') return;
+  mapMode='2d';mapFallback=true;rebuild();
+}
 function createCard(run,index) {
   const element=document.createElement('article');
   const name=msg(index?'adjusted':'original');
   element.dir=document.documentElement.dir;
   element.className='map-card'+(index?' variant':'');
   element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues"></div><div class="inspector" hidden></div>';
-  element.querySelector('canvas').setAttribute('aria-label',msg('canvas',{name}));
+  const canvas=element.querySelector('canvas');
+  canvas.setAttribute('aria-label',msg(mapMode==='3d'?'canvas3D':'canvas',{name}));
+  if(mapMode==='3d'){
+    canvas.tabIndex=0;
+    canvas.setAttribute('aria-describedby','camera-guide');
+  }
   element.querySelector('.map-badge').textContent=(index?'B / ':'A / ')+name;
   const weather=element.querySelector('.weather');
   const viewport=element.querySelector('.map-viewport');
@@ -1570,14 +2019,23 @@ function createCard(run,index) {
     }
   });
   mapRegion.append(element);
-  const map=new CityMap(element.querySelector('canvas'),pins,venue);
+  const map=mapMode==='3d' ? new CityMap3D.View(canvas,pins,venue,camera,moveCamera,lost3D) : new CityMap(canvas,pins,venue);
   return {element,map,run,weather,inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
+  for(const card of cards) card.map.dispose?.();
+  cards=[];
   mapRegion.replaceChildren();
   mapRegion.classList.toggle('compare',Boolean(variant));
-  cards=[createCard(baseline,0)];
-  if(variant) cards.push(createCard(variant,1));
+  syncViewControls();
+  try {
+    cards.push(createCard(baseline,0));
+    if(variant) cards.push(createCard(variant,1));
+  } catch(error) {
+    if(mapMode!=='3d') throw error;
+    lost3D();
+    return;
+  }
   transport.timeline.max=Math.max(1,endTime());
   renderRainControl();
   renderMetrics();
@@ -1834,6 +2292,15 @@ $('city').addEventListener('change',event=>{
   localizePage(language,previous);
   rebuild();
   renderFeedback();
+});
+$('view-2d').addEventListener('click',()=>switchView('2d'));
+$('view-3d').addEventListener('click',()=>switchView('3d'));
+$('camera-left').addEventListener('click',()=>moveCamera(.27,0,1));
+$('camera-right').addEventListener('click',()=>moveCamera(-.27,0,1));
+$('camera-in').addEventListener('click',()=>moveCamera(0,0,1.22));
+$('camera-out').addEventListener('click',()=>moveCamera(0,0,1/1.22));
+$('camera-reset').addEventListener('click',()=>{
+  Object.assign(camera,CityMap3D.viewDefault);cameraChanged();
 });
 $('model').addEventListener('click',()=>$('model-dialog').showModal());
 new ResizeObserver(()=>render()).observe(mapRegion);

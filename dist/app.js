@@ -15,6 +15,16 @@ try {
   if(Object.hasOwn(CityVenues.all,fromUrl)) city=fromUrl;
   else if(Object.hasOwn(CityVenues.all,saved)) city=saved;
 } catch {}
+let mapMode='2d';
+try {
+  const param=new URLSearchParams(location.search).get('view');
+  const saved=localStorage.getItem('citybranch-view');
+  if(['2d','3d'].includes(param)) mapMode=param;
+  else if(['2d','3d'].includes(saved)) mapMode=saved;
+} catch {}
+let mapFallback=false;
+let cameraFrame=0;
+const camera={...CityMap3D.viewDefault};
 let venue = CityVenues.all[city];
 let scenarioSource=CityEngine.defaults;
 let comparisonSource=null;
@@ -118,13 +128,54 @@ function renderFeedback() {
     : prefix+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
   $('feedback').classList.toggle('error',Boolean(error));
 }
+function syncViewControls() {
+  const in3D=mapMode==='3d';
+  $('view-2d').setAttribute('aria-pressed',String(!in3D));
+  $('view-3d').setAttribute('aria-pressed',String(in3D));
+  $('camera-tools').hidden=!in3D;
+  $('camera-guide').hidden=!in3D;
+  $('map-fallback').hidden=!mapFallback;
+  mapRegion.classList.toggle('three-dimensional',in3D);
+}
+function cameraChanged() {
+  if(!cameraFrame) cameraFrame=requestAnimationFrame(()=>{cameraFrame=0;render();});
+}
+function moveCamera(yaw,pitch,scale) {
+  camera.yaw=(camera.yaw+yaw)%(Math.PI*2);
+  camera.pitch=Math.max(.27,Math.min(1.37,camera.pitch+pitch));
+  camera.zoom=Math.max(.66,Math.min(2.6,camera.zoom*scale));
+  cameraChanged();
+}
+function switchView(mode) {
+  if(mode===mapMode) return;
+  mapMode=mode;mapFallback=false;
+  rebuild();
+  if(mapFallback) return;
+  try {
+    localStorage.setItem('citybranch-view',mapMode);
+    if(location.protocol!=='file:'){
+      const url=new URL(location.href);
+      url.searchParams.set('view',mapMode);
+      history.replaceState(null,'',url);
+    }
+  } catch {}
+}
+function lost3D() {
+  if(mapMode!=='3d') return;
+  mapMode='2d';mapFallback=true;rebuild();
+}
 function createCard(run,index) {
   const element=document.createElement('article');
   const name=msg(index?'adjusted':'original');
   element.dir=document.documentElement.dir;
   element.className='map-card'+(index?' variant':'');
   element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues"></div><div class="inspector" hidden></div>';
-  element.querySelector('canvas').setAttribute('aria-label',msg('canvas',{name}));
+  const canvas=element.querySelector('canvas');
+  canvas.setAttribute('aria-label',msg(mapMode==='3d'?'canvas3D':'canvas',{name}));
+  if(mapMode==='3d'){
+    canvas.tabIndex=0;
+    canvas.setAttribute('aria-describedby','camera-guide');
+  }
   element.querySelector('.map-badge').textContent=(index?'B / ':'A / ')+name;
   const weather=element.querySelector('.weather');
   const viewport=element.querySelector('.map-viewport');
@@ -145,14 +196,23 @@ function createCard(run,index) {
     }
   });
   mapRegion.append(element);
-  const map=new CityMap(element.querySelector('canvas'),pins,venue);
+  const map=mapMode==='3d' ? new CityMap3D.View(canvas,pins,venue,camera,moveCamera,lost3D) : new CityMap(canvas,pins,venue);
   return {element,map,run,weather,inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
+  for(const card of cards) card.map.dispose?.();
+  cards=[];
   mapRegion.replaceChildren();
   mapRegion.classList.toggle('compare',Boolean(variant));
-  cards=[createCard(baseline,0)];
-  if(variant) cards.push(createCard(variant,1));
+  syncViewControls();
+  try {
+    cards.push(createCard(baseline,0));
+    if(variant) cards.push(createCard(variant,1));
+  } catch(error) {
+    if(mapMode!=='3d') throw error;
+    lost3D();
+    return;
+  }
   transport.timeline.max=Math.max(1,endTime());
   renderRainControl();
   renderMetrics();
@@ -409,6 +469,15 @@ $('city').addEventListener('change',event=>{
   localizePage(language,previous);
   rebuild();
   renderFeedback();
+});
+$('view-2d').addEventListener('click',()=>switchView('2d'));
+$('view-3d').addEventListener('click',()=>switchView('3d'));
+$('camera-left').addEventListener('click',()=>moveCamera(.27,0,1));
+$('camera-right').addEventListener('click',()=>moveCamera(-.27,0,1));
+$('camera-in').addEventListener('click',()=>moveCamera(0,0,1.22));
+$('camera-out').addEventListener('click',()=>moveCamera(0,0,1/1.22));
+$('camera-reset').addEventListener('click',()=>{
+  Object.assign(camera,CityMap3D.viewDefault);cameraChanged();
 });
 $('model').addEventListener('click',()=>$('model-dialog').showModal());
 new ResizeObserver(()=>render()).observe(mapRegion);

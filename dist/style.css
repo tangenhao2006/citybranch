@@ -50,3 +50,24 @@
 #rain-intensity::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#ddf7ff;border:2px solid #305d77;box-shadow:0 0 8px #64b4d477}
 #rain-schedule{margin:7px 2px 1px}
 @media(max-width:570px){.rain-panel{grid-template-columns:minmax(0,1fr);gap:9px}#rain-intensity{height:36px}}
+
+.map-controls{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0;padding:6px 14px 9px}
+.view-picker,.camera-tools{display:inline-flex;align-items:center;gap:4px;direction:ltr}
+.view-picker{padding:3px;border:1px solid #3a4c61;border-radius:9px;background:#0e1722}
+.view-picker button,.camera-button{border:1px solid transparent;border-radius:6px;background:transparent;color:#b5c8de;font-size:13px;font-weight:750;min-height:32px;padding:0 9px;white-space:nowrap}
+.view-picker button[aria-pressed=true]{color:#101e2e;background:#a9d9ef;border-color:#bceafa}
+.view-picker button:hover:not([aria-pressed=true]),.camera-button:hover{background:#293d50;color:#f6fcff}
+.camera-tools[hidden],.three-dimensional [hidden]{display:none!important}
+.camera-button{min-width:34px;padding:0 6px;background:#172636;border-color:#3a4d62;font-size:17px}
+#camera-guide,#map-fallback{color:var(--muted);font-size:12px;line-height:1.45;margin:0}
+#map-fallback{color:#f8bfab}
+.three-dimensional .map-viewport{aspect-ratio:2.42;min-height:300px}
+.three-dimensional.compare .map-viewport{aspect-ratio:1.54;min-height:265px}
+.three-dimensional canvas{touch-action:none;cursor:grab}
+.three-dimensional canvas:focus-visible{outline:2px solid #a9d9ef;outline-offset:-3px}
+.three-dimensional canvas.grabbing{cursor:grabbing}
+.three-dimensional .map-pin{z-index:2}
+.three-dimensional .map-badge,.three-dimensional .weather{z-index:3}
+.landmark-3d{position:absolute;z-index:1;pointer-events:none;white-space:nowrap;transform:translate(-50%,-100%);font-size:11px;font-weight:750;color:#dceaf7;text-shadow:0 1px 2px #0a1725,0 0 5px #091018;background:#0b1825bf;padding:2px 5px;border-radius:4px}
+.landmark-3d.rail-closed{color:#ffb1a4}
+@media(max-width:570px){.map-controls{padding:5px 8px 8px}.camera-button{min-height:38px;min-width:38px}.three-dimensional .map-viewport,.three-dimensional.compare .map-viewport{aspect-ratio:1.42;min-height:225px}.landmark-3d{font-size:9px}}
