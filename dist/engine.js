@@ -4,6 +4,7 @@ const CityEngine = (() => {
   const venue=typeof module === 'undefined' ? CityVenue : require('./venue.js');
   const rain=typeof module === 'undefined' ? CityRain : require('./rain.js');
   const scenarios=typeof module === 'undefined' ? CityScenarios : require('./scenarios.js');
+  const disruptions=typeof module === 'undefined' ? CityIncident : require('./incident.js');
   const stations=venue.stops;
   const walkSpeed=1.34;
   const shuttleSpeed=8.3;
@@ -39,7 +40,8 @@ const CityEngine = (() => {
     if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
         config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
         config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
-        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config) || !scenarios.valid(config) ||
+        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config) || !scenarios.valid(config) || !disruptions.valid(config.incident) ||
+        (config.profile==='commute' && config.incident?.type==='exit') ||
         (config.railReopensAt!==undefined && (!Number.isInteger(config.railReopensAt) ||
           config.railReopensAt<0 || config.railReopensAt>=limit))) {
       throw new InputError('range');
@@ -140,7 +142,8 @@ const CityEngine = (() => {
         const point=scenarios.sample(config.profile,config.arrivalMinutes,rng);
         const jitter=Math.floor(rng()*20);
         const metro=rng()<point.railShare;
-        return {id,stop:selectStop(walks,point.exit,rng()),exit:point.exit,metro,start:point.start,jitter};
+        const choice=rng();
+        return {id,stop:selectStop(walks,point.exit,choice),exit:point.exit,metro,start:point.start,jitter,choice};
       });
     }
     return Array.from({length:count}, (_,id) => {
@@ -149,17 +152,31 @@ const CityEngine = (() => {
       const jitter=Math.floor(rng()*30);
       const location=rng();
       const exit=location<.50?0:location<.82?1:2;
-      return {id,stop:selectStop(walks,exit,choice),exit,metro,start,jitter};
+      return {id,stop:selectStop(walks,exit,choice),exit,metro,start,jitter,choice};
     });
   }
   function simulate(config, people, site=venue, {summaryOnly=false}={}) {
     people ??= population(config.people,site,config);
     const walks=walksFor(site,config);
     const weather=rain.create(config);
+    const incident=config.incident;
+    const edge=incident && incident.type!=='exit' ? disruptions.roadEdge(site,incident.target) : null;
+    const closedExit=incident?.type==='exit' ? incident.target : null;
+    const exitPoint=closedExit===null?null:site.nodes[site.exits[closedExit]];
+    const alternative=closedExit===null?null:site.exits.map((n,i)=>({i,p:site.nodes[n]}))
+      .filter(x=>x.i!==closedExit).sort((a,b)=>site.distance(exitPoint,a.p)-site.distance(exitPoint,b.p))[0];
+    const extra=alternative?site.distance(exitPoint,alternative.p):0;
+    const exitRoutes=alternative?walks[alternative.i].map(r=>({
+      points:[exitPoint,...r.points],lengths:[extra,...r.lengths],metres:extra+r.metres
+    })):null;
+    let peopleRerouted=0;
     const agents = people.map(p => {
+      const rerouted=alternative && p.exit===closedExit && disruptions.active(incident,p.start);
+      if(rerouted) peopleRerouted++;
+      const assigned=rerouted?selectStop(walks,alternative.i,p.choice??.5):p.stop;
       // People already walking to, or waiting for, a shuttle keep their route.
-      const stop=railOpen(config,p.start) && p.metro ? 3 : p.stop;
-      const route=walks[p.exit][stop];
+      const stop=railOpen(config,p.start) && p.metro ? 3 : assigned;
+      const route=rerouted?exitRoutes[stop]:walks[p.exit][stop];
       const walk=route.metres/walkSpeed;
       return {...p,stop,route,arrival:Math.max(p.start+1,Math.round(weather.advance(p.start,walk+p.jitter))),boarded:null};
     });
@@ -177,20 +194,27 @@ const CityEngine = (() => {
         const bus={stop:i,route,trips:[]};
         const nominal=Math.round(baseDrive/2)+Math.round(j*loop/count);
         let start=nominal-baseDrive;
-        // The lead buses are already on the circuit when the clock begins.
-        // Use their rounded dry-equivalent approach to preserve the constant-weather model.
-        let arrive=Math.max(start+1,Math.round(weather.advance(start,baseDrive/(1+.46*weather.at(-1)))));
-        while(arrive<=limit){
-          bus.trips.push({start,arrive});
+        // The lead buses are already on their first circuit when the clock
+        // begins. Preserve the old rounded dry duration for that approach.
+        let expectedDry=baseDrive/(1+.46*weather.at(-1));
+        while(start<=limit){
+          const plan=edge ? disruptions.drive(site,incident,i,start,expectedDry,weather) : null;
+          const arrive=Math.max(start+1,Math.round(plan?.arrive ?? weather.advance(start,expectedDry)));
+          if(arrive>limit){
+            if(plan) bus.trips.push({start,...plan,arrive});
+            break;
+          }
+          bus.trips.push(plan?{start,...plan,arrive}:{start,arrive});
           if(!departures.has(arrive)) departures.set(arrive,[]);
           departures.get(arrive).push(bus);
           start=arrive+turnaround;
-          arrive=Math.max(start+1,Math.round(weather.advance(start,dryDrive)));
+          expectedDry=dryDrive;
         }
         return bus;
       });
     });
-    const disruptionEnd=config.railReopensAt===undefined ? 0 : Math.min(limit,config.railReopensAt+120);
+    const railTail=config.railReopensAt===undefined ? 0 : Math.min(limit,config.railReopensAt+120);
+    const eventTail=incident ? Math.min(limit,(incident.end ?? incident.at)+120) : 0;
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
     const frames=summaryOnly?null:[];
@@ -224,7 +248,7 @@ const CityEngine = (() => {
       if(frames) frames.push({queues, boarded:boardTotal, metro:metroTotal});
       peakTotal=Math.max(peakTotal,queues[0]+queues[1]+queues[2]);
       duration=t;
-      if (t>=Math.max(finalArrival,summaryOnly?0:Math.max(weather.end,disruptionEnd)) && (boardTotal+metroTotal===agents.length ||
+      if (t>=Math.max(finalArrival,summaryOnly?0:Math.max(weather.end,railTail,eventTail)) && (boardTotal+metroTotal===agents.length ||
           waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
     }
     const demand=arrivals.map(list=>list.length);
@@ -233,15 +257,37 @@ const CityEngine = (() => {
       : null);
     const shuttleDemand = agents.length-metroRiders.length;
     const remaining = shuttleDemand-boardTotal;
-    return {config,weather,walks,agents,buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
+    const incidentStats=incident?{peopleRerouted,
+      detours:buses.flatMap(b=>b.trips).reduce((sum,trip)=>sum+(trip.arrive<=duration?(trip.detours||0):0),0)
+    }:null;
+    return {config,weather,walks,agents,buses,incidentStats,incidentMark:edge?.points ?? (exitPoint?[exitPoint]:null), frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
       peakTotal,maxWait};
   }
   function nextBus(run,index,time) {
     const times=run.buses.filter(bus=>bus.stop===index).map(bus=>bus.trips.find(trip=>trip.arrive>=time)?.arrive)
-      .filter(t=>t!==undefined);
+      .filter(t=>Number.isFinite(t)&&t<=limit);
     return times.length ? Math.min(...times) : null;
   }
-  return {stations, defaults, InputError, parse,validate,population,simulate,nextBus,railOpen};
+  function busPosition(run,bus,time) {
+    const trip=bus.trips.find(leg=>leg.arrive>time);
+    if(trip?.segments?.length){
+      const path=trip.segments;
+      const seg=path.find(x=>x.end>time) || path.at(-1);
+      const frac=Number.isFinite(seg.end)?run.weather.progress(seg.start,seg.end,time):0;
+      const dx=seg.to[0]-seg.from[0],dy=seg.to[1]-seg.from[1];
+      return [seg.from[0]+dx*frac,seg.from[1]+dy*frac,dx||dy?dx:1,dy];
+    }
+    const progress=trip?run.weather.progress(trip.start,trip.arrive,time):1;
+    const {points,lengths,metres}=bus.route;
+    let left=progress*metres;
+    for(let i=0;i<lengths.length;i++){
+      const [x,y]=points[i],[tx,ty]=points[i+1],n=lengths[i];
+      if(n&&left<=n) return [x+(tx-x)*left/n,y+(ty-y)*left/n,tx-x,ty-y];
+      left-=n;
+    }
+    return [...points.at(-1),1,0];
+  }
+  return {stations, defaults, InputError, parse,validate,population,simulate,nextBus,railOpen,busPosition};
 })();
 if (typeof module !== 'undefined') module.exports=CityEngine;

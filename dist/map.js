@@ -181,6 +181,21 @@ class CityMap {
       const [x,y]=this.project(...this.venue.stopPoints[3],4);
       ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y+13);
     }
+    if(run.incidentMark && CityIncident.active(run.config.incident,time)){
+      ctx.setLineDash([3,4]);
+      for(const bus of run.buses){
+        if(selected!==null&&bus.stop!==selected) continue;
+        const trip=bus.trips.find(leg=>leg.arrive>time&&leg.start<=time);
+        if(trip?.detours) for(const seg of trip.segments) this.line(ctx,[seg.from,seg.to],'#71e6c7ac',1.8);
+      }
+      ctx.setLineDash([6,3]);
+      if(run.incidentMark.length>1) this.line(ctx,run.incidentMark,'#ff7e70',4);
+      ctx.setLineDash([]);
+      for(const point of run.incidentMark){
+        const [x,y]=this.project(...point,8);
+        ctx.fillStyle='#ff7e70';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();
+      }
+    }
     const queues=[0,0,0,0];
     const sample=Math.max(1,Math.ceil(run.agents.length/760));
     for(const p of run.agents){
@@ -201,9 +216,7 @@ class CityMap {
     }
     ctx.globalAlpha=1;
     run.buses.forEach(bus=>{
-      const trip=bus.trips.find(leg=>leg.arrive>time);
-      const progress=trip ? run.weather.progress(trip.start,trip.arrive,time) : 1;
-      const [x,y,dx,dy]=this.routePosition(bus.route,progress);
+      const [x,y,dx,dy]=CityEngine.busPosition(run,bus,time);
       const [sx,sy]=this.project(x,y,4),[tx,ty]=this.project(x+dx,y+dy,4);
       ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.atan2(ty-sy,tx-sx));
       const width=Math.max(10,this.scale*17);

@@ -26,15 +26,22 @@ let mapFallback=false;
 let software3D=false;
 let cameraFrame=0;
 const camera={...CityMap3D.viewDefault};
-let venue = CityVenues.all[city];
-let scenarioSource=CityEngine.defaults;
-let comparisonSource=null;
+let snapshot=null,shareInvalid=false;
+try{
+  const token=new URLSearchParams(location.hash.slice(1)).get('s');
+  if(token!==null) snapshot=CityShare.decode(token);
+}catch(error){shareInvalid=true;}
+if(snapshot){city=snapshot.city;mapMode=snapshot.view;}
+let venue=CityVenues.all[city];
+let scenarioSource=snapshot?.a??CityEngine.defaults;
+let comparisonSource=snapshot?.b??null;
 let rainOverride=null;
 let rainFrame=0;
 let config = scenarioSource;
 let people = CityEngine.population(config.people,venue,config);
 let baseline = CityEngine.simulate(config,people,venue);
-let variant = null;
+let variant=comparisonSource?CityEngine.simulate(comparisonSource,people,venue):null;
+let replayFocus=0;
 let cards = [];
 let selected = null;
 let time = 0;
@@ -42,7 +49,7 @@ let playing = false;
 let lastTick = 0;
 let frameRequest = 0;
 let llmEnabled = false;
-let feedback = {prefix:'A'};
+let feedback={prefix:variant?'B':'A'};
 let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
 let demoActive=false,commandBusy=false;
 let numbers = new Intl.NumberFormat(language);
@@ -111,6 +118,7 @@ function renderCrowdProfile(){
   }));
 }
 function presetRun(next,replaceText) {
+  invalidateShare();replayFocus=0;
   exitDemo();clearAdvisor();setPlaying(false);
   if(replaceText){
     if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
@@ -281,6 +289,7 @@ function applyAdvisor(index) {
   if(!advisorReport) return;
   const candidate=advisorReport.ranked[index];
   if(!candidate) return;
+  invalidateShare();replayFocus=0;
   advisorReport.applied=index;
   comparisonSource={...scenarioSource,fleet:[...candidate.fleet]};
   variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
@@ -402,6 +411,112 @@ async function startLondonDemo() {
   } finally{setCommandBusy(false);}
 }
 
+const incidentKindKey=incident=>({crash:'incidentCrash',road:'incidentRoad',exit:'incidentExit'}[incident.type]);
+function incidentTargetName(incident){
+  return msg(CityEngine.stations[incident.target].id);
+}
+function incidentRouteName(incident){
+  if(incident.type==='exit') return incidentTargetName(incident);
+  const edge=CityIncident.roadEdge(venue,incident.target);
+  return edge?.name?.startsWith('Modeled') ? msg('incidentLocalLink',{stop:incidentTargetName(incident)}) :
+    edge?.name || incidentTargetName(incident);
+}
+function renderIncidentPanel(){
+  const type=$('incident-kind').value;
+  for(const id of ['incident-target','incident-start','incident-length']) $(id).disabled=type==='none';
+  const hypothetical={type,target:Number($('incident-target').value),at:0,end:null};
+  $('incident-model-note').textContent=type==='none'?msg('incidentNoneNote'):type==='exit'?msg('incidentExitNote'):
+    msg('incidentRoadNote',{road:incidentRouteName(hypothetical)});
+  const schedule=$('incident-schedule');
+  const runs=[baseline,variant].flatMap((r,i)=>r?.config.incident?[[r,i]]:[]);
+  schedule.hidden=!runs.length;
+  schedule.textContent=runs.map(([r,i])=>{
+    const d=r.config.incident,stats=r.incidentStats;
+    const period=msg('incidentWindow',{start:clock(r.config.start+d.at),
+      end:d.end===null?msg('incidentUntilEnd'):clock(r.config.start+d.end)});
+    const detail=d.type==='exit'?msg('incidentRerouted',{n:numbers.format(stats?.peopleRerouted||0)}):
+      msg('incidentDetours',{n:numbers.format(stats?.detours||0)});
+    return (i?'B':'A')+' / '+msg(incidentKindKey(d))+' · '+incidentRouteName(d)+' · '+period+' · '+detail;
+  }).join(' | ');
+}
+function incidentFeedback(error){
+  feedback={error,sourceLanguage:language};renderFeedback();
+}
+function applyIncident(){
+  if(commandBusy) return;
+  const type=$('incident-kind').value;
+  const next={...(comparisonSource ?? scenarioSource)};
+  if(type==='none') delete next.incident;
+  else {
+    const inputs=['incident-target','incident-start','incident-length'].map(id=>$(id));
+    if(inputs.some(x=>!x.value.trim())) {incidentFeedback('incidentInvalid');return;}
+    const [target,start,length]=inputs.map(el=>Number(el.value));
+    const i={type,target,at:start*60,end:length===0?null:(start+length)*60};
+    if(!Number.isInteger(start)||!Number.isInteger(length)||length<0||!CityIncident.valid(i)){
+      incidentFeedback('incidentInvalid');return;
+    }
+    if(type==='exit' && next.profile==='commute'){incidentFeedback('incidentEventOnly');return;}
+    next.incident=i;
+  }
+  CityEngine.validate(next);
+  exitDemo();clearAdvisor();invalidateShare();replayFocus=0;
+  comparisonSource=next;
+  variant=CityEngine.simulate(effectiveConfig(next),people,venue);
+  time=0;selected=null;feedback={prefix:'B'};
+  rebuild();renderFeedback();setPlaying(true);
+}
+function replayText(run,index,elapsed){
+  const info=CityReplay.snapshot(run,elapsed);
+  const prefix=index?'B':'A';
+  if(info.stop===null) return prefix+' / '+msg('replayClear',{time:clock(config.start+elapsed)});
+  const next=info.next===null?msg('noBus'):msg('nextBus',{time:duration(info.next-elapsed)});
+  return prefix+' / '+msg('replayQueue',{time:clock(config.start+elapsed),
+    total:countLabel(info.total),stop:msg(CityEngine.stations[info.stop].id),queue:countLabel(info.queue),next});
+}
+function renderReplay(){
+  const runs=variant?[baseline,variant]:[baseline];
+  if(replayFocus>=runs.length) replayFocus=0;
+  const peaks=runs.map(CityReplay.peak);
+  const elapsed=peaks[replayFocus].time;
+  $('peak-buttons').replaceChildren(...peaks.map((point,i)=>{
+    const button=document.createElement('button');
+    button.className='ghost';button.type='button';
+    button.setAttribute('aria-pressed',String(replayFocus===i));
+    button.textContent=msg('replayPeak',{side:i?'B':'A',n:countLabel(point.total),time:clock(config.start+point.time)});
+    button.addEventListener('click',()=>{
+      replayFocus=i;time=point.time;selected=point.stop;setPlaying(false);renderReplay();
+      $('peak-buttons').children[i]?.focus({preventScroll:true});
+      $('workspace').scrollIntoView({block:'start',behavior:'auto'});
+    });
+    return button;
+  }));
+  const stops=runs.flatMap((run,i)=>{
+    const last=CityReplay.bottleneck(run);
+    return last?[msg('replayLastStop',{side:i?'B':'A',stop:msg(CityEngine.stations[last.stop].id),time:clock(config.start+last.time)})]:[];
+  });
+  $('replay-detail').textContent=[...runs.map((r,i)=>replayText(r,i,elapsed)),...stops].join(' | ');
+}
+function invalidateShare(){
+  $('share-status').hidden=true;$('share-fallback').hidden=true;
+  $('share-url').value='';
+}
+async function copyShare(){
+  const status=$('share-status'),fallback=$('share-fallback'),field=$('share-url');
+  status.hidden=false;
+  let link;
+  try{
+    link=CityShare.link({city,view:mapMode,a:baseline.config,b:variant?.config??null},location.href);
+  }catch(error){status.textContent=msg('shareInvalid');return;}
+  field.value=link;
+  try{
+    if(!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+    await navigator.clipboard.writeText(link);
+    fallback.hidden=true;status.textContent=msg('shareCopied');
+  }catch(error){
+    fallback.hidden=false;status.textContent=msg('shareReady');field.focus();field.select();
+  }
+}
+
 function weatherLabel(level) {
   return level===0 ? msg('rainDry') : '☂ '+percentages.format(level);
 }
@@ -478,7 +593,7 @@ function createCard(run,index) {
   const name=msg(index?'adjusted':'original');
   element.dir=document.documentElement.dir;
   element.className='map-card'+(index?' variant':'');
-  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues"></div><div class="inspector" hidden></div>';
+  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div><div class="incident-badge" hidden></div></div><div class="queues"></div><div class="inspector" hidden></div>';
   let canvas=element.querySelector('canvas');
   canvas.setAttribute('aria-label',msg(mapMode==='3d'?'canvas3D':'canvas',{name}));
   if(mapMode==='3d'){
@@ -486,7 +601,7 @@ function createCard(run,index) {
     canvas.setAttribute('aria-describedby','camera-guide');
   }
   element.querySelector('.map-badge').textContent=(index?'B / ':'A / ')+name;
-  const weather=element.querySelector('.weather');
+  const weather=element.querySelector('.weather'), incidentBadge=element.querySelector('.incident-badge');
   const viewport=element.querySelector('.map-viewport');
   const queues=element.querySelector('.queues');
   queues.setAttribute('aria-label',msg('queues'));
@@ -518,7 +633,7 @@ function createCard(run,index) {
       map=new CityMap3D.View(canvas,pins,venue,camera,moveCamera,switchToSoftware,true);
     }
   } else map=new CityMap(canvas,pins,venue);
-  return {element,map,run,weather,inspector:element.querySelector('.inspector'),queueButtons,pins};
+  return {element,map,run,weather,incidentBadge,inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
   for(const card of cards) card.map.dispose?.();
@@ -537,6 +652,8 @@ function rebuild() {
   transport.timeline.max=Math.max(1,endTime());
   renderRainControl();
   renderCrowdProfile();
+  renderIncidentPanel();
+  renderReplay();
   renderMetrics();
   render();
 }
@@ -586,6 +703,13 @@ function render() {
     // Weather is shown on the shared clock, even when one queue clears early.
     const label=weatherLabel(card.run.weather.at(time));
     if(card.weather.textContent!==label) card.weather.textContent=label;
+    const incident=card.run.config.incident;
+    const visible=Boolean(incident && CityIncident.active(incident,t));
+    if(card.incidentBadge.hidden===visible) card.incidentBadge.hidden=!visible;
+    if(visible){
+      const text=msg(incidentKindKey(incident))+' · '+incidentRouteName(incident);
+      if(card.incidentBadge.textContent!==text) card.incidentBadge.textContent=text;
+    }
     card.map.draw(card.run,time,msg('metroClosed'),selected);
     frame.queues.forEach((count,i)=>{
       for(const button of [card.queueButtons[i],card.pins[i]]){
@@ -660,13 +784,15 @@ function configSummary(c) {
   });
 }
 async function parseInput(text,kind,base) {
-  const schedule=CityRainInput.parse(text,language);
-  const afterWeather=schedule ? schedule.rest.trim() : text;
+  const incidentCommand=CityIncident.parse(text);
+  const afterIncident=incidentCommand ? incidentCommand.rest : text;
+  const schedule=CityRainInput.parse(afterIncident,language);
+  const afterWeather=schedule ? schedule.rest.trim() : afterIncident;
   const railTiming=CityRailTiming.parse(afterWeather);
   const rest=railTiming ? railTiming.rest : afterWeather;
   const namedProfile=kind==='scenario' && base.profile && CityScenarios.detect(text)===base.profile;
   let next;
-  if((schedule||railTiming) && !/[\p{L}\p{N}]/u.test(rest)){
+  if((schedule||railTiming||incidentCommand) && !/[\p{L}\p{N}]/u.test(rest)){
     next={...base,fleet:[...base.fleet]};
   } else if(llmEnabled){
     const response=await fetch('/api/parse',{
@@ -683,6 +809,7 @@ async function parseInput(text,kind,base) {
     if(base.rainPlan && CityRain.initial(base)===CityRain.initial(next)) next.rainPlan=base.rainPlan;
     if(base.railReopensAt!==undefined && next.metro===base.metro) next.railReopensAt=base.railReopensAt;
     if(base.profile){next.profile=base.profile;next.arrivalMinutes=base.arrivalMinutes;}
+    if(base.incident) next.incident=base.incident;
   } else {
     try{
       next=CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(rest,venue),language),kind,base);
@@ -693,6 +820,8 @@ async function parseInput(text,kind,base) {
   }
   if(schedule) next.rainPlan=schedule.plan;
   if(railTiming){next.railReopensAt=railTiming.at;next.metro=false;}
+  if(incidentCommand) next.incident=incidentCommand.incident;
+  if(next.incident?.type==='exit' && next.profile==='commute') throw new CityEngine.InputError('incidentEventOnly');
   return CityEngine.validate(next);
 }
 function refreshRain(){
@@ -707,6 +836,8 @@ function refreshRain(){
   time=Math.min(time,endTime());
   transport.timeline.max=Math.max(1,endTime());
   renderRainControl();
+  renderIncidentPanel();
+  renderReplay();
   renderMetrics();
   renderFeedback();
   render();
@@ -715,6 +846,7 @@ async function submit(event,kind) {
   event.preventDefault();
   if(commandBusy) return;
   setCommandBusy(true);
+  invalidateShare();replayFocus=0;
   exitDemo();
   try {
     const isScenario=kind==='scenario';
@@ -755,7 +887,7 @@ async function submit(event,kind) {
     renderFeedback();
   } catch(error) {
     const type=error.code==='advisorMixed'?'advisorUnsupported':error.code;
-    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange'].includes(type) ? type : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
+    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type) ? type : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
     if(code.startsWith('advisor')){clearAdvisor();$('advisor').open=true;}
     feedback={error:code,
       detail:error.detail,sourceLanguage:language};
@@ -776,12 +908,14 @@ transport.timeline.addEventListener('input',()=>{
 });
 transport.speed.addEventListener('change',()=>{lastTick=0;});
 $('rain-intensity').addEventListener('input',event=>{
+  invalidateShare();
   rainOverride=Number(event.target.value)/100;
   renderRainControl();
   if(!rainFrame) rainFrame=requestAnimationFrame(refreshRain);
 });
 $('rain-follow').addEventListener('click',()=>{
   if(rainFrame) cancelAnimationFrame(rainFrame);
+  invalidateShare();
   rainOverride=null;
   refreshRain();
 });
@@ -833,6 +967,7 @@ $('city').addEventListener('change',event=>{
   if(!Object.hasOwn(CityVenues.all,event.target.value)) return;
   const previous=venue;
   setPlaying(false);
+  invalidateShare();replayFocus=0;
   exitDemo();
   clearAdvisor(true);
   city=event.target.value;
@@ -865,6 +1000,10 @@ $('camera-out').addEventListener('click',()=>moveCamera(0,0,1/1.22));
 $('camera-reset').addEventListener('click',()=>{
   Object.assign(camera,CityMap3D.viewDefault);cameraChanged();
 });
+$('incident-kind').addEventListener('change',renderIncidentPanel);
+$('incident-target').addEventListener('change',renderIncidentPanel);
+$('incident-apply').addEventListener('click',applyIncident);
+$('share-copy').addEventListener('click',copyShare);
 $('model').addEventListener('click',()=>$('model-dialog').showModal());
 new ResizeObserver(()=>render()).observe(mapRegion);
 if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
@@ -874,4 +1013,11 @@ if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
 localizePage(language);
 rebuild();
 renderFeedback();
-if(new URLSearchParams(location.search).get('demo')==='london') startLondonDemo();
+if(snapshot){
+  $('scenario').value='';
+  $('intervention').value='';
+  $('share-status').hidden=false;
+  $('share-status').textContent=msg('shareRestored');
+} else if(shareInvalid){
+  $('share-status').hidden=false;$('share-status').textContent=msg('shareInvalid');
+} else if(new URLSearchParams(location.search).get('demo')==='london') startLondonDemo();

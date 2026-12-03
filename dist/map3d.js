@@ -426,11 +426,20 @@ void main() {
         objects.path(this.venue.shuttles[selected].points,4.1,2.2,color);
       }
       for(const bus of run.buses){
-        const trip=bus.trips.find(leg=>leg.arrive>time);
-        const progress=trip?run.weather.progress(trip.start,trip.arrive,time):1;
-        const [x,y,a]=routeAt(bus.route,progress);
+        const [x,y,dx,dy]=CityEngine.busPosition(run,bus,time),a=Math.atan2(dy,dx);
         objects.box(x,y,2,24,9,7,rgb('#60d5b7'),a);
         objects.box(x+7*Math.cos(a),y+7*Math.sin(a),9,6,7.9,1,rgb('#c5f5de'),a);
+      }
+      if(run.incidentMark && CityIncident.active(run.config.incident,time)){
+        const alternate=rgb('#71e6c7');
+        for(const bus of run.buses){
+          if(selected!==null&&bus.stop!==selected) continue;
+          const trip=bus.trips.find(leg=>leg.arrive>time&&leg.start<=time);
+          if(trip?.detours) for(const seg of trip.segments) objects.path([seg.from,seg.to],3.5,4.1,alternate,true);
+        }
+        const mark=rgb('#ff7e70');
+        if(run.incidentMark.length>1) objects.path(run.incidentMark,9,5,mark,true);
+        for(const [x,y] of run.incidentMark) objects.box(x,y,4,10,10,16,mark);
       }
       this.drawMesh(objects,'triangles');
 

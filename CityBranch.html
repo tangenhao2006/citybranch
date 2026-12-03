@@ -128,6 +128,26 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 @media(min-width:880px){.metrics.with-rail{grid-template-columns:repeat(5,minmax(0,1fr))}}
 
 #profile-apply{font-size:12px;padding:5px 7px}
+
+.incident-panel,.review-panel{background:#101e2b;border:1px solid #354e63;border-radius:11px;margin-top:10px;padding:10px 13px}
+.incident-panel summary{cursor:pointer;color:#ffc2af;font-size:14px}
+.incident-panel summary span{margin-inline-start:5px;color:var(--muted);font-size:12px}
+.incident-fields{display:flex;align-items:end;gap:7px 10px;flex-wrap:wrap;margin-top:9px}
+.incident-fields label{display:grid;gap:3px;font-size:12px;color:#dce8f6}
+.incident-fields select,.incident-fields input,#share-url{border:1px solid #506477;border-radius:7px;background:#101b29;color:var(--ink);min-height:34px;padding:5px 7px}
+.incident-fields input{width:5.6em}
+.incident-fields .ghost{font-size:12px;padding:6px 9px;min-height:34px}
+#incident-model-note,#incident-schedule,#replay-detail,#share-status,.review-head p{margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
+.incident-badge{position:absolute;bottom:9px;inset-inline-start:10px;z-index:3;padding:4px 7px;border:1px solid #bd6b63;border-radius:6px;background:#3d2429e8;color:#ffd5c8;font-size:11px;pointer-events:none}
+.incident-badge[hidden]{display:none}
+.review-head{display:flex;justify-content:space-between;gap:5px 13px;align-items:start;flex-wrap:wrap}
+.review-head h2{font-size:16px;margin:0}
+.review-head .ghost{padding:6px 9px;font-size:13px}
+.peak-buttons{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.peak-buttons button{font-size:12px;padding:5px 8px}
+.peak-buttons button[aria-pressed=true]{background:#234346;border-color:#79c9b5;color:#e2fff3}
+#share-fallback:not([hidden]){display:grid;gap:4px;color:var(--muted);font-size:12px;margin-top:6px}
+#share-url{width:100%;min-width:0;font:12px ui-monospace,monospace}
 </style>
 </head>
 <body>
@@ -209,6 +229,25 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   </div>
 </section>
 <p id="rain-schedule" hidden></p>
+<details class="incident-panel" id="incident-panel">
+  <summary><strong data-copy="incidentPanel"></strong> <span data-copy="incidentPanelHint"></span></summary>
+  <div class="incident-fields">
+    <label><span data-copy="incidentKind"></span><select id="incident-kind">
+      <option value="crash" data-copy="incidentCrash"></option>
+      <option value="road" data-copy="incidentRoad"></option>
+      <option value="exit" data-copy="incidentExit"></option>
+      <option value="none" data-copy="incidentNone"></option>
+    </select></label>
+    <label><span data-copy="incidentTarget"></span><select id="incident-target">
+      <option value="0" data-copy="main"></option><option value="1" data-copy="east"></option><option value="2" data-copy="north"></option>
+    </select></label>
+    <label><span data-copy="incidentStart"></span><input id="incident-start" type="number" min="0" max="119" step="1" value="5" inputmode="numeric"></label>
+    <label><span data-copy="incidentLength"></span><input id="incident-length" type="number" min="0" max="120" step="1" value="15" inputmode="numeric"></label>
+    <button type="button" id="incident-apply" class="ghost" data-copy="incidentApply"></button>
+  </div>
+  <p id="incident-model-note"></p>
+</details>
+<p id="incident-schedule" hidden></p>
 <details class="advisor" id="advisor">
   <summary><strong data-copy="advisorTitle"></strong> <span data-copy="advisorGoal"></span></summary>
   <div class="advisor-help">
@@ -264,6 +303,14 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 <section class="results" data-aria="results">
 <div class="results-title"><h2 data-copy="results"></h2><span data-copy="fullRun"></span></div>
 <div id="metrics" class="metrics"></div>
+</section>
+<section class="review-panel" id="review-panel" aria-labelledby="review-title">
+  <div class="review-head"><div><h2 id="review-title" data-copy="replayTitle"></h2><p data-copy="replayHint"></p></div>
+    <button id="share-copy" class="ghost" type="button" data-copy="shareLabel"></button></div>
+  <p id="share-status" role="status" aria-live="polite" hidden></p>
+  <label id="share-fallback" hidden><span data-copy="shareCopyManually"></span><input id="share-url" type="text" readonly></label>
+  <div id="peak-buttons" class="peak-buttons"></div>
+  <p id="replay-detail" role="status" aria-live="polite"></p>
 </section>
 <footer><span>CityBranch</span><span data-copy="footer"></span></footer>
 </main>
@@ -903,10 +950,241 @@ if(typeof module!=='undefined') module.exports=CityRailTiming;
 <script>
 'use strict';
 
+const CityIncident=(()=>{
+  const limit=7200;
+  const types=new Set(['crash','road','exit']);
+  const bad=()=>Object.assign(new Error('incidentInvalid'),{code:'incidentInvalid'});
+  function valid(value){
+    if(value===undefined)return true;
+    return value!==null&&typeof value==='object'&&types.has(value.type)&&
+      [0,1,2].includes(value.target)&&Number.isInteger(value.at)&&value.at>=0&&value.at<limit&&
+      (value.end===null||(Number.isInteger(value.end)&&value.end>value.at&&value.end<=limit));
+  }
+  const active=(incident,time)=>Boolean(incident && time>=incident.at && (incident.end===null||time<incident.end));
+
+  const cnNumeral='(?:[+-]?\\d+(?:\\.\\d+)?|[零〇一二两兩三四五六七八九十百]+|半)';
+  const zhDigits={零:0,〇:0,一:1,二:2,两:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+  const enDigits={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,
+    thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,ninety:90,half:.5,a:1,an:1};
+  const enNumeral='(?:[+-]?\\d+(?:\\.\\d+)?|(?:'+Object.keys(enDigits).join('|')+')(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?)';
+  const cnUnits='分钟|分鐘|分|小时|小時|秒钟|秒鐘|秒';
+  const enUnits='minutes?|mins?|hours?|hrs?|seconds?|secs?';
+  const cnStart=[
+    new RegExp('(?:第|在|开场(?:后|後)|開場(?:后|後)|开赛后|開賽後|开(?:始|始後|始后)后)\\s*('+cnNumeral+')\\s*('+cnUnits+')(?:\\s*(?:时|時|后|後))?','iu'),
+    new RegExp('('+cnNumeral+')\\s*('+cnUnits+')\\s*(?:之|以)?[后後]','iu')
+  ];
+  const enStart=[
+    new RegExp('\\b(?:at minute|after|in)\\s+('+enNumeral+')\\s*('+enUnits+')\\b','iu'),
+    new RegExp('\\bat\\s+minute\\s+('+enNumeral+')(?![-+\\d.])','iu'),
+    new RegExp('\\b('+enNumeral+')\\s*('+enUnits+')\\s+(?:later|into the simulation)\\b','iu')
+  ];
+  const cnDuration=new RegExp('(?:持[续續]|[维維]持|[长長][达達]|预计|預計|封闭|封閉|关闭|關閉|封路)\\s*('+cnNumeral+')\\s*('+cnUnits+')(?!\\s*(?:之|以)?[后後])','iu');
+  const cnReopenDuration=new RegExp('(?:持[续續]|[维維]持|封闭|封閉|关闭|關閉|封路)\\s*('+cnNumeral+')\\s*('+cnUnits+')\\s*(?:之|以)?[后後](?:恢复通车|恢復通車|恢复开放|恢復開放|恢复|恢復|重新开放|重新開放|开放|開放)','iu');
+  const enDuration=new RegExp('\\b(?:for|lasting(?:\\s+for)?|lasts?(?:\\s+for)?|remains? closed for)\\s+('+enNumeral+')\\s*('+enUnits+')\\b','iu');
+
+  function quantity(q) {
+    q=q.toLowerCase();
+    if(/^[+-]?\d+(?:\.\d+)?$/u.test(q))return Number(q);
+    if(q==='半')return .5;
+    if(Object.hasOwn(enDigits,q))return enDigits[q];
+    if(/^[a-z]+[- ][a-z]+$/u.test(q)){
+      const [a,b]=q.split(/[- ]/u);
+      return (enDigits[a]??NaN)+(enDigits[b]??NaN);
+    }
+    let total=0, next=0;
+    for(const c of q){
+      if(c==='十'||c==='百'){total+=(next||1)*(c==='十'?10:100);next=0;}
+      else if(Object.hasOwn(zhDigits,c))next=zhDigits[c];
+      else return NaN;
+    }
+    return total+next;
+  }
+  function toSeconds(match,defaultUnit='minute') {
+    const unit=match[2]||defaultUnit;
+    const n=quantity(match[1])*(/时|時|hour|hr/u.test(unit)?3600:/秒|sec/u.test(unit)?1:60);
+    if(!Number.isFinite(n)||n<0||Math.abs(Math.round(n)-n)>1e-6||n>limit)throw bad();
+    return Math.round(n);
+  }
+  const roadWords=/(?:道路|马路|馬路|路段|支路|街道|车道|車道|封路)|\b(?:roads?|streets?|lanes?|roadblocks?)\b/iu;
+  const closureWords=/(?:封闭|封閉|封锁|封鎖|关闭|關閉|关上|關上|封路|阻断|阻斷|无法通行|無法通行|禁行)|\b(?:clos(?:e|ed|ing|ure)|shut|block(?:ed|ing|age)?|unavailable)\b/iu;
+  const crashWords=/(?:车祸|車禍|交通事故|车辆事故|車輛事故|车辆碰撞|車輛碰撞|撞车|撞車)|\b(?:crash(?:es)?|car accident|traffic accident|vehicle collision|traffic collision|collision)\b/iu;
+  const exitWords=/(?:出口|出入口|门口|門口|闸口|閘口|东门|東門|北门|北門|中门|中門|主门|主門)|\b(?:exits?|gates?)\b/iu;
+  const targets=[
+    /(?:中央(?:接驳站|接駁站|站|门|門|出口)?|中心(?:接驳站|接駁站|站|门|門|出口)?|中门|中門|主出口|主门|主門)|\b(?:central|main)(?:\s+(?:shuttle|venue))?\s+(?:gate|hub|station|stop|exit|road|street)\b/iu,
+    /(?:东门|東門|东出口|東出口|东侧出口|東側出口|东侧大门|東側大門)|\b(?:east|eastern)(?:\s+side)?\s+(?:gate|exit|stop|road|street)\b/iu,
+    /(?:北门|北門|北出口|北侧出口|北側出口|北侧大门|北側大門)|\b(?:north|northern)(?:\s+side)?\s+(?:gate|exit|stop|road|street)\b/iu
+  ];
+  function kind(s){
+    if(crashWords.test(s))return 'crash';
+    const close=closureWords.test(s);
+    if(close&&roadWords.test(s))return 'road';
+    if(close&&exitWords.test(s))return 'exit';
+    return null;
+  }
+  const clean=s=>s.trim().replace(/^[,，;；。.!！?？:：\s]+|[,，;；。.!！?？:：\s]+$/gu,'');
+  const onset=s=>[...cnStart,...enStart].map(r=>s.match(r)).find(Boolean);
+  const duration=s=>s.match(cnReopenDuration)||s.match(cnDuration)||s.match(enDuration);
+  const obviousDuration=/^(?:持[续續]|[维維]持|[长長][达達]|预计|預計|for\b|lasts?\b|lasting\b)/iu;
+  const obviousOnset=/(?:第|之后|之後|以后|以後|开场后|開場後)\s*(?:几|幾)|(?:\b(?:minutes?|hours?|seconds?)\s+later\b)|\b(?:after|in)\s+(?:some|a few)\s+(?:minutes?|hours?)\b/iu;
+  const extra=/(?:下雨|暴雨|小雨|晴天|增加.*辆|加\s*[\d一二两三四五六七八九]+\s*辆|恢复地铁|地铁停运|\d+\s*(?:人|people|seats)|\b(?:reopen the metro|add\s+\w+\s+(?:buses|shuttles)|heavy rain|light rain)\b)/iu;
+  function parse(text){
+    if(typeof text!=='string')return null;
+    const s=text.normalize('NFKC').replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)&15));
+    // Retain any unrelated scenario clause; commas embedded in numerals
+    // (notably 1,200 attendees) and periods in fractions are not separators.
+    const chunks=s.split(/(?<!\d),|,(?!\d)|[，；;。！？!?]|(?<!\d)\.|\.(?!\d)/u).map(clean).filter(Boolean);
+    const ids=chunks.map(kind).flatMap((k,i)=>k?[i]:[]);
+    if(!ids.length)return null;
+    if(ids.length!==1)throw bad();
+    const i=ids[0], clause=chunks[i];
+    const type=kind(clause);
+    const targetList=targets.flatMap((regex,j)=>regex.test(clause)?[j]:[]);
+    if(targetList.length!==1)throw bad();
+    if(extra.test(clause))throw bad();
+    const taken=new Set([i]);
+    let span=duration(clause);
+    const timingClause=span?clause.replace(span[0],''):clause;
+    let start=onset(timingClause);
+    if(!start && i>0){
+      const cand=onset(chunks[i-1]);
+      if(cand && !clean(chunks[i-1].replace(cand[0],''))){
+        start=cand;taken.add(i-1);
+      }
+    }
+    if(!span && i+1<chunks.length){
+      const next=chunks[i+1];
+      const cand=duration(next);
+      if(cand && (!clean(next.replace(cand[0],'')) ||
+        /^(?:后恢复|後恢復|后开放|後開放|后恢复通车|後恢復通車|then reopen(?:s)?|until it reopen(?:s)?)$/iu.test(clean(next.replace(cand[0],''))))){
+        span=cand;taken.add(i+1);
+      } else if(obviousDuration.test(next))throw bad();
+    }
+    if(!start&&(obviousOnset.test(timingClause)||/(?:之后|之後|分钟后|分鐘後|小时后|小時後|秒后|秒後)/iu.test(timingClause)))throw bad();
+    const endless=/(?:永久|一直|无限期|無限期|until further notice|indefinite(?:ly)?|permanent(?:ly)?)/iu.test(clause);
+    if(!span&&!endless&&/(?:持[续續]|[维維]持|[长長][达達]|\blasting\b|\bfor\s+(?:some|several|a while)\b)/iu.test(clause))throw bad();
+    const at=start?toSeconds(start):0;
+    const end=span?at+toSeconds(span):null;
+    const incident={type,target:targetList[0],at,end};
+    if(!valid(incident))throw bad();
+    return {incident,rest:chunks.filter((_,j)=>!taken.has(j)).join(', ')};
+  }
+
+  const graphs=new WeakMap();
+  const key=(a,b)=>a<b?a+'\u0000'+b:b+'\u0000'+a;
+  function graph(venue){
+    if(graphs.has(venue))return graphs.get(venue);
+    const neighbors=Object.fromEntries(Object.keys(venue.nodes).sort().map(id=>[id,[]]));
+    const links=new Map();
+    function add(ids,name){
+      for(let i=1;i<ids.length;i++){
+        const a=ids[i-1],b=ids[i],k=key(a,b);
+        const points=[venue.nodes[a],venue.nodes[b]];
+        if(links.has(k)||!points[0]||!points[1])continue;
+        const metres=Math.hypot(points[0][0]-points[1][0],points[0][1]-points[1][1]);
+        if(!(metres>0))continue;
+        const link={nodes:[a,b],points,name,metres};
+        links.set(k,link);
+        neighbors[a].push({id:b,link,k});
+        neighbors[b].push({id:a,link,k});
+      }
+    }
+    for(const r of venue.roads)add(r.nodes,r.name||'Modeled road');
+    for(const stop of venue.stops)add(stop.loop,'Modeled shuttle link');
+    for(const list of Object.values(neighbors))list.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+    const result={links,neighbors,detours:new Map()};
+    graphs.set(venue,result);
+    return result;
+  }
+  function roadEdge(venue,target){
+    const ids=venue.stops[target]?.loop;
+    if(!ids||ids.length<2)return null;
+    const g=graph(venue);
+    for(let i=1;i<ids.length;i++){
+      const a=ids[i-1],b=ids[i],link=g.links.get(key(a,b));
+      if(link)return {nodes:[a,b],points:[venue.nodes[a],venue.nodes[b]],name:link.name};
+    }
+    return null;
+  }
+  function findPath(g,from,to,blocked){
+    const pathKey=blocked+'|'+from+'|'+to;
+    if(g.detours.has(pathKey))return g.detours.get(pathKey);
+    const left=new Set(Object.keys(g.neighbors)), dist=new Map([[from,0]]),prev=new Map();
+    while(left.size){
+      let id=null;
+      for(const u of left)if(dist.has(u)&&(id===null||dist.get(u)<dist.get(id)))id=u;
+      if(id===null)break;
+      if(id===to){
+        const nodes=[id];
+        while(prev.has(nodes[0]))nodes.unshift(prev.get(nodes[0]));
+        const path={nodes,metres:dist.get(id)};
+        g.detours.set(pathKey,path);return path;
+      }
+      left.delete(id);
+      for(const edge of g.neighbors[id]){
+        if(edge.k===blocked||!left.has(edge.id))continue;
+        const d=dist.get(id)+edge.link.metres;
+        if(d<(dist.get(edge.id)??Infinity)){dist.set(edge.id,d);prev.set(edge.id,id);}
+      }
+    }
+    g.detours.set(pathKey,null);return null;
+  }
+  function drive(venue,incident,stationIndex,start,dryDuration,weather){
+    if(!incident||incident.type==='exit'||(incident.end!==null&&start>=incident.end)||
+      weather.advance(start,dryDuration)<=incident.at)return null;
+    const closed=roadEdge(venue,incident.target),ids=venue.stops[stationIndex]?.loop;
+    if(!closed||!ids||ids.length<2||!(dryDuration>0))return null;
+    const blocked=key(...closed.nodes),g=graph(venue);
+    if(!ids.slice(1).some((b,i)=>key(ids[i],b)===blocked))return null;
+    const routeMetres=venue.shuttles[stationIndex].metres;
+    if(!(routeMetres>0))return null;
+    const scale=dryDuration/routeMetres;
+    let time=start,detours=0,wait=0,hits=0;
+    const segments=[];
+    function leg(a,b,metres){
+      const end=weather.advance(time,metres*scale);
+      segments.push({start:time,end,from:venue.nodes[a],to:venue.nodes[b]});
+      time=end;
+    }
+    for(let i=1;i<ids.length;i++){
+      const a=ids[i-1],b=ids[i],k=key(a,b),metres=g.links.get(k)?.metres;
+      if(time>=limit)return hits?{arrive:Infinity,segments,detours,wait}:null;
+      if(!(metres>0))continue;
+      if(k===blocked&&active(incident,time)){
+        hits++;
+        const alternate=findPath(g,a,b,blocked);
+        const via=alternate?weather.advance(time,alternate.metres*scale):Infinity;
+        const reopen=incident.end??Infinity;
+        const held=Number.isFinite(reopen)?weather.advance(reopen,metres*scale):Infinity;
+        if(via<held){
+          detours++;
+          for(let j=1;j<alternate.nodes.length;j++){
+            if(time>=limit)return {arrive:Infinity,segments,detours,wait};
+            const u=alternate.nodes[j-1],v=alternate.nodes[j];
+            leg(u,v,g.links.get(key(u,v)).metres);
+          }
+        }else{
+          const next=Math.min(limit,reopen);
+          segments.push({start:time,end:next,from:venue.nodes[a],to:venue.nodes[a]});
+          wait+=next-time;time=next;
+          if(time>=limit)return {arrive:Infinity,segments,detours,wait};
+          leg(a,b,metres);
+        }
+      }else leg(a,b,metres);
+    }
+    return hits?{arrive:time>limit?Infinity:time,segments,detours,wait}:null;
+  }
+  return {valid,active,parse,roadEdge,drive};
+})();
+if(typeof module!=='undefined') module.exports=CityIncident;
+</script>
+<script>
+'use strict';
+
 const CityEngine = (() => {
   const venue=typeof module === 'undefined' ? CityVenue : require('./venue.js');
   const rain=typeof module === 'undefined' ? CityRain : require('./rain.js');
   const scenarios=typeof module === 'undefined' ? CityScenarios : require('./scenarios.js');
+  const disruptions=typeof module === 'undefined' ? CityIncident : require('./incident.js');
   const stations=venue.stops;
   const walkSpeed=1.34;
   const shuttleSpeed=8.3;
@@ -942,7 +1220,8 @@ const CityEngine = (() => {
     if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
         config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
         config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
-        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config) || !scenarios.valid(config) ||
+        typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean' || !rain.valid(config) || !scenarios.valid(config) || !disruptions.valid(config.incident) ||
+        (config.profile==='commute' && config.incident?.type==='exit') ||
         (config.railReopensAt!==undefined && (!Number.isInteger(config.railReopensAt) ||
           config.railReopensAt<0 || config.railReopensAt>=limit))) {
       throw new InputError('range');
@@ -1043,7 +1322,8 @@ const CityEngine = (() => {
         const point=scenarios.sample(config.profile,config.arrivalMinutes,rng);
         const jitter=Math.floor(rng()*20);
         const metro=rng()<point.railShare;
-        return {id,stop:selectStop(walks,point.exit,rng()),exit:point.exit,metro,start:point.start,jitter};
+        const choice=rng();
+        return {id,stop:selectStop(walks,point.exit,choice),exit:point.exit,metro,start:point.start,jitter,choice};
       });
     }
     return Array.from({length:count}, (_,id) => {
@@ -1052,17 +1332,31 @@ const CityEngine = (() => {
       const jitter=Math.floor(rng()*30);
       const location=rng();
       const exit=location<.50?0:location<.82?1:2;
-      return {id,stop:selectStop(walks,exit,choice),exit,metro,start,jitter};
+      return {id,stop:selectStop(walks,exit,choice),exit,metro,start,jitter,choice};
     });
   }
   function simulate(config, people, site=venue, {summaryOnly=false}={}) {
     people ??= population(config.people,site,config);
     const walks=walksFor(site,config);
     const weather=rain.create(config);
+    const incident=config.incident;
+    const edge=incident && incident.type!=='exit' ? disruptions.roadEdge(site,incident.target) : null;
+    const closedExit=incident?.type==='exit' ? incident.target : null;
+    const exitPoint=closedExit===null?null:site.nodes[site.exits[closedExit]];
+    const alternative=closedExit===null?null:site.exits.map((n,i)=>({i,p:site.nodes[n]}))
+      .filter(x=>x.i!==closedExit).sort((a,b)=>site.distance(exitPoint,a.p)-site.distance(exitPoint,b.p))[0];
+    const extra=alternative?site.distance(exitPoint,alternative.p):0;
+    const exitRoutes=alternative?walks[alternative.i].map(r=>({
+      points:[exitPoint,...r.points],lengths:[extra,...r.lengths],metres:extra+r.metres
+    })):null;
+    let peopleRerouted=0;
     const agents = people.map(p => {
+      const rerouted=alternative && p.exit===closedExit && disruptions.active(incident,p.start);
+      if(rerouted) peopleRerouted++;
+      const assigned=rerouted?selectStop(walks,alternative.i,p.choice??.5):p.stop;
       // People already walking to, or waiting for, a shuttle keep their route.
-      const stop=railOpen(config,p.start) && p.metro ? 3 : p.stop;
-      const route=walks[p.exit][stop];
+      const stop=railOpen(config,p.start) && p.metro ? 3 : assigned;
+      const route=rerouted?exitRoutes[stop]:walks[p.exit][stop];
       const walk=route.metres/walkSpeed;
       return {...p,stop,route,arrival:Math.max(p.start+1,Math.round(weather.advance(p.start,walk+p.jitter))),boarded:null};
     });
@@ -1080,20 +1374,27 @@ const CityEngine = (() => {
         const bus={stop:i,route,trips:[]};
         const nominal=Math.round(baseDrive/2)+Math.round(j*loop/count);
         let start=nominal-baseDrive;
-        // The lead buses are already on the circuit when the clock begins.
-        // Use their rounded dry-equivalent approach to preserve the constant-weather model.
-        let arrive=Math.max(start+1,Math.round(weather.advance(start,baseDrive/(1+.46*weather.at(-1)))));
-        while(arrive<=limit){
-          bus.trips.push({start,arrive});
+        // The lead buses are already on their first circuit when the clock
+        // begins. Preserve the old rounded dry duration for that approach.
+        let expectedDry=baseDrive/(1+.46*weather.at(-1));
+        while(start<=limit){
+          const plan=edge ? disruptions.drive(site,incident,i,start,expectedDry,weather) : null;
+          const arrive=Math.max(start+1,Math.round(plan?.arrive ?? weather.advance(start,expectedDry)));
+          if(arrive>limit){
+            if(plan) bus.trips.push({start,...plan,arrive});
+            break;
+          }
+          bus.trips.push(plan?{start,...plan,arrive}:{start,arrive});
           if(!departures.has(arrive)) departures.set(arrive,[]);
           departures.get(arrive).push(bus);
           start=arrive+turnaround;
-          arrive=Math.max(start+1,Math.round(weather.advance(start,dryDrive)));
+          expectedDry=dryDrive;
         }
         return bus;
       });
     });
-    const disruptionEnd=config.railReopensAt===undefined ? 0 : Math.min(limit,config.railReopensAt+120);
+    const railTail=config.railReopensAt===undefined ? 0 : Math.min(limit,config.railReopensAt+120);
+    const eventTail=incident ? Math.min(limit,(incident.end ?? incident.at)+120) : 0;
     const metroRiders = agents.filter(p=>p.stop===3);
     metroRiders.forEach(p=>{p.boarded=p.arrival;});
     const frames=summaryOnly?null:[];
@@ -1127,7 +1428,7 @@ const CityEngine = (() => {
       if(frames) frames.push({queues, boarded:boardTotal, metro:metroTotal});
       peakTotal=Math.max(peakTotal,queues[0]+queues[1]+queues[2]);
       duration=t;
-      if (t>=Math.max(finalArrival,summaryOnly?0:Math.max(weather.end,disruptionEnd)) && (boardTotal+metroTotal===agents.length ||
+      if (t>=Math.max(finalArrival,summaryOnly?0:Math.max(weather.end,railTail,eventTail)) && (boardTotal+metroTotal===agents.length ||
           waiting.every((line,i)=>!line.length || config.fleet[i]===0))) break;
     }
     const demand=arrivals.map(list=>list.length);
@@ -1136,18 +1437,201 @@ const CityEngine = (() => {
       : null);
     const shuttleDemand = agents.length-metroRiders.length;
     const remaining = shuttleDemand-boardTotal;
-    return {config,weather,walks,agents,buses, frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
+    const incidentStats=incident?{peopleRerouted,
+      detours:buses.flatMap(b=>b.trips).reduce((sum,trip)=>sum+(trip.arrive<=duration?(trip.detours||0):0),0)
+    }:null;
+    return {config,weather,walks,agents,buses,incidentStats,incidentMark:edge?.points ?? (exitPoint?[exitPoint]:null), frames, duration, peak, cleared, demand, arrivalDistances, shuttleDemand,
       lastBoard:remaining ? null : lastBoard, remaining, metroTotal,
       peakTotal,maxWait};
   }
   function nextBus(run,index,time) {
     const times=run.buses.filter(bus=>bus.stop===index).map(bus=>bus.trips.find(trip=>trip.arrive>=time)?.arrive)
-      .filter(t=>t!==undefined);
+      .filter(t=>Number.isFinite(t)&&t<=limit);
     return times.length ? Math.min(...times) : null;
   }
-  return {stations, defaults, InputError, parse,validate,population,simulate,nextBus,railOpen};
+  function busPosition(run,bus,time) {
+    const trip=bus.trips.find(leg=>leg.arrive>time);
+    if(trip?.segments?.length){
+      const path=trip.segments;
+      const seg=path.find(x=>x.end>time) || path.at(-1);
+      const frac=Number.isFinite(seg.end)?run.weather.progress(seg.start,seg.end,time):0;
+      const dx=seg.to[0]-seg.from[0],dy=seg.to[1]-seg.from[1];
+      return [seg.from[0]+dx*frac,seg.from[1]+dy*frac,dx||dy?dx:1,dy];
+    }
+    const progress=trip?run.weather.progress(trip.start,trip.arrive,time):1;
+    const {points,lengths,metres}=bus.route;
+    let left=progress*metres;
+    for(let i=0;i<lengths.length;i++){
+      const [x,y]=points[i],[tx,ty]=points[i+1],n=lengths[i];
+      if(n&&left<=n) return [x+(tx-x)*left/n,y+(ty-y)*left/n,tx-x,ty-y];
+      left-=n;
+    }
+    return [...points.at(-1),1,0];
+  }
+  return {stations, defaults, InputError, parse,validate,population,simulate,nextBus,railOpen,busPosition};
 })();
 if (typeof module !== 'undefined') module.exports=CityEngine;
+</script>
+<script>
+'use strict';
+
+(function () {
+  const engine = typeof module === 'undefined' ? CityEngine : require('./engine.js');
+  const empty = () => ({time: 0, total: 0, stop: null, queue: 0, next: null});
+
+  function snapshot(run, time) {
+    if (!run?.frames?.length) return empty();
+
+    const end = run.frames.length - 1;
+    const elapsed = Number.isFinite(time) ? Math.max(0, Math.floor(time)) : time === Infinity ? Infinity : 0;
+    const frameTime = Math.min(end, elapsed);
+    const queues = run.frames[frameTime].queues;
+    let total = 0, stop = null, queue = 0;
+    for (const [index, size] of queues.entries()) {
+      total += size;
+      if (size > queue) {
+        stop = index;
+        queue = size;
+      }
+    }
+
+    // Frames are post-boarding: arrivals in this second have already been served.
+    const next = stop === null || time > end ? null : engine.nextBus(run, stop, frameTime + 1);
+    return {time: frameTime, total, stop, queue, next};
+  }
+
+  function peak(run) {
+    if (!run?.frames?.length) return empty();
+    let time = 0, highest = -1;
+    for (const [second, {queues}] of run.frames.entries()) {
+      const total = queues.reduce((sum, size) => sum + size, 0);
+      if (total > highest) {
+        highest = total;
+        time = second;
+      }
+    }
+    return snapshot(run, time);
+  }
+
+  function bottleneck(run) {
+    if (!Number.isFinite(run?.lastBoard) || run.remaining > 0) return null;
+    let stop = null;
+    for (const agent of run.agents ?? []) {
+      const shuttle = Number.isInteger(agent.stop) && agent.stop >= 0 && agent.stop < engine.stations.length;
+      if (shuttle && agent.boarded === run.lastBoard && (stop === null || agent.stop < stop)) stop = agent.stop;
+    }
+    return stop === null ? null : {time: run.lastBoard, stop};
+  }
+
+  const replay = {snapshot, peak, bottleneck};
+  if (typeof module !== 'undefined') module.exports = replay;
+  else globalThis.CityReplay = replay;
+})();
+</script>
+<script>
+'use strict';
+
+// Versioned snapshots carry structured simulation inputs only. They are
+// validated, not trusted or encrypted; pasted links never contain raw prompts.
+const CityShare = (() => {
+  const engine=typeof module==='undefined'?CityEngine:require('./engine.js');
+  const venues=typeof module==='undefined'?CityVenues:require('./venues.js');
+  const version=1;
+  const limit=8192;
+  const timeLimit=7200;
+  const hosted='https://tangenhao2006.github.io/citybranch/dist/';
+  const required=['people','start','rain','metro','capacity','fleet'];
+  const optional=['profile','arrivalMinutes','rainIntensity','rainPlan','railReopensAt','incident'];
+  const header=['city','view','a','b'];
+  const demand=['people','start','profile','arrivalMinutes'];
+  const bad=()=>new Error('invalidShare');
+  const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+  const shape=(value,keys)=>record(value)&&Object.keys(value).every(k=>keys.includes(k));
+  const exact=(value,keys)=>shape(value,keys)&&keys.every(k=>Object.hasOwn(value,k));
+  const validTime=t=>Number.isInteger(t)&&t>=0&&t<timeLimit;
+  const tokenFor=json=>btoa(json).replaceAll('+','-').replaceAll('/','_').replace(/=+$/u,'');
+
+  function cleanConfig(config,strict) {
+    if(!record(config)||!required.every(k=>Object.hasOwn(config,k))||
+        (strict&&!shape(config,[...required,...optional]))) throw bad();
+    const out={};
+    for(const key of required) out[key]=config[key];
+    if(!Array.isArray(out.fleet)||out.fleet.length!==3) throw bad();
+    out.fleet=[out.fleet[0],out.fleet[1],out.fleet[2]];
+    for(const key of optional){
+      if(Object.hasOwn(config,key)&&config[key]!==undefined) out[key]=config[key];
+    }
+    if(out.rainPlan!==undefined){
+      if(!Array.isArray(out.rainPlan)||out.rainPlan.length>24) throw bad();
+      out.rainPlan=Array.from(out.rainPlan,change=>{
+        if(!record(change)||!Object.hasOwn(change,'at')||!Object.hasOwn(change,'intensity')||
+            (strict&&!exact(change,['at','intensity']))) throw bad();
+        return {at:change.at,intensity:change.intensity};
+      });
+    }
+    if(out.incident!==undefined){
+      const event=out.incident, keys=['type','target','at','end'];
+      if(!record(event)||!keys.every(k=>Object.hasOwn(event,k))||(strict&&!exact(event,keys))) throw bad();
+      const {type,target,at,end}=event;
+      if(!['crash','road','exit'].includes(type)||![0,1,2].includes(target)||!validTime(at)||
+          (end!==null&&(!Number.isInteger(end)||end<=at||end>timeLimit))) throw bad();
+      out.incident={type,target,at,end};
+    }
+    return engine.validate(out);
+  }
+
+  function clean(snapshot,strict=false) {
+    if(!record(snapshot)||!header.every(k=>Object.hasOwn(snapshot,k))||
+        (strict&&!exact(snapshot,header))) throw bad();
+    const {city,view}=snapshot;
+    if(typeof city!=='string'||!Object.hasOwn(venues.all,city)||!['2d','3d'].includes(view)) throw bad();
+    const a=cleanConfig(snapshot.a,strict), b=snapshot.b===null?null:cleanConfig(snapshot.b,strict);
+    if(b&&demand.some(key=>a[key]!==b[key])) throw bad();
+    return {city,view,a,b};
+  }
+
+  function encode(snapshot) {
+    try {
+      const token=tokenFor(JSON.stringify({v:version,...clean(snapshot)}));
+      if(token.length>limit) throw bad();
+      return token;
+    } catch {
+      throw bad();
+    }
+  }
+
+  function decode(token) {
+    try {
+      if(typeof token!=='string'||token.length>limit||!/^[A-Za-z0-9_-]+$/u.test(token)) throw bad();
+      const json=atob(token.replaceAll('-','+').replaceAll('_','/'));
+      if(tokenFor(json)!==token) throw bad();
+      const data=JSON.parse(json);
+      if(!exact(data,['v',...header])||data.v!==version) throw bad();
+      const {city,view,a,b}=data;
+      return clean({city,view,a,b},true);
+    } catch {
+      throw bad();
+    }
+  }
+
+  function link(snapshot,currentHref) {
+    const url=new URL(currentHref);
+    const local=['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+    const target=local||!['https:','http:'].includes(url.protocol)?new URL(hosted):url;
+    const revisions=target.searchParams.getAll('v');
+    const revision=target.protocol==='https:'&&target.hostname.endsWith('.github.io')&&
+      revisions.length===1&&/^\d{8}-\d{1,4}$/u.test(revisions[0])?revisions[0]:null;
+    target.username='';
+    target.password='';
+    target.search='';
+    if(revision!==null) target.searchParams.set('v',revision);
+    target.hash='s='+encode(snapshot);
+    return target.href;
+  }
+
+  return {encode,decode,link};
+})();
+if(typeof module!=='undefined') module.exports=CityShare;
 </script>
 <script>
 'use strict';
@@ -1344,6 +1828,7 @@ if(typeof module!=='undefined') module.exports=CityAdvisor;
 const CityI18n = (() => {
   const locales = {
     en: {
+      incidentPanel:"Traffic incidents", incidentPanelHint:"Time a crash, road closure or exit closure", incidentKind:"Type", incidentCrash:"Crash", incidentRoad:"Road closed", incidentExit:"Venue exit closed", incidentNone:"Clear incident", incidentTarget:"Nearest stop or exit", incidentStart:"Starts after (min)", incidentLength:"Duration (min; 0 = to end)", incidentApply:"Apply to B", incidentNoneNote:"Remove the incident from B without changing other settings.", incidentExitNote:"Newly departing people at that exit use another modeled exit. People already outside keep their routes.", incidentLocalLink:"Modeled road segment near {stop}", incidentRoadNote:"Blocked segment: {road}. Shuttles may detour or wait until reopening; pedestrian paths remain open.", incidentWindow:"{start} to {end}", incidentUntilEnd:"end of run", incidentRerouted:"{n} people rerouted", incidentDetours:"{n} shuttle circuits detoured", incidentInvalid:"Use whole minutes within the two-hour simulation.", incidentEventOnly:"Venue exits only apply to event scenarios. Try a road closure during rush hour.", replayTitle:"Congestion replay", replayHint:"Jump to either peak to compare both runs at the same moment.", replayPeak:"{side} peak: {n} at {time}", replayClear:"{time}: no shuttle queue", replayQueue:"{time}: {total} waiting · busiest: {stop}, {queue} · {next}", replayLastStop:"{side} last boarding: {stop} at {time}", shareLabel:"Share this run", shareCopyManually:"Copy this link", shareCopied:"Link copied. It contains A/B settings, not your typed instructions.", shareReady:"Copy the link below.", shareInvalid:"This link does not contain a valid simulation.", shareRestored:"A/B settings restored from the link.",
       profileApply:"Apply", profilePassengers:"Passengers", profileLast:"Last shuttle boarding",
       profileRailRiders:"Rail riders",
       profileLabel:"Scenario type", profileQuick:"Original quick demo", profileFestival:"Music festival", profileConcert:"Concert", profileGala:"Gala or evening show", profileSports:"Sports match", profileOther:"Other event", profileCommute:"Rush-hour rail closure", profileQuickNote:"The original example, with short, concentrated releases.", profileFestivalNote:"Different stages and exits release the crowd in several waves.", profileConcertNote:"A large post-finale wave, then slower departures.", profileGalaNote:"Guests linger after the show and leave gradually.", profileSportsNote:"A sharp exit surge after the final whistle.", profileOtherNote:"A relatively even flow when there is no known final moment.", profileCommuteNote:"An initial group is already at the station; more commuters arrive in waves from nearby approaches. Only eligible new arrivals may switch to rail after reopening.", profileWindow:"Arrival window (minutes)", profileChartCommute:"Simulated arrivals at the station area", profileChartEvent:"Simulated departures from venue exits", profileChartHint:"Each bar covers 5 minutes of incoming demand, not passengers boarding. These are model assumptions.", profileAxis:"{n} min", profileBin:"Minute {from}–{to}: {n} people", profileCases:"Quick comparisons", caseReopen:"Reopen rail after 20 min", caseReopenInput:"Reopen the metro after 20 minutes", caseCapacity:"36 seats per shuttle", caseCapacityInput:"36 seats", caseRecommend:"Optimize with two buses", caseRain:"Storm after 5 min", caseRainInput:"In 5 minutes, heavy rain for 10 minutes, then light rain", profileRailAt:"{rail} reopens at {time}", profileRange:"Choose a whole number from 5 to 90 minutes.", railTimingError:"Use a reopening time under two hours, for example “Reopen the metro after 20 minutes.”", profileScenarioEvent:"{event} at {site}, {time}. {n} people need transport.", profileScenarioTransit:"Rush-hour rail closure at {rail}, {time}. {n} people need transport over the arrival window.",
@@ -1387,6 +1872,7 @@ const CityI18n = (() => {
       timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
+      incidentPanel:"意外事故与封路", incidentPanelHint:"定时设置车祸、封路或出口关闭", incidentKind:"事故类型", incidentCrash:"车祸", incidentRoad:"道路封闭", incidentExit:"场馆出口关闭", incidentNone:"清除事故", incidentTarget:"附近站点／出口", incidentStart:"开始于第几分钟", incidentLength:"持续多久（分钟，0 表示到结束）", incidentApply:"应用到 B", incidentNoneNote:"只移除 B 的事故，保留其他条件。", incidentExitNote:"原本要从这里离开、但还没出场的人会改走其他出口；已经出场的人保持原路线。", incidentLocalLink:"{stop}附近的模拟路段", incidentRoadNote:"受影响路段：{road}。接驳车会绕行或等到恢复，步行通道保持开放。", incidentWindow:"{start} 至 {end}", incidentUntilEnd:"模拟结束", incidentRerouted:"{n} 人改走其他出口", incidentDetours:"{n} 次接驳车绕行", incidentInvalid:"请用两小时模拟范围内的整数分钟设置事故。", incidentEventOnly:"只有活动场景才有场馆出口；晚高峰可用道路封闭。", replayTitle:"拥堵复盘", replayHint:"点任一峰值，跳到那一刻对比 A 和 B。", replayPeak:"{side} 峰值：{n} · {time}", replayClear:"{time} 没有接驳排队", replayQueue:"{time}：共 {total}等候 · 最拥堵是{stop}（{queue}）· {next}", replayLastStop:"{side} 最后一位上车：{stop} · {time}", shareLabel:"分享本次模拟", shareCopyManually:"复制这个链接", shareCopied:"已复制链接。链接只包含 A/B 设置，不包含你输入的原文。", shareReady:"请复制下方链接。", shareInvalid:"这个链接没有有效的模拟参数。", shareRestored:"已从链接恢复 A/B 设置。",
       profileApply:"应用", profilePassengers:"乘客", profileLast:"最后一位接驳乘客上车",
       profileRailRiders:"改乘轨道交通人数",
       profileLabel:"场景类型", profileQuick:"原版快速演示", profileFestival:"音乐节散场", profileConcert:"演唱会散场", profileGala:"晚会／演出结束", profileSports:"球赛结束", profileOther:"其他活动", profileCommute:"晚高峰轨道停运", profileQuickNote:"保留原来的短时散场演示。", profileFestivalNote:"多个舞台和出口陆续放人，形成几波客流。", profileConcertNote:"大部分观众在最后一曲结束后集中离开，之后仍有人陆续离场。", profileGalaNote:"演出结束后有人停留聊天、取物，再逐步离场。", profileSportsNote:"终场后几分钟客流陡增，之后逐步回落。", profileOtherNote:"没有明确的统一结束时刻，离场相对平均。", profileCommuteNote:"先有一小批乘客已在站区，之后从周边持续分批到达。恢复运营后，只有随后到达、愿意改乘轨道交通的乘客会改道。", profileWindow:"客流持续时间（分钟）", profileChartCommute:"模拟到站客流", profileChartEvent:"模拟离场客流", profileChartHint:"每根柱子表示 5 分钟内进入模拟的人数，不是上车人数。客流为模型假设。", profileAxis:"{n} 分钟", profileBin:"第 {from}–{to} 分钟：{n} 人", profileCases:"快捷对比", caseReopen:"20 分钟后恢复地铁", caseReopenInput:"20分钟后恢复地铁", caseCapacity:"接驳车改为 36 座", caseCapacityInput:"每辆车36座", caseRecommend:"用两辆车优化", caseRain:"5 分钟后下暴雨", caseRainInput:"5分钟后下暴雨持续10分钟，然后保持小雨", profileRailAt:"{rail} 将于 {time} 恢复", profileRange:"请输入 5 到 90 之间的整数分钟。", railTimingError:"请输入两小时内的恢复时间，例如「20分钟后恢复地铁」。", profileScenarioEvent:"{site}：{event}，{time}。{n} 人等候接驳。", profileScenarioTransit:"{time}，{rail} 晚高峰轨道停运。接下来有 {n} 人陆续到站，需要接驳。",
@@ -1430,6 +1916,7 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
+      incidentPanel:"Incidents routiers", incidentPanelHint:"Programmer un accident, une fermeture de route ou de sortie", incidentKind:"Type", incidentCrash:"Accident", incidentRoad:"Route fermée", incidentExit:"Sortie fermée", incidentNone:"Retirer l’incident", incidentTarget:"Arrêt ou sortie proche", incidentStart:"Début après (min)", incidentLength:"Durée (min, 0 = jusqu’à la fin)", incidentApply:"Appliquer à B", incidentNoneNote:"Retire seulement l’incident dans B.", incidentExitNote:"Les futurs sortants changent de sortie ; ceux déjà dehors gardent leur trajet.", incidentLocalLink:"Segment simulé près de {stop}", incidentRoadNote:"Segment fermé : {road}. Les navettes dévient ou attendent ; les voies piétonnes restent ouvertes.", incidentWindow:"{start} à {end}", incidentUntilEnd:"fin", incidentRerouted:"{n} personnes redirigées", incidentDetours:"{n} circuits déviés", incidentInvalid:"Utilisez des minutes entières dans les deux heures.", incidentEventOnly:"Les sorties concernent les événements. En heure de pointe, utilisez une fermeture de route.", replayTitle:"Relecture de la congestion", replayHint:"Allez à un pic pour comparer les deux scénarios au même instant.", replayPeak:"Pic {side} : {n} à {time}", replayClear:"{time} : pas de file", replayQueue:"{time} : {total} en attente · {stop}, {queue} · {next}", replayLastStop:"Dernier embarquement {side} : {stop} à {time}", shareLabel:"Partager la simulation", shareCopyManually:"Copier le lien", shareCopied:"Lien copié. Il contient les paramètres A/B, pas vos phrases.", shareReady:"Copiez le lien ci-dessous.", shareInvalid:"Ce lien ne contient pas de simulation valide.", shareRestored:"Paramètres A/B restaurés.",
       profileApply:"Appliquer", profilePassengers:"Voyageurs", profileLast:"Dernier embarquement en navette",
       profileRailRiders:"Voyageurs en train",
       profileLabel:"Type de scénario", profileQuick:"Démo rapide originale", profileFestival:"Festival de musique", profileConcert:"Concert", profileGala:"Gala ou spectacle", profileSports:"Match", profileOther:"Autre événement", profileCommute:"Fermeture ferroviaire en heure de pointe", profileQuickNote:"La démo initiale garde des départs concentrés.", profileFestivalNote:"Le public sort en plusieurs vagues par des sorties différentes.", profileConcertNote:"Une grande vague après le final, puis des départs plus lents.", profileGalaNote:"Les invités restent sur place avant de partir progressivement.", profileSportsNote:"Un pic de départs suit le coup de sifflet final.", profileOtherNote:"Un flux plutôt régulier, sans heure de fin commune.", profileCommuteNote:"Un groupe attend déjà sur place, puis d’autres voyageurs arrivent par vagues. Seuls les nouveaux arrivants admissibles peuvent reprendre le train après la réouverture.", profileWindow:"Fenêtre des arrivées (minutes)", profileChartCommute:"Arrivées simulées près de la gare", profileChartEvent:"Départs simulés des sorties", profileChartHint:"Chaque barre représente cinq minutes de demande, pas des embarquements. Il s’agit d’hypothèses.", profileAxis:"{n} min", profileBin:"Minutes {from}–{to} : {n} personnes", profileCases:"Comparaisons rapides", caseReopen:"Métro ouvert après 20 min", caseReopenInput:"Dans 20 minutes, rouvrir le métro", caseCapacity:"36 places par navette", caseCapacityInput:"36 places", caseRecommend:"Optimiser avec deux navettes", caseRain:"Orage après 5 min", caseRainInput:"Dans 5 minutes, fortes pluies pendant 10 minutes, puis pluie légère", profileRailAt:"Réouverture de {rail} à {time}", profileRange:"Choisissez un nombre entier de 5 à 90 minutes.", railTimingError:"Choisissez une réouverture dans les deux heures.", profileScenarioEvent:"{event} à {site}, {time}. {n} personnes ont besoin de transport.", profileScenarioTransit:"Fermeture à {rail} en heure de pointe, {time}. {n} personnes ont besoin de transport.",
@@ -1473,6 +1960,7 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
+      incidentPanel:"Incidentes viales", incidentPanelHint:"Programa un accidente o cierre de vía o salida", incidentKind:"Tipo", incidentCrash:"Accidente", incidentRoad:"Vía cerrada", incidentExit:"Salida cerrada", incidentNone:"Quitar incidente", incidentTarget:"Parada o salida cercana", incidentStart:"Inicio después de (min)", incidentLength:"Duración (min; 0 = hasta el final)", incidentApply:"Aplicar a B", incidentNoneNote:"Quita únicamente el incidente de B.", incidentExitNote:"Quienes aún no han salido cambian de salida; quienes ya salieron mantienen su ruta.", incidentLocalLink:"Tramo modelado cerca de {stop}", incidentRoadNote:"Tramo cerrado: {road}. Los autobuses se desvían o esperan; las rutas peatonales siguen abiertas.", incidentWindow:"{start} a {end}", incidentUntilEnd:"fin", incidentRerouted:"{n} personas desviadas", incidentDetours:"{n} recorridos desviados", incidentInvalid:"Usa minutos enteros dentro de dos horas.", incidentEventOnly:"Las salidas son para eventos. En hora punta prueba un cierre de vía.", replayTitle:"Repetición de la congestión", replayHint:"Salta a un pico y compara los dos escenarios en ese instante.", replayPeak:"Pico {side}: {n} a las {time}", replayClear:"{time}: sin cola", replayQueue:"{time}: {total} en espera · {stop}, {queue} · {next}", replayLastStop:"Último embarque {side}: {stop} a las {time}", shareLabel:"Compartir simulación", shareCopyManually:"Copiar el enlace", shareCopied:"Enlace copiado. Incluye los ajustes A/B, no tus frases.", shareReady:"Copia el enlace de abajo.", shareInvalid:"Este enlace no contiene una simulación válida.", shareRestored:"Ajustes A/B restaurados.",
       profileApply:"Aplicar", profilePassengers:"Viajeros", profileLast:"Último embarque en autobús",
       profileRailRiders:"Viajeros en tren",
       profileLabel:"Tipo de escenario", profileQuick:"Demo rápida original", profileFestival:"Festival de música", profileConcert:"Concierto", profileGala:"Gala o espectáculo", profileSports:"Partido", profileOther:"Otro evento", profileCommute:"Cierre ferroviario en hora punta", profileQuickNote:"La demo original mantiene salidas concentradas.", profileFestivalNote:"El público sale en varias oleadas.", profileConcertNote:"Una oleada tras el final y salidas más lentas después.", profileGalaNote:"Los asistentes permanecen un rato y salen poco a poco.", profileSportsNote:"Aumento brusco de salidas tras el pitido final.", profileOtherNote:"Flujo relativamente uniforme, sin un final común.", profileCommuteNote:"Un grupo ya espera en la estación y después llegan más viajeros por oleadas. Solo los nuevos viajeros elegibles pueden volver al tren tras la reapertura.", profileWindow:"Ventana de llegadas (minutos)", profileChartCommute:"Llegadas simuladas a la estación", profileChartEvent:"Salidas simuladas del recinto", profileChartHint:"Cada barra representa cinco minutos de demanda, no viajes realizados. Son supuestos del modelo.", profileAxis:"{n} min", profileBin:"Minuto {from}–{to}: {n} personas", profileCases:"Comparaciones rápidas", caseReopen:"Reabrir el metro tras 20 min", caseReopenInput:"En 20 minutos, reabrir el metro", caseCapacity:"36 asientos por autobús", caseCapacityInput:"36 asientos", caseRecommend:"Optimizar con dos autobuses", caseRain:"Tormenta tras 5 min", caseRainInput:"En 5 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera", profileRailAt:"{rail} reabre a las {time}", profileRange:"Elige un entero entre 5 y 90 minutos.", railTimingError:"Elige una reapertura dentro de las primeras dos horas.", profileScenarioEvent:"{event} en {site}, {time}. {n} personas necesitan transporte.", profileScenarioTransit:"Cierre en hora punta en {rail}, {time}. {n} personas necesitan transporte.",
@@ -1516,6 +2004,7 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
+      incidentPanel:"Дорожные инциденты", incidentPanelHint:"Задайте ДТП, перекрытие дороги или закрытие выхода", incidentKind:"Тип", incidentCrash:"ДТП", incidentRoad:"Дорога закрыта", incidentExit:"Выход закрыт", incidentNone:"Убрать инцидент", incidentTarget:"Ближайшая остановка или выход", incidentStart:"Начало через (мин)", incidentLength:"Длительность (мин; 0 = до конца)", incidentApply:"Применить к B", incidentNoneNote:"Убирает только инцидент в B.", incidentExitNote:"Те, кто ещё не вышел, идут через другой выход; остальные не меняют путь.", incidentLocalLink:"Участок возле {stop}", incidentRoadNote:"Закрыт участок: {road}. Автобусы объезжают его или ждут; проходы открыты.", incidentWindow:"{start} — {end}", incidentUntilEnd:"конец", incidentRerouted:"Выход сменили: {n}", incidentDetours:"Рейсов с объездом: {n}", incidentInvalid:"Введите целые минуты в пределах двух часов.", incidentEventOnly:"Выходы есть в сценариях событий. В час пик можно закрыть дорогу.", replayTitle:"Разбор очередей", replayHint:"Перейдите к пику, чтобы сравнить оба сценария в один момент.", replayPeak:"Пик {side}: {n} в {time}", replayClear:"{time}: очередей нет", replayQueue:"{time}: в ожидании {total} · {stop}, {queue} · {next}", replayLastStop:"Последняя посадка {side}: {stop} в {time}", shareLabel:"Поделиться симуляцией", shareCopyManually:"Скопировать ссылку", shareCopied:"Ссылка скопирована. В ней настройки A/B, а не ваши фразы.", shareReady:"Скопируйте ссылку ниже.", shareInvalid:"В ссылке нет корректной симуляции.", shareRestored:"Настройки A/B восстановлены.",
       profileApply:"Применить", profilePassengers:"Пассажиры", profileLast:"Последняя посадка в автобус",
       profileRailRiders:"Поехали на поезде",
       profileLabel:"Тип сценария", profileQuick:"Исходная быстрая демонстрация", profileFestival:"Музыкальный фестиваль", profileConcert:"Концерт", profileGala:"Гала-вечер или шоу", profileSports:"Спортивный матч", profileOther:"Другое событие", profileCommute:"Закрытие станции в час пик", profileQuickNote:"В исходной демонстрации люди уходят за короткий период.", profileFestivalNote:"Группы посетителей выходят разными волнами.", profileConcertNote:"Основная волна после финала, затем более редкие выходы.", profileGalaNote:"Гости остаются ненадолго и расходятся постепенно.", profileSportsNote:"Резкий всплеск после финального свистка.", profileOtherNote:"Относительно равномерный поток без общего финала.", profileCommuteNote:"Часть людей уже у станции, остальные подходят волнами. После открытия пересесть на поезд могут только подходящие новые пассажиры.", profileWindow:"Окно прибытия (минуты)", profileChartCommute:"Прибытие к станции в модели", profileChartEvent:"Выход с площадки в модели", profileChartHint:"Каждый столбик показывает спрос за пять минут, а не посадку. Это допущения модели.", profileAxis:"{n} мин", profileBin:"Минуты {from}–{to}: {n} чел.", profileCases:"Быстрые сравнения", caseReopen:"Открыть метро через 20 мин", caseReopenInput:"Через 20 минут открыть метро", caseCapacity:"36 мест в автобусе", caseCapacityInput:"36 мест", caseRecommend:"Подобрать два автобуса", caseRain:"Ливень через 5 мин", caseRainInput:"Через 5 минут ливень на 10 минут, затем слабый дождь", profileRailAt:"Открытие {rail} в {time}", profileRange:"Введите целое число от 5 до 90 минут.", railTimingError:"Укажите открытие в течение двух часов.", profileScenarioEvent:"{event}, {site}, {time}. {n} человек ждут транспорт.", profileScenarioTransit:"Закрытие в час пик: {rail}, {time}. {n} человек ждут транспорт.",
@@ -1559,6 +2048,7 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      incidentPanel:"الحوادث المرورية", incidentPanelHint:"حدد وقت حادث أو إغلاق طريق أو مخرج", incidentKind:"النوع", incidentCrash:"حادث مروري", incidentRoad:"طريق مغلق", incidentExit:"مخرج مغلق", incidentNone:"إزالة الحادث", incidentTarget:"أقرب محطة أو مخرج", incidentStart:"البدء بعد (دقيقة)", incidentLength:"المدة (دقيقة؛ ٠ حتى النهاية)", incidentApply:"طبّق على B", incidentNoneNote:"يزيل الحادث فقط من B.", incidentExitNote:"من لم يغادر بعد يستخدم مخرجًا آخر، ويحتفظ الباقون بمسارهم.", incidentLocalLink:"مقطع مفترض قرب {stop}", incidentRoadNote:"المقطع المغلق: {road}. تنحرف الحافلات أو تنتظر، وتبقى ممرات المشاة مفتوحة.", incidentWindow:"{start} إلى {end}", incidentUntilEnd:"نهاية المحاكاة", incidentRerouted:"غيّر {n} شخصًا المخرج", incidentDetours:"دورات حافلات غيّرت المسار: {n}", incidentInvalid:"أدخل دقائق صحيحة ضمن ساعتين.", incidentEventOnly:"تخص المخارج الفعاليات. في ساعة الذروة استخدم إغلاق طريق.", replayTitle:"إعادة عرض الازدحام", replayHint:"انتقل إلى ذروة للمقارنة بين السيناريوهين في اللحظة نفسها.", replayPeak:"ذروة {side}: {n} عند {time}", replayClear:"{time}: لا طوابير", replayQueue:"{time}: ينتظر {total} · {stop}، {queue} · {next}", replayLastStop:"آخر صعود في {side}: {stop} عند {time}", shareLabel:"شارك المحاكاة", shareCopyManually:"انسخ الرابط", shareCopied:"نُسخ الرابط. يتضمن إعدادات A/B وليس النص الذي كتبته.", shareReady:"انسخ الرابط أدناه.", shareInvalid:"لا يتضمن الرابط محاكاة صالحة.", shareRestored:"استُعيدت إعدادات A/B من الرابط.",
       profileApply:"تطبيق", profilePassengers:"الركاب", profileLast:"صعود آخر راكب للحافلة",
       profileRailRiders:"ركاب القطار",
       profileLabel:"نوع السيناريو", profileQuick:"العرض السريع الأصلي", profileFestival:"مهرجان موسيقي", profileConcert:"حفل موسيقي", profileGala:"أمسية أو عرض", profileSports:"مباراة", profileOther:"فعالية أخرى", profileCommute:"إغلاق محطة في ساعة الذروة", profileQuickNote:"يحاكي العرض الأصلي خروجًا سريعًا ومتركزًا.", profileFestivalNote:"يغادر الجمهور عبر عدة مخارج على موجات.", profileConcertNote:"موجة كبيرة بعد الختام ثم مغادرة أبطأ.", profileGalaNote:"يبقى بعض الضيوف بعد العرض قبل المغادرة تدريجيًا.", profileSportsNote:"تزداد المغادرة بسرعة بعد صافرة النهاية.", profileOtherNote:"تدفق شبه منتظم دون نهاية جماعية.", profileCommuteNote:"ينتظر بعض الركاب قرب المحطة ثم يصل آخرون على دفعات. بعد إعادة الفتح يمكن لبعض الوافدين الجدد ركوب القطار.", profileWindow:"نافذة الوصول (دقائق)", profileChartCommute:"الوصول إلى منطقة المحطة في المحاكاة", profileChartEvent:"المغادرة من موقع الفعالية في المحاكاة", profileChartHint:"كل عمود يمثل خمس دقائق من الطلب وليس صعود الركاب. هذه افتراضات للنموذج.", profileAxis:"{n} د", profileBin:"الدقائق {from}–{to}: {n} شخص", profileCases:"مقارنات سريعة", caseReopen:"فتح المترو بعد ٢٠ دقيقة", caseReopenInput:"بعد ٢٠ دقيقة افتح المترو", caseCapacity:"٣٦ مقعدًا للحافلة", caseCapacityInput:"٣٦ مقعد", caseRecommend:"التحسين بحافلتين", caseRain:"أمطار غزيرة بعد ٥ دقائق", caseRainInput:"بعد ٥ دقائق أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة", profileRailAt:"إعادة فتح {rail} عند {time}", profileRange:"اختر عددًا صحيحًا من ٥ إلى ٩٠ دقيقة.", railTimingError:"حدد وقت إعادة الفتح ضمن أول ساعتين.", profileScenarioEvent:"{event} في {site}، عند {time}. يحتاج {n} شخص إلى النقل.", profileScenarioTransit:"المحطة {rail} مغلقة في ساعة الذروة عند {time}. يحتاج {n} شخص إلى النقل.",
@@ -1909,6 +2399,21 @@ class CityMap {
       const [x,y]=this.project(...this.venue.stopPoints[3],4);
       ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y+13);
     }
+    if(run.incidentMark && CityIncident.active(run.config.incident,time)){
+      ctx.setLineDash([3,4]);
+      for(const bus of run.buses){
+        if(selected!==null&&bus.stop!==selected) continue;
+        const trip=bus.trips.find(leg=>leg.arrive>time&&leg.start<=time);
+        if(trip?.detours) for(const seg of trip.segments) this.line(ctx,[seg.from,seg.to],'#71e6c7ac',1.8);
+      }
+      ctx.setLineDash([6,3]);
+      if(run.incidentMark.length>1) this.line(ctx,run.incidentMark,'#ff7e70',4);
+      ctx.setLineDash([]);
+      for(const point of run.incidentMark){
+        const [x,y]=this.project(...point,8);
+        ctx.fillStyle='#ff7e70';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();
+      }
+    }
     const queues=[0,0,0,0];
     const sample=Math.max(1,Math.ceil(run.agents.length/760));
     for(const p of run.agents){
@@ -1929,9 +2434,7 @@ class CityMap {
     }
     ctx.globalAlpha=1;
     run.buses.forEach(bus=>{
-      const trip=bus.trips.find(leg=>leg.arrive>time);
-      const progress=trip ? run.weather.progress(trip.start,trip.arrive,time) : 1;
-      const [x,y,dx,dy]=this.routePosition(bus.route,progress);
+      const [x,y,dx,dy]=CityEngine.busPosition(run,bus,time);
       const [sx,sy]=this.project(x,y,4),[tx,ty]=this.project(x+dx,y+dy,4);
       ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.atan2(ty-sy,tx-sx));
       const width=Math.max(10,this.scale*17);
@@ -2385,11 +2888,20 @@ void main() {
         objects.path(this.venue.shuttles[selected].points,4.1,2.2,color);
       }
       for(const bus of run.buses){
-        const trip=bus.trips.find(leg=>leg.arrive>time);
-        const progress=trip?run.weather.progress(trip.start,trip.arrive,time):1;
-        const [x,y,a]=routeAt(bus.route,progress);
+        const [x,y,dx,dy]=CityEngine.busPosition(run,bus,time),a=Math.atan2(dy,dx);
         objects.box(x,y,2,24,9,7,rgb('#60d5b7'),a);
         objects.box(x+7*Math.cos(a),y+7*Math.sin(a),9,6,7.9,1,rgb('#c5f5de'),a);
+      }
+      if(run.incidentMark && CityIncident.active(run.config.incident,time)){
+        const alternate=rgb('#71e6c7');
+        for(const bus of run.buses){
+          if(selected!==null&&bus.stop!==selected) continue;
+          const trip=bus.trips.find(leg=>leg.arrive>time&&leg.start<=time);
+          if(trip?.detours) for(const seg of trip.segments) objects.path([seg.from,seg.to],3.5,4.1,alternate,true);
+        }
+        const mark=rgb('#ff7e70');
+        if(run.incidentMark.length>1) objects.path(run.incidentMark,9,5,mark,true);
+        for(const [x,y] of run.incidentMark) objects.box(x,y,4,10,10,16,mark);
       }
       this.drawMesh(objects,'triangles');
 
@@ -2471,15 +2983,22 @@ let mapFallback=false;
 let software3D=false;
 let cameraFrame=0;
 const camera={...CityMap3D.viewDefault};
-let venue = CityVenues.all[city];
-let scenarioSource=CityEngine.defaults;
-let comparisonSource=null;
+let snapshot=null,shareInvalid=false;
+try{
+  const token=new URLSearchParams(location.hash.slice(1)).get('s');
+  if(token!==null) snapshot=CityShare.decode(token);
+}catch(error){shareInvalid=true;}
+if(snapshot){city=snapshot.city;mapMode=snapshot.view;}
+let venue=CityVenues.all[city];
+let scenarioSource=snapshot?.a??CityEngine.defaults;
+let comparisonSource=snapshot?.b??null;
 let rainOverride=null;
 let rainFrame=0;
 let config = scenarioSource;
 let people = CityEngine.population(config.people,venue,config);
 let baseline = CityEngine.simulate(config,people,venue);
-let variant = null;
+let variant=comparisonSource?CityEngine.simulate(comparisonSource,people,venue):null;
+let replayFocus=0;
 let cards = [];
 let selected = null;
 let time = 0;
@@ -2487,7 +3006,7 @@ let playing = false;
 let lastTick = 0;
 let frameRequest = 0;
 let llmEnabled = false;
-let feedback = {prefix:'A'};
+let feedback={prefix:variant?'B':'A'};
 let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
 let demoActive=false,commandBusy=false;
 let numbers = new Intl.NumberFormat(language);
@@ -2556,6 +3075,7 @@ function renderCrowdProfile(){
   }));
 }
 function presetRun(next,replaceText) {
+  invalidateShare();replayFocus=0;
   exitDemo();clearAdvisor();setPlaying(false);
   if(replaceText){
     if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
@@ -2726,6 +3246,7 @@ function applyAdvisor(index) {
   if(!advisorReport) return;
   const candidate=advisorReport.ranked[index];
   if(!candidate) return;
+  invalidateShare();replayFocus=0;
   advisorReport.applied=index;
   comparisonSource={...scenarioSource,fleet:[...candidate.fleet]};
   variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
@@ -2847,6 +3368,112 @@ async function startLondonDemo() {
   } finally{setCommandBusy(false);}
 }
 
+const incidentKindKey=incident=>({crash:'incidentCrash',road:'incidentRoad',exit:'incidentExit'}[incident.type]);
+function incidentTargetName(incident){
+  return msg(CityEngine.stations[incident.target].id);
+}
+function incidentRouteName(incident){
+  if(incident.type==='exit') return incidentTargetName(incident);
+  const edge=CityIncident.roadEdge(venue,incident.target);
+  return edge?.name?.startsWith('Modeled') ? msg('incidentLocalLink',{stop:incidentTargetName(incident)}) :
+    edge?.name || incidentTargetName(incident);
+}
+function renderIncidentPanel(){
+  const type=$('incident-kind').value;
+  for(const id of ['incident-target','incident-start','incident-length']) $(id).disabled=type==='none';
+  const hypothetical={type,target:Number($('incident-target').value),at:0,end:null};
+  $('incident-model-note').textContent=type==='none'?msg('incidentNoneNote'):type==='exit'?msg('incidentExitNote'):
+    msg('incidentRoadNote',{road:incidentRouteName(hypothetical)});
+  const schedule=$('incident-schedule');
+  const runs=[baseline,variant].flatMap((r,i)=>r?.config.incident?[[r,i]]:[]);
+  schedule.hidden=!runs.length;
+  schedule.textContent=runs.map(([r,i])=>{
+    const d=r.config.incident,stats=r.incidentStats;
+    const period=msg('incidentWindow',{start:clock(r.config.start+d.at),
+      end:d.end===null?msg('incidentUntilEnd'):clock(r.config.start+d.end)});
+    const detail=d.type==='exit'?msg('incidentRerouted',{n:numbers.format(stats?.peopleRerouted||0)}):
+      msg('incidentDetours',{n:numbers.format(stats?.detours||0)});
+    return (i?'B':'A')+' / '+msg(incidentKindKey(d))+' · '+incidentRouteName(d)+' · '+period+' · '+detail;
+  }).join(' | ');
+}
+function incidentFeedback(error){
+  feedback={error,sourceLanguage:language};renderFeedback();
+}
+function applyIncident(){
+  if(commandBusy) return;
+  const type=$('incident-kind').value;
+  const next={...(comparisonSource ?? scenarioSource)};
+  if(type==='none') delete next.incident;
+  else {
+    const inputs=['incident-target','incident-start','incident-length'].map(id=>$(id));
+    if(inputs.some(x=>!x.value.trim())) {incidentFeedback('incidentInvalid');return;}
+    const [target,start,length]=inputs.map(el=>Number(el.value));
+    const i={type,target,at:start*60,end:length===0?null:(start+length)*60};
+    if(!Number.isInteger(start)||!Number.isInteger(length)||length<0||!CityIncident.valid(i)){
+      incidentFeedback('incidentInvalid');return;
+    }
+    if(type==='exit' && next.profile==='commute'){incidentFeedback('incidentEventOnly');return;}
+    next.incident=i;
+  }
+  CityEngine.validate(next);
+  exitDemo();clearAdvisor();invalidateShare();replayFocus=0;
+  comparisonSource=next;
+  variant=CityEngine.simulate(effectiveConfig(next),people,venue);
+  time=0;selected=null;feedback={prefix:'B'};
+  rebuild();renderFeedback();setPlaying(true);
+}
+function replayText(run,index,elapsed){
+  const info=CityReplay.snapshot(run,elapsed);
+  const prefix=index?'B':'A';
+  if(info.stop===null) return prefix+' / '+msg('replayClear',{time:clock(config.start+elapsed)});
+  const next=info.next===null?msg('noBus'):msg('nextBus',{time:duration(info.next-elapsed)});
+  return prefix+' / '+msg('replayQueue',{time:clock(config.start+elapsed),
+    total:countLabel(info.total),stop:msg(CityEngine.stations[info.stop].id),queue:countLabel(info.queue),next});
+}
+function renderReplay(){
+  const runs=variant?[baseline,variant]:[baseline];
+  if(replayFocus>=runs.length) replayFocus=0;
+  const peaks=runs.map(CityReplay.peak);
+  const elapsed=peaks[replayFocus].time;
+  $('peak-buttons').replaceChildren(...peaks.map((point,i)=>{
+    const button=document.createElement('button');
+    button.className='ghost';button.type='button';
+    button.setAttribute('aria-pressed',String(replayFocus===i));
+    button.textContent=msg('replayPeak',{side:i?'B':'A',n:countLabel(point.total),time:clock(config.start+point.time)});
+    button.addEventListener('click',()=>{
+      replayFocus=i;time=point.time;selected=point.stop;setPlaying(false);renderReplay();
+      $('peak-buttons').children[i]?.focus({preventScroll:true});
+      $('workspace').scrollIntoView({block:'start',behavior:'auto'});
+    });
+    return button;
+  }));
+  const stops=runs.flatMap((run,i)=>{
+    const last=CityReplay.bottleneck(run);
+    return last?[msg('replayLastStop',{side:i?'B':'A',stop:msg(CityEngine.stations[last.stop].id),time:clock(config.start+last.time)})]:[];
+  });
+  $('replay-detail').textContent=[...runs.map((r,i)=>replayText(r,i,elapsed)),...stops].join(' | ');
+}
+function invalidateShare(){
+  $('share-status').hidden=true;$('share-fallback').hidden=true;
+  $('share-url').value='';
+}
+async function copyShare(){
+  const status=$('share-status'),fallback=$('share-fallback'),field=$('share-url');
+  status.hidden=false;
+  let link;
+  try{
+    link=CityShare.link({city,view:mapMode,a:baseline.config,b:variant?.config??null},location.href);
+  }catch(error){status.textContent=msg('shareInvalid');return;}
+  field.value=link;
+  try{
+    if(!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+    await navigator.clipboard.writeText(link);
+    fallback.hidden=true;status.textContent=msg('shareCopied');
+  }catch(error){
+    fallback.hidden=false;status.textContent=msg('shareReady');field.focus();field.select();
+  }
+}
+
 function weatherLabel(level) {
   return level===0 ? msg('rainDry') : '☂ '+percentages.format(level);
 }
@@ -2923,7 +3550,7 @@ function createCard(run,index) {
   const name=msg(index?'adjusted':'original');
   element.dir=document.documentElement.dir;
   element.className='map-card'+(index?' variant':'');
-  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues"></div><div class="inspector" hidden></div>';
+  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div><div class="incident-badge" hidden></div></div><div class="queues"></div><div class="inspector" hidden></div>';
   let canvas=element.querySelector('canvas');
   canvas.setAttribute('aria-label',msg(mapMode==='3d'?'canvas3D':'canvas',{name}));
   if(mapMode==='3d'){
@@ -2931,7 +3558,7 @@ function createCard(run,index) {
     canvas.setAttribute('aria-describedby','camera-guide');
   }
   element.querySelector('.map-badge').textContent=(index?'B / ':'A / ')+name;
-  const weather=element.querySelector('.weather');
+  const weather=element.querySelector('.weather'), incidentBadge=element.querySelector('.incident-badge');
   const viewport=element.querySelector('.map-viewport');
   const queues=element.querySelector('.queues');
   queues.setAttribute('aria-label',msg('queues'));
@@ -2963,7 +3590,7 @@ function createCard(run,index) {
       map=new CityMap3D.View(canvas,pins,venue,camera,moveCamera,switchToSoftware,true);
     }
   } else map=new CityMap(canvas,pins,venue);
-  return {element,map,run,weather,inspector:element.querySelector('.inspector'),queueButtons,pins};
+  return {element,map,run,weather,incidentBadge,inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
   for(const card of cards) card.map.dispose?.();
@@ -2982,6 +3609,8 @@ function rebuild() {
   transport.timeline.max=Math.max(1,endTime());
   renderRainControl();
   renderCrowdProfile();
+  renderIncidentPanel();
+  renderReplay();
   renderMetrics();
   render();
 }
@@ -3031,6 +3660,13 @@ function render() {
     // Weather is shown on the shared clock, even when one queue clears early.
     const label=weatherLabel(card.run.weather.at(time));
     if(card.weather.textContent!==label) card.weather.textContent=label;
+    const incident=card.run.config.incident;
+    const visible=Boolean(incident && CityIncident.active(incident,t));
+    if(card.incidentBadge.hidden===visible) card.incidentBadge.hidden=!visible;
+    if(visible){
+      const text=msg(incidentKindKey(incident))+' · '+incidentRouteName(incident);
+      if(card.incidentBadge.textContent!==text) card.incidentBadge.textContent=text;
+    }
     card.map.draw(card.run,time,msg('metroClosed'),selected);
     frame.queues.forEach((count,i)=>{
       for(const button of [card.queueButtons[i],card.pins[i]]){
@@ -3105,13 +3741,15 @@ function configSummary(c) {
   });
 }
 async function parseInput(text,kind,base) {
-  const schedule=CityRainInput.parse(text,language);
-  const afterWeather=schedule ? schedule.rest.trim() : text;
+  const incidentCommand=CityIncident.parse(text);
+  const afterIncident=incidentCommand ? incidentCommand.rest : text;
+  const schedule=CityRainInput.parse(afterIncident,language);
+  const afterWeather=schedule ? schedule.rest.trim() : afterIncident;
   const railTiming=CityRailTiming.parse(afterWeather);
   const rest=railTiming ? railTiming.rest : afterWeather;
   const namedProfile=kind==='scenario' && base.profile && CityScenarios.detect(text)===base.profile;
   let next;
-  if((schedule||railTiming) && !/[\p{L}\p{N}]/u.test(rest)){
+  if((schedule||railTiming||incidentCommand) && !/[\p{L}\p{N}]/u.test(rest)){
     next={...base,fleet:[...base.fleet]};
   } else if(llmEnabled){
     const response=await fetch('/api/parse',{
@@ -3128,6 +3766,7 @@ async function parseInput(text,kind,base) {
     if(base.rainPlan && CityRain.initial(base)===CityRain.initial(next)) next.rainPlan=base.rainPlan;
     if(base.railReopensAt!==undefined && next.metro===base.metro) next.railReopensAt=base.railReopensAt;
     if(base.profile){next.profile=base.profile;next.arrivalMinutes=base.arrivalMinutes;}
+    if(base.incident) next.incident=base.incident;
   } else {
     try{
       next=CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(rest,venue),language),kind,base);
@@ -3138,6 +3777,8 @@ async function parseInput(text,kind,base) {
   }
   if(schedule) next.rainPlan=schedule.plan;
   if(railTiming){next.railReopensAt=railTiming.at;next.metro=false;}
+  if(incidentCommand) next.incident=incidentCommand.incident;
+  if(next.incident?.type==='exit' && next.profile==='commute') throw new CityEngine.InputError('incidentEventOnly');
   return CityEngine.validate(next);
 }
 function refreshRain(){
@@ -3152,6 +3793,8 @@ function refreshRain(){
   time=Math.min(time,endTime());
   transport.timeline.max=Math.max(1,endTime());
   renderRainControl();
+  renderIncidentPanel();
+  renderReplay();
   renderMetrics();
   renderFeedback();
   render();
@@ -3160,6 +3803,7 @@ async function submit(event,kind) {
   event.preventDefault();
   if(commandBusy) return;
   setCommandBusy(true);
+  invalidateShare();replayFocus=0;
   exitDemo();
   try {
     const isScenario=kind==='scenario';
@@ -3200,7 +3844,7 @@ async function submit(event,kind) {
     renderFeedback();
   } catch(error) {
     const type=error.code==='advisorMixed'?'advisorUnsupported':error.code;
-    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange'].includes(type) ? type : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
+    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type) ? type : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
     if(code.startsWith('advisor')){clearAdvisor();$('advisor').open=true;}
     feedback={error:code,
       detail:error.detail,sourceLanguage:language};
@@ -3221,12 +3865,14 @@ transport.timeline.addEventListener('input',()=>{
 });
 transport.speed.addEventListener('change',()=>{lastTick=0;});
 $('rain-intensity').addEventListener('input',event=>{
+  invalidateShare();
   rainOverride=Number(event.target.value)/100;
   renderRainControl();
   if(!rainFrame) rainFrame=requestAnimationFrame(refreshRain);
 });
 $('rain-follow').addEventListener('click',()=>{
   if(rainFrame) cancelAnimationFrame(rainFrame);
+  invalidateShare();
   rainOverride=null;
   refreshRain();
 });
@@ -3278,6 +3924,7 @@ $('city').addEventListener('change',event=>{
   if(!Object.hasOwn(CityVenues.all,event.target.value)) return;
   const previous=venue;
   setPlaying(false);
+  invalidateShare();replayFocus=0;
   exitDemo();
   clearAdvisor(true);
   city=event.target.value;
@@ -3310,6 +3957,10 @@ $('camera-out').addEventListener('click',()=>moveCamera(0,0,1/1.22));
 $('camera-reset').addEventListener('click',()=>{
   Object.assign(camera,CityMap3D.viewDefault);cameraChanged();
 });
+$('incident-kind').addEventListener('change',renderIncidentPanel);
+$('incident-target').addEventListener('change',renderIncidentPanel);
+$('incident-apply').addEventListener('click',applyIncident);
+$('share-copy').addEventListener('click',copyShare);
 $('model').addEventListener('click',()=>$('model-dialog').showModal());
 new ResizeObserver(()=>render()).observe(mapRegion);
 if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
@@ -3319,6 +3970,13 @@ if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
 localizePage(language);
 rebuild();
 renderFeedback();
-if(new URLSearchParams(location.search).get('demo')==='london') startLondonDemo();
+if(snapshot){
+  $('scenario').value='';
+  $('intervention').value='';
+  $('share-status').hidden=false;
+  $('share-status').textContent=msg('shareRestored');
+} else if(shareInvalid){
+  $('share-status').hidden=false;$('share-status').textContent=msg('shareInvalid');
+} else if(new URLSearchParams(location.search).get('demo')==='london') startLondonDemo();
 </script>
 </body></html>

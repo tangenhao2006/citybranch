@@ -46,6 +46,15 @@ Enter **“In 30 minutes, heavy rain for 10 minutes, then light rain”** in eit
 
 Rain continuously slows walking and shuttle travel in this model. Walks and bus trips that cross a transition use both speeds for the appropriate parts of their journeys. Rain is an illustrative input, not a forecast.
 
+## Incidents, congestion replay and sharing
+
+- In either scenario, try **“In 10 minutes, a crash near East Gate for 15 minutes.”** Or use **Traffic incidents** to apply a crash, road closure or venue-exit closure to B, preserving its other changes. The nearby road segment is shown before applying; the duration can be finite or last through the two-hour simulation. Chinese and English text are supported; the form is available in all six UI languages.
+- A crash or road closure blocks one modeled shuttle link, not the entire district. A bus already on the link finishes that segment. A bus reaching the closed link detours if it arrives sooner than waiting; if no detour is available, it waits. Pedestrian paths remain open in these two road scenarios. For an event-exit closure, people who have not departed from that exit use another modeled exit through an approximate connecting path. The red marker shows the active closure, and a teal dashed line shows an active shuttle detour.
+- **Congestion replay** jumps to the first occurrence of A’s or B’s highest combined shuttle queue. It shows both runs at that same moment, including the busiest stop, the next shuttle and the last boarding stop when the run completed.
+- **Share this run** copies a link with the city, view and validated A/B parameters. Recipients reproduce the same seeded setup. The link does not include draft instructions or history, and it does not upload the settings to a database.
+
+This is an illustrative link-closure model, not a forecast of real traffic or emergency operations. [FHWA’s incident clearance guidance](https://ops.fhwa.dot.gov/publications/fhwahop08057/60.htm) describes clearance times, temporary closures, and detour options; CityBranch simplifies those into one blocked link and does not model emergency response or general road congestion.
+
 ## Shuttle advisor
 
 Enter **“With up to two extra buses, how should I allocate them to finish boarding fastest?”** in **B**, or use the advisor’s example button. It evaluates every way to allocate zero through the requested number of added shuttles to the three stops (up to six added buses, with the existing 30-bus fleet cap). Weather, rail, demand, routes, and the seeded crowd are taken from A. It never moves an existing bus.
