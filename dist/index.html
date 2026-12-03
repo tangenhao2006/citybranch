@@ -4,26 +4,29 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=20261203-13">
-<script defer src="./venue.js?v=20261203-13"></script>
-<script defer src="./venues.js?v=20261203-13"></script>
-<script defer src="./rain.js?v=20261203-13"></script>
-<script defer src="./rain-input.js?v=20261203-13"></script>
-<script defer src="./attraction.js?v=20261203-13"></script>
-<script defer src="./scenarios.js?v=20261203-13"></script>
-<script defer src="./rail-timing.js?v=20261203-13"></script>
-<script defer src="./incident.js?v=20261203-13"></script>
-<script defer src="./engine.js?v=20261203-13"></script>
-<script defer src="./replay.js?v=20261203-13"></script>
-<script defer src="./share.js?v=20261203-13"></script>
-<script defer src="./branch.js?v=20261203-13"></script>
-<script defer src="./attraction-demo.js?v=20261203-13"></script>
-<script defer src="./advisor.js?v=20261203-13"></script>
-<script defer src="./i18n.js?v=20261203-13"></script>
-<script defer src="./locale-input.js?v=20261203-13"></script>
-<script defer src="./map.js?v=20261203-13"></script>
-<script defer src="./map3d.js?v=20261203-13"></script>
-<script defer src="./app.js?v=20261203-13"></script>
+<link rel="stylesheet" href="./style.css?v=20261203-14">
+<script defer src="./venue.js?v=20261203-14"></script>
+<script defer src="./venues.js?v=20261203-14"></script>
+<script defer src="./rain.js?v=20261203-14"></script>
+<script defer src="./rain-input.js?v=20261203-14"></script>
+<script defer src="./attraction.js?v=20261203-14"></script>
+<script defer src="./scenarios.js?v=20261203-14"></script>
+<script defer src="./rail-timing.js?v=20261203-14"></script>
+<script defer src="./incident.js?v=20261203-14"></script>
+<script defer src="./engine.js?v=20261203-14"></script>
+<script defer src="./replay.js?v=20261203-14"></script>
+<script defer src="./share.js?v=20261203-14"></script>
+<script defer src="./branch.js?v=20261203-14"></script>
+<script defer src="./attraction-demo.js?v=20261203-14"></script>
+<script defer src="./advisor.js?v=20261203-14"></script>
+<script defer src="./i18n.js?v=20261203-14"></script>
+<script defer src="./locale-input.js?v=20261203-14"></script>
+<script defer src="./map.js?v=20261203-14"></script>
+<script defer src="./map3d.js?v=20261203-14"></script>
+<script defer src="./app.js?v=20261203-14"></script>
+<script defer src="./rain-behavior.js?v=20261203-14"></script>
+<script defer src="./twin-model.js?v=20261203-14"></script>
+<script defer src="./twin-ui.js?v=20261203-14"></script>
 </head>
 <body>
 <header class="top">
@@ -41,11 +44,13 @@
   </div>
 </header>
 <main>
+<div id="city-sandbox">
 <section class="hero">
 <div class="eyebrow"><span></span> <b data-copy="eyebrow"></b></div>
 <h1><span class="hero-title" data-copy="title"></span><span data-copy="punctuation"></span></h1>
 <p data-copy="subtitle"></p>
 <div class="demo-hero">
+  <button type="button" class="primary" id="twin-open" data-twin="launch">District network</button>
   <button type="button" id="attraction-demo-play" class="primary"><span aria-hidden="true">▶</span> <span data-copy="tourLaunch"></span></button>
   <button type="button" id="demo-play" class="ghost"><span aria-hidden="true">▶</span> <span class="button-label" data-copy="demoRun"></span></button>
   <span class="demo-caption" data-copy="demoCaption"></span>
@@ -235,6 +240,88 @@
   <p id="replay-detail" role="status" aria-live="polite"></p>
 </section>
 <footer><span>CityBranch</span><span data-copy="footer"></span></footer>
+</div>
+<section id="twin-panel" class="twin-panel" hidden aria-labelledby="twin-title">
+  <header class="twin-hero">
+    <div>
+      <p class="eyebrow" data-twin="eyebrow"></p>
+      <h1 id="twin-title" data-twin="title" tabindex="-1"></h1>
+      <p data-twin="intro"></p>
+    </div>
+    <button class="ghost" type="button" id="twin-back" data-twin="back"></button>
+  </header>
+  <form id="twin-plan" class="twin-plan">
+    <label><span data-twin="stormMin"></span><input id="twin-storm" type="number" inputmode="numeric" required min="5" max="37" value="20"></label>
+    <label><span data-twin="rainLen"></span><input id="twin-length" type="number" inputmode="numeric" required min="5" max="35" value="15"></label>
+    <label><span data-twin="shiftCount"></span><input id="twin-shift" type="number" inputmode="numeric" required min="0" max="2" value="2"></label>
+    <label><span data-twin="shiftAt"></span><input id="twin-shifttime" type="number" inputmode="numeric" required min="0" max="60" value="25"></label>
+    <button class="primary" type="submit" data-twin="apply"></button>
+  </form>
+  <p id="twin-error" role="alert" hidden></p>
+  <div class="twin-toolbar">
+    <div class="twin-branches" role="group" aria-label="A B C">
+      <button type="button" class="ghost" data-twin-branch="0" data-twin="a" aria-pressed="false"></button>
+      <button type="button" class="ghost" data-twin-branch="1" data-twin="b" aria-pressed="false"></button>
+      <button type="button" class="ghost" data-twin-branch="2" data-twin="c" aria-pressed="false"></button>
+    </div>
+    <button id="twin-rain-jump" type="button" class="ghost" data-twin="rainJump"></button>
+    <button id="twin-peak" type="button" class="secondary" data-twin="compare"></button>
+  </div>
+  <figure class="twin-map">
+    <svg id="twin-map" viewBox="0 0 760 334" role="img" aria-labelledby="twin-map-label">
+      <title id="twin-map-label"></title>
+      <defs>
+        <pattern id="twin-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#6b92b4" opacity=".15"/></pattern>
+        <pattern id="twin-drops" width="20" height="25" patternUnits="userSpaceOnUse"><path d="M13 0L5 16" stroke="#8bc9fa" stroke-width="1.2" opacity=".45"/></pattern>
+      </defs>
+      <rect width="760" height="334" fill="#142936"/>
+      <rect width="760" height="334" fill="url(#twin-grid)"/>
+      <path d="M0 262 Q145 208 259 278T530 278Q667 217 760 268V334H0Z" fill="#16435b" stroke="#2c6681" stroke-width="3"/>
+      <path d="M-22 82H782 M-22 215H782 M263 -20V270 M497 -20V270" fill="none" stroke="#3a5361" stroke-width="20" opacity=".6"/>
+      <path d="M176 210Q249 280 380 181 M584 210Q511 280 380 181" fill="none" stroke="#996ec8" stroke-width="7" opacity=".8"/>
+      <path d="M176 210Q249 280 380 181 M584 210Q511 280 380 181" fill="none" stroke="#e1cfff" stroke-width="2" stroke-dasharray="4 7"/>
+      <path d="M290 155H470M380 120V224" stroke="#254454" stroke-width="19" opacity=".8"/>
+      <g fill="#2b4a51" stroke="#719796" stroke-width="1.5">
+        <rect x="42" y="55" width="222" height="154" rx="15" fill="#254e4b"/>
+        <path d="M57 110H246V119H57Z" fill="#376e5f"/>
+        <rect x="73" y="133" width="73" height="38" rx="6" fill="#386b63"/>
+        <rect x="194" y="130" width="43" height="46" rx="8" fill="#467367"/>
+        <rect x="496" y="55" width="222" height="154" rx="15" fill="#3d3e60" stroke="#928dc2"/>
+        <ellipse cx="607" cy="150" rx="79" ry="32" fill="#555378" stroke="#9c91bd"/>
+        <rect x="293" y="109" width="174" height="77" rx="12" fill="#25415c" stroke="#7eb0d2"/>
+        <rect x="329" y="191" width="102" height="16" rx="7" fill="#5c7c98" stroke="#91b3d0"/>
+      </g>
+      <g id="twin-svg-crowds"></g>
+      <rect id="twin-rain-overlay" width="760" height="334" fill="url(#twin-drops)" pointer-events="none" opacity="0"/>
+      <g class="twin-svg-labels" text-anchor="middle">
+        <text id="twin-label-left" x="153" y="84"></text>
+        <text id="twin-label-right" x="607" y="84"></text>
+        <text id="twin-label-hub" x="380" y="137"></text>
+        <text id="twin-map-left-queue" x="153" y="104"></text>
+        <text id="twin-map-right-queue" x="607" y="104"></text>
+        <text id="twin-map-rail-queue" x="380" y="159"></text>
+      </g>
+    </svg>
+    <figcaption id="twin-weather"></figcaption>
+  </figure>
+  <div class="twin-player">
+    <button id="twin-play" class="ghost" type="button"></button>
+    <button id="twin-restart" class="ghost" type="button" data-twin="restart"></button>
+    <input id="twin-time" type="range" min="0" max="1" value="0" aria-labelledby="twin-clock">
+    <output id="twin-clock" dir="ltr" for="twin-time"></output>
+  </div>
+  <ul class="twin-rain-cards" id="twin-reactions"></ul>
+  <p class="twin-note" id="twin-reaction-total"></p>
+  <section class="twin-results" aria-labelledby="twin-results-title">
+    <h2 id="twin-results-title" data-twin="counts"></h2>
+    <table class="tour-table">
+      <thead><tr><th scope="col" data-twin="metric"></th><th scope="col">A</th><th scope="col">B</th><th scope="col">C</th></tr></thead>
+      <tbody id="twin-compare"></tbody>
+    </table>
+    <p id="twin-explain"></p>
+    <p class="twin-note" data-twin="limitations"></p>
+  </section>
+</section>
 </main>
 <dialog id="model-dialog"><form method="dialog"><button class="icon-button close" data-aria="close">×</button></form><h2 data-copy="rules"></h2><p data-copy="rule1"></p><p data-copy="rule2"></p><p data-copy="rule3"></p><p><a id="venue-source" target="_blank" rel="noopener noreferrer" data-copy="citySource"></a></p></dialog>
 </body></html>
