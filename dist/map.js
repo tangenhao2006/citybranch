@@ -164,13 +164,13 @@ class CityMap {
     }
     return [...path.at(-1),1,0];
   }
-  draw(run,time) {
+  draw(run,time,metroClosed) {
     if (!this.ready()) return;
     const ctx=this.ctx;
     ctx.drawImage(this.background,0,0,this.width,this.height);
     if(!run.config.metro){
       const [x,y]=this.project(...CityMap.stops[3],.04);
-      ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('× 地铁关闭',x,y-7);
+      ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y-7);
     }
     const queues=[0,0,0,0];
     const sample=Math.max(1,Math.ceil(run.agents.length/760));

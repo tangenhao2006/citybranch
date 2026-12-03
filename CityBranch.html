@@ -1,70 +1,108 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
-<title>CityBranch · 一句话，模拟一座城市</title>
+<title>CityBranch · Simulate a city in one sentence</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1017;--panel:#111923;--line:#263444;--muted:#a4b1c1;--soft:#7f92a7;--ink:#f2f6fb;--accent:#f2fb94;--blue:#9bbcff;--mint:#71e1c5;font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 48% -25%,#243848 0,transparent 53%),var(--bg);color:var(--ink)}button,textarea,select,input{font:inherit}button{cursor:pointer}button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.top{height:67px;display:flex;align-items:center;justify-content:space-between;padding:0 max(24px,calc((100% - 1280px)/2));border-bottom:1px solid #253241;background:#0c121baf}.brand{display:flex;align-items:center;gap:10px;font-size:20px;letter-spacing:-.04em}.logo{display:grid;place-items:center;width:34px;height:34px;background:var(--accent);color:#172314;border-radius:9px;font-size:25px}.brand-sub{font-size:13px;color:var(--muted);letter-spacing:0;margin-left:9px;padding-left:16px;border-left:1px solid #344150}.ghost,.icon-button{background:#17212c;color:var(--ink);border:1px solid #324252;border-radius:8px;padding:8px 11px}.ghost{font-size:14px}.ghost span{margin-left:5px;color:var(--accent)}main{width:min(1280px,100% - 48px);margin:auto}.hero{padding:32px 0 24px}.eyebrow{color:var(--accent);font:700 11px/1.2 ui-monospace,monospace;letter-spacing:.17em;display:flex;align-items:center;gap:8px}.eyebrow span{width:13px;height:1px;background:currentColor}h1{font-size:clamp(34px,5.4vw,65px);letter-spacing:-.07em;line-height:1.12;margin:10px 0 12px}h1 span{color:var(--accent)}.hero p{margin:0;color:var(--muted);font-size:16px;line-height:1.6}.commands{display:grid;grid-template-columns:1fr 1fr;gap:12px}.command{display:grid;grid-template-columns:1fr auto;gap:8px 12px;background:var(--panel);border:1px solid var(--line);padding:13px;border-radius:12px;align-items:end}.command label{grid-column:1/-1;display:flex;align-items:center;gap:9px;font-size:15px;font-weight:700}.command small{font:10px ui-monospace,monospace;color:var(--soft);letter-spacing:.12em}.step{font:700 12px ui-monospace,monospace;display:grid;place-items:center;width:23px;height:23px;border-radius:5px;background:#d6e3fb22;color:#c6d6f0}.intervention .step{background:#e2f18323;color:var(--accent)}textarea{display:block;width:100%;resize:vertical;min-height:57px;max-height:160px;padding:8px 10px;background:#0b121b;border:1px solid #2b3a4b;border-radius:7px;color:#e0e9f5;font-size:14px;line-height:1.35}.primary,.secondary{min-height:42px;padding:0 13px;border-radius:7px;font-weight:750;font-size:14px;white-space:nowrap}.primary{background:var(--accent);color:#1a2416;border:1px solid var(--accent)}.secondary{background:#26312c;color:var(--accent);border:1px solid #536047}.primary span,.secondary span{margin-right:4px}.primary:hover,.secondary:hover,.ghost:hover,.icon-button:hover,.play:hover{filter:brightness(1.18)}button:disabled{cursor:wait;opacity:.6}#feedback{min-height:17px;margin:6px 2px;font-size:12px;color:var(--muted)}#feedback.error{color:#ffb1a4}.workspace{background:#101823;border:1px solid #2d3c4e;border-radius:13px;overflow:hidden}.work-head,.transport,.results-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.work-head{padding:12px 15px}.work-title,.legend{display:flex;gap:10px;align-items:center}.work-title h2,.results-title h2{font-size:16px;margin:0}.live-dot{width:8px;height:8px;background:#92a7ba;border-radius:50%}.live-dot.active{background:var(--mint);box-shadow:0 0 11px var(--mint)}#run-status,.legend,.results-title span{color:var(--muted);font-size:12px}.legend span{display:flex;gap:5px;align-items:center;white-space:nowrap}.legend i{width:8px;height:8px;display:inline-block}.person{background:#ffe99b;border-radius:50%}.bus{background:var(--mint);border-radius:2px}.station{border:1px solid var(--blue);transform:rotate(45deg)}.maps{display:grid;grid-template-columns:minmax(0,1fr);border-block:1px solid #273548;background:#080e18}.maps.compare{grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#34465a}.map-card{min-width:0;background:#0a111d}.map-viewport{aspect-ratio:2.9;min-height:295px;position:relative;overflow:hidden;background:#0a111d}.compare .map-viewport{aspect-ratio:1.55;min-height:260px}.map-viewport canvas{width:100%;height:100%;display:block}.map-badge{position:absolute;top:13px;left:13px;padding:6px 9px;background:#101b2cde;border:1px solid #43596d;border-radius:6px;font-size:13px;font-weight:750;pointer-events:none}.map-card.variant .map-badge{border-color:#63917a;color:#b2f5d6}.weather{position:absolute;right:12px;top:14px;font:12px ui-monospace,monospace;color:#bfcee2;background:#0e1928da;border:1px solid #36495f;padding:6px 8px;border-radius:5px;pointer-events:none}.map-pin{position:absolute;transform:translate(-50%,-100%);padding:4px 7px;border-radius:5px;background:#152236ee;color:#e1ebfb;border:1px solid #57718b;font-size:12px;white-space:nowrap;box-shadow:0 3px 11px #0009}.map-pin strong{color:var(--accent);margin-left:5px;font:700 12px ui-monospace,monospace}.map-pin:hover,.map-pin[aria-pressed=true]{background:#344a5e;border-color:#bbd4ff}.queues{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#273548;border-top:1px solid #273548}.queue{background:#111c2b;color:var(--muted);text-align:left;border:0;padding:8px 11px;font-size:12px;display:flex;gap:6px;align-items:center;justify-content:space-between;min-width:0}.queue strong{color:#f1f6ff;font:700 15px ui-monospace,monospace}.queue:hover,.queue[aria-pressed=true]{background:#213146}.inspector{padding:10px 12px;color:#bdcadb;background:#182638;font-size:13px;min-height:42px}.inspector[hidden]{display:none}.inspector b{color:var(--ink)}.transport{justify-content:flex-start;padding:10px 14px}.play{border:0;min-width:40px;height:35px;background:var(--accent);color:#142014;border-radius:7px;font-weight:900}.icon-button{height:35px;min-width:35px;padding:1px 7px;font-size:17px}.transport output,.elapsed{font:12px ui-monospace,monospace;white-space:nowrap}.elapsed{color:var(--muted)}.transport input{flex:1;min-width:30px;accent-color:var(--accent)}.speed select{background:#17212c;color:var(--ink);border:1px solid #324252;border-radius:7px;padding:6px}.results{margin-top:18px}.results-title{margin-bottom:9px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.metric{padding:11px 12px;border:1px solid var(--line);background:#111923;border-radius:8px;min-width:0}.metric p{color:var(--muted);font-size:12px;margin:0 0 5px}.metric strong{display:block;font:700 clamp(13px,2vw,23px) ui-monospace,monospace;overflow-wrap:anywhere}.metric small{display:block;margin-top:5px;font-size:12px;color:var(--mint);min-height:17px}footer{display:flex;justify-content:space-between;padding:19px 0 15px;font-size:12px;color:var(--soft)}dialog{width:min(520px,calc(100% - 28px));background:#152131;color:var(--ink);border:1px solid #4b5f76;border-radius:13px;padding:21px}dialog::backdrop{background:#000a}dialog h2{margin-top:0}dialog p{color:var(--muted);line-height:1.7}.close{float:right}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:820px){.command{grid-template-columns:1fr}.command button{justify-self:start}.compare .map-viewport{aspect-ratio:1.2}.top{padding-inline:16px}main{width:calc(100% - 30px)}}@media(max-width:570px){.brand-sub,.command small,.elapsed{display:none}.hero{padding-top:23px}.commands,.maps.compare,.metrics{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.command{grid-template-columns:1fr auto}.compare .map-viewport,.map-viewport{min-height:220px;aspect-ratio:1.65}.transport,.work-head{gap:7px;padding-inline:8px}.work-title,.legend{gap:5px}.map-badge,.weather{top:7px}.map-badge{left:7px}.weather{right:7px}.legend span{gap:3px}#run-status{font-size:10px}}
 
+.top-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.language select{background:#17212c;color:var(--ink);border:1px solid #324252;border-radius:8px;padding:8px 10px;font-size:14px}
+.ghost .button-label{color:var(--ink);margin:0}
+.primary .button-label,.secondary .button-label{margin:0}
+.hero .hero-title{color:inherit}
+.eyebrow b,.legend b{font-weight:inherit}
+.eyebrow,.command small{text-transform:uppercase}
+.brand-sub{margin-left:0;margin-inline-start:9px;padding-left:0;padding-inline-start:16px;border-left:0;border-inline-start:1px solid #344150}
+.map-pin strong{margin-left:0;margin-inline-start:5px}
+.map-badge{left:auto;inset-inline-start:13px}
+.weather{right:auto;inset-inline-end:12px}
+.queue{text-align:start}
+.queue span{overflow-wrap:anywhere}
+.queue strong{white-space:nowrap}
+.close{float:inline-end}
+.maps{direction:ltr}
+.maps>[dir=rtl]{direction:rtl}
+[dir=rtl] .hero h1,[dir=rtl] .brand,[dir=rtl] .eyebrow,[dir=rtl] .command small{letter-spacing:normal}
+.metric .metric-times{direction:ltr;unicode-bidi:isolate;text-align:start}
+@media(max-width:820px){.brand-sub{display:none}}
+@media(max-width:570px){.command{grid-template-columns:1fr}.command button{justify-self:start}.top-actions{gap:5px}.top .ghost,.language select{padding-inline:6px}.map-badge{inset-inline-start:7px}.weather{inset-inline-end:7px}.work-head,.legend{flex-wrap:wrap}.queue{flex-wrap:wrap}}
+
 </style>
-
-
-
 </head>
 <body>
-<header class="top"><div class="brand"><span class="logo" aria-hidden="true">◈</span><strong>CityBranch</strong><span class="brand-sub">城市模拟实验室</span></div><button class="ghost" id="model">模拟规则 <span aria-hidden="true">ⓘ</span></button></header>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">◈</span><strong>CityBranch</strong><span class="brand-sub" data-copy="lab"></span></div>
+  <div class="top-actions">
+    <label class="language"><span class="sr-only" data-copy="language"></span><select id="language" data-aria="language">
+      <option lang="en" value="en" selected>English</option>
+      <option lang="zh" value="zh">简体中文</option>
+      <option lang="fr" value="fr">Français</option>
+      <option lang="es" value="es">Español</option>
+      <option lang="ru" value="ru">Русский</option>
+      <option lang="ar" value="ar" dir="rtl">العربية</option>
+    </select></label>
+    <button class="ghost" id="model"><span class="button-label" data-copy="rules"></span> <span aria-hidden="true">ⓘ</span></button>
+  </div>
+</header>
 <main>
 <section class="hero">
-<div class="eyebrow"><span></span> CITY SCENARIO SIMULATOR</div>
-<h1>一句话，模拟一座城市<span>。</span></h1>
-<p>用一句话设定突发状况，再改变一个条件，看看同一座城会发生什么。</p>
+<div class="eyebrow"><span></span> <b data-copy="eyebrow"></b></div>
+<h1><span class="hero-title" data-copy="title"></span><span data-copy="punctuation"></span></h1>
+<p data-copy="subtitle"></p>
 </section>
-<section class="commands" aria-label="场景与干预">
+<section class="commands" data-aria="inputs">
 <form id="scenario-form" class="command">
-<label for="scenario"><span class="step">A</span> 设置场景 <small>SCENARIO</small></label>
-<textarea id="scenario" rows="2" maxlength="240" required>音乐节晚上 10 点散场，突然下雨，地铁站临时关闭。600 人要坐接驳车离开。</textarea>
-<button class="primary" type="submit"><span aria-hidden="true">▶</span> 运行场景</button>
+<label for="scenario"><span class="step">A</span> <span data-copy="scenario"></span> <small data-copy="scenarioTag"></small></label>
+<textarea id="scenario" rows="2" maxlength="240" dir="auto" required></textarea>
+<button class="primary" type="submit"><span aria-hidden="true">▶</span> <span class="button-label" data-copy="run"></span></button>
 </form>
 <form id="intervention-form" class="command intervention">
-<label for="intervention"><span class="step">B</span> 改变条件 <small>WHAT IF</small></label>
-<textarea id="intervention" rows="2" maxlength="240" required>加三辆车，把其中一辆调到东门。</textarea>
-<button class="secondary" type="submit"><span aria-hidden="true">◈</span> 创建对比</button>
+<label for="intervention"><span class="step">B</span> <span data-copy="intervention"></span> <small data-copy="interventionTag"></small></label>
+<textarea id="intervention" rows="2" maxlength="240" dir="auto" required></textarea>
+<button class="secondary" type="submit"><span aria-hidden="true">◈</span> <span class="button-label" data-copy="compare"></span></button>
 </form>
 </section>
 <p id="feedback" role="status" aria-live="polite"></p>
-<section class="workspace" aria-label="模拟工作台">
-<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2>城市沙盘</h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i>观众</span><span><i class="bus"></i>接驳车</span><span><i class="station"></i>站点</span></div></div>
+<section class="workspace" data-aria="workspace">
+<div class="work-head"><div class="work-title"><span class="live-dot" id="live-dot"></span><h2 data-copy="sandbox"></h2><span id="run-status"></span></div><div class="legend"><span><i class="person"></i><b data-copy="attendees"></b></span><span><i class="bus"></i><b data-copy="shuttle"></b></span><span><i class="station"></i><b data-copy="stop"></b></span></div></div>
 <div class="maps" id="maps"></div>
-<div class="transport">
-<button class="play" id="play" type="button" aria-label="播放">▶</button>
-<button class="icon-button" id="reset" type="button" aria-label="回到起点" title="回到起点">↺</button>
+<div class="transport" dir="ltr">
+<button class="play" id="play" type="button">▶</button>
+<button class="icon-button" id="reset" type="button" data-aria="reset" data-title="reset">↺</button>
 <output id="clock" for="timeline">22:00:00</output>
-<input id="timeline" type="range" min="0" max="1" value="0" aria-label="模拟时间轴">
+<input id="timeline" type="range" min="0" max="1" value="0" data-aria="timeline">
 <span class="elapsed" id="elapsed"></span>
-<label class="speed"><span class="sr-only">播放速度</span><select id="speed"><option value="6">6×</option><option value="12" selected>12×</option><option value="30">30×</option><option value="60">60×</option></select></label>
+<label class="speed"><span class="sr-only" data-copy="speed"></span><select id="speed"><option value="6">6×</option><option value="12" selected>12×</option><option value="30">30×</option><option value="60">60×</option></select></label>
 </div>
 </section>
-<section class="results" aria-label="模拟结果">
-<div class="results-title"><h2>结果对比</h2><span>按完整模拟计算</span></div>
+<section class="results" data-aria="results">
+<div class="results-title"><h2 data-copy="results"></h2><span data-copy="fullRun"></span></div>
 <div id="metrics" class="metrics"></div>
 </section>
-<footer><span>CityBranch</span><span>离散事件模拟 · 站点与路线为虚构示意</span></footer>
+<footer><span>CityBranch</span><span data-copy="footer"></span></footer>
 </main>
-<dialog id="model-dialog"><form method="dialog"><button class="icon-button close" aria-label="关闭">×</button></form><h2>模拟规则</h2><p>当前沙盘支持音乐节等活动的散场交通。可用中文或英文指定散场时间、人数、天气、地铁状态、车队规模和单车座位数。干预还支持向东门或北门增派、调配车辆。</p><p>两边共用同一批观众和抵达时间。每秒更新步行、排队、车辆到站和上车事件。下雨会放慢步行和车速。地铁开放时，部分观众会改乘地铁。</p><p>页面使用本地指令解析。站点运力、路程和人群分配均为演示模型参数。需要 LLM 解析更自由的表达时，可以用项目附带的可选服务启动。</p></dialog>
+<dialog id="model-dialog"><form method="dialog"><button class="icon-button close" data-aria="close">×</button></form><h2 data-copy="rules"></h2><p data-copy="rule1"></p><p data-copy="rule2"></p><p data-copy="rule3"></p></dialog>
 <script>
 'use strict';
 
 const CityEngine = (() => {
   const stations = [
-    {id:'main', name:'中央接驳站', walk:54, first:82, loop:181},
-    {id:'east', name:'东门', walk:75, first:101, loop:164},
-    {id:'north', name:'北门', walk:93, first:121, loop:196}
+    {id:'main', walk:54, first:82, loop:181},
+    {id:'east', walk:75, first:101, loop:164},
+    {id:'north', walk:93, first:121, loop:196}
   ];
   const defaults = {people:600, start:22*3600, rain:true, metro:false, capacity:24, fleet:[3,1,1]};
   const limit = 7200;
+  class InputError extends Error {
+    constructor(code) {
+      super(code);
+      this.code = code;
+    }
+  }
   const numberPattern = '[0-9零〇一二两三四五六七八九十百千]+';
   const digits = '零一二三四五六七八九';
   const english = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
@@ -83,12 +121,13 @@ const CityEngine = (() => {
   }
   const match = (text, pattern) => text.match(new RegExp(pattern.replaceAll('{n}', '(' + quantity + ')'), 'iu'));
   function validate(config) {
+    if (!config || !Array.isArray(config.fleet)) throw new InputError('range');
     const integers = [config.people, config.start, config.capacity, ...config.fleet];
     if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
         config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
         config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
         typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean') {
-      throw new Error('参数超出范围。人数支持 1–2500，座位数支持 5–100，车队最多 30 辆。');
+      throw new InputError('range');
     }
     return config;
   }
@@ -103,7 +142,7 @@ const CityEngine = (() => {
     if (capacity) {config.capacity = number(capacity[1]); matched = true;}
     if (kind === 'scenario' && clock) {
       const hour = Number(clock[2]), minute = Number(clock[3] || clock[4] || 0);
-      if (hour > 23 || minute > 59) throw new Error('请输入有效的散场时间。');
+      if (hour > 23 || minute > 59) throw new InputError('badTime');
       const pm = /晚上|下午/.test(clock[1] || '') || clock[5] === 'pm';
       const am = /早上|上午/.test(clock[1] || '') || clock[5] === 'am';
       config.start = ((pm && hour < 12 ? hour + 12 : am && hour === 12 ? 0 : hour) * 60 + minute) * 60;
@@ -121,12 +160,12 @@ const CityEngine = (() => {
         matched = true;
       }
     } else {
-      const clauses = text.split(/[，,。；;]/);
+      const clauses = text.split(/[，,。；;]|\s+and\s+(?=(?:add|send|remove|move|assign|reassign)\b)/);
       for (const clause of clauses) {
         const target = /东门|east gate/.test(clause) ? 1 : /北门|north gate/.test(clause) ? 2 : /中央|main (?:hub|station)/.test(clause) ? 0 : -1;
         const add = match(clause, '(?:增加|增派|新增|加派|加|add|send)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
         const remove = match(clause, '(?:减少|撤掉|撤走|减|remove)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
-        const move = match(clause, '{n}\\s*辆(?:车|接驳车)?[^，。,.；;]{0,8}(?:调|派|分配)(?:到|去|往|给)|(?:move|assign|reassign|调派|调|派)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
+        const move = match(clause, '{n}\\s*辆(?:车|接驳车)?[^，。,.；;]{0,8}(?:调|派|分配)(?:到|去|往|给)|(?:move|assign|reassign|调派|调|派)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?|of (?:them|those))');
         if (add) {
           const count = number(add[1]);
           config.fleet[Math.max(target,0)] += count;
@@ -139,15 +178,15 @@ const CityEngine = (() => {
           const count = number(move[1] || move[2]);
           if (target !== 0) {config.fleet[0] -= count; config.fleet[target] += count;}
           else {config.fleet[1] -= count; config.fleet[0] += count;}
-          if (/其中|of (?:them|those)/.test(clause) && count > totalAdd) throw new Error('调配给其他站点的新增车辆超过了实际新增数量。');
+          if (/其中|of (?:them|those)/.test(clause) && count > totalAdd) throw new InputError('excessMove');
           matched = true;
         }
       }
     }
     if (!matched && !(kind === 'scenario' && /散场|音乐节|演唱会|festival|concert/.test(text))) {
-      throw new Error(kind === 'scenario' ? '请输入一个散场场景，例如 600 人、下雨、地铁关闭。' : '未识别到可模拟的调整。试试「加三辆车，把其中一辆调到东门」或「恢复地铁」。');
+      throw new InputError(kind === 'scenario' ? 'badScenario' : 'badIntervention');
     }
-    if (config.fleet.some(n => n < 0)) throw new Error('调走的车辆超过了该站可用车数。');
+    if (config.fleet.some(n => n < 0)) throw new InputError('insufficient');
     return validate(config);
   }
 
@@ -226,9 +265,320 @@ const CityEngine = (() => {
       time<=bus.first ? bus.first : bus.first+Math.ceil((time-bus.first)/bus.loop)*bus.loop);
     return times.length ? Math.min(...times) : null;
   }
-  return {stations, defaults, parse, validate, population, simulate, nextBus};
+  return {stations, defaults, InputError, parse, validate, population, simulate, nextBus};
 })();
 if (typeof module !== 'undefined') module.exports=CityEngine;
+
+</script>
+<script>
+'use strict';
+
+const CityI18n = (() => {
+  const locales = {
+    en: {
+      title:'Simulate a city in one sentence', punctuation:'.', subtitle:'Describe an event, change one condition, and see how the same city responds.',
+      lab:'City simulation lab', eyebrow:'City scenario simulator', language:'Language', rules:'Model rules',
+      inputs:'Scenario and intervention', scenario:'Set the scenario', scenarioTag:'Scenario', intervention:'Change a condition', interventionTag:'What if',
+      run:'Run scenario', compare:'Compare scenarios', workspace:'Simulation workspace', sandbox:'City sandbox',
+      attendees:'Attendees', shuttle:'Shuttle', stop:'Stop', play:'Play', pause:'Pause', replay:'Replay', reset:'Back to start',
+      timeline:'Simulation timeline', speed:'Playback speed', results:'Results', fullRun:'Calculated from the full simulation',
+      footer:'Discrete-event simulation · Fictional stops and routes', close:'Close',
+      rule1:'Model how people leave events such as music festivals. Describe the departure time, attendance, weather, subway status, fleet size, or seats per shuttle. You can also add or reassign shuttles to a gate.',
+      rule2:'Both branches use the same attendees and departure times. Walking, queuing, shuttle arrivals, and boarding update every simulated second. Rain slows travel. An open subway absorbs some demand.',
+      rule3:'The offline parser recognizes common phrases in all six languages. The figures use model assumptions. The optional LLM service supports more flexible phrasing.',
+      scenarioSample:'A music festival ends at 10 pm. It starts raining. The subway is closed. 600 people need a shuttle.',
+      interventionSample:'Add three buses and move one of them to the east gate.',
+      main:'Central shuttle hub', east:'East Gate', north:'North Gate', original:'Original', adjusted:'Adjusted',
+      canvas:'2.5D city map for {name}', queues:'Live queues', rain:'Rain', clear:'Clear', metroClosed:'Subway closed', metroOpen:'Subway open',
+      ready:'Ready', running:'Running', paused:'Paused', finished:'Finished', minutes:'{m} min {s} sec', people:'{n} people',
+      noBus:'No shuttles assigned', nextBus:'Next shuttle in {time}', overload:'The queue exceeds one shuttle’s capacity. Multiple trips are needed.',
+      waiting:'Attendees are waiting for the next shuttle.', stranded:'Attendees are waiting and there is no shuttle assigned to this stop.',
+      cleared:'The queue has cleared.', walking:'Nobody is waiting yet. Attendees may still be walking.',
+      inspector:'{station} · {buses} shuttles × {seats} seats · {soon}. {detail}',
+      summary:'{people} · {weather} · {metro} · Shuttles {fleet} ({stops})', llm:'LLM parsed',
+      last:'Last shuttle boarding', first:'First stop to clear', peak:'Peak total queue', transported:'Shuttle passengers',
+      incomplete:'Incomplete', noPassengers:'No shuttle riders', noClear:'No stop cleared', same:'Same finish time',
+      earlier:'{time} earlier', later:'{time} later', fewer:'{n} fewer people', more:'{n} more people',
+      baseNote:'A Original', pairNote:'A Original · B Adjusted',
+      range:'Out of range. Use 1–2,500 attendees, 5–100 seats per shuttle, and at most 30 shuttles.',
+      badTime:'Enter a valid departure time.', excessMove:'You assigned more new shuttles than you added.',
+      insufficient:'The source stop does not have that many shuttles.',
+      badScenario:'Describe an event departure, such as 600 people, rain, and a closed subway.',
+      badIntervention:'Describe a supported change. Try adding shuttles or reopening the subway.',
+      empty:'Enter a sentence.', sameOrigin:'Both branches share attendance and departure time. Edit those in the scenario.',
+      timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
+    },
+    zh: {
+      title:'一句话，模拟一座城市', punctuation:'。', subtitle:'用一句话设定突发状况，再改变一个条件，看看同一座城会发生什么。',
+      lab:'城市模拟实验室', eyebrow:'城市情景模拟器', language:'语言', rules:'模拟规则',
+      inputs:'场景与干预', scenario:'设置场景', scenarioTag:'场景', intervention:'改变条件', interventionTag:'假如',
+      run:'运行场景', compare:'创建对比', workspace:'模拟工作台', sandbox:'城市沙盘',
+      attendees:'观众', shuttle:'接驳车', stop:'站点', play:'播放', pause:'暂停', replay:'重新播放', reset:'回到起点',
+      timeline:'模拟时间轴', speed:'播放速度', results:'结果对比', fullRun:'按完整模拟计算',
+      footer:'离散事件模拟 · 站点与路线为虚构示意', close:'关闭',
+      rule1:'模拟音乐节等活动的散场交通。可指定散场时间、人数、天气、地铁状态、车队规模和单车座位数，也可以为某个站点增派或调配车辆。',
+      rule2:'两边共用同一批观众和起步时间。每秒更新步行、排队、车辆到站和上车事件。下雨会放慢步行和车速。地铁开放时，部分观众会改乘地铁。',
+      rule3:'离线模式支持六种语言的常见句式。运力、路程和人群分配均为模拟参数。可选 LLM 服务支持更灵活的表达。',
+      scenarioSample:'音乐节晚上 10 点散场，突然下雨，地铁站临时关闭。600 人要坐接驳车离开。',
+      interventionSample:'加三辆车，把其中一辆调到东门。',
+      main:'中央接驳站', east:'东门', north:'北门', original:'原始场景', adjusted:'调整方案',
+      canvas:'{name}的 2.5D 城市地图', queues:'站点实时排队人数', rain:'降雨', clear:'晴朗', metroClosed:'地铁关闭', metroOpen:'地铁开放',
+      ready:'就绪', running:'模拟中', paused:'已暂停', finished:'模拟结束', minutes:'{m} 分 {s} 秒', people:'{n} 人',
+      noBus:'本站没有车辆', nextBus:'预计 {time} 后下一辆车到站', overload:'排队人数超过一辆车的座位数，需要等待多班车。',
+      waiting:'观众正等待下一班接驳车。', stranded:'队伍正在积压，本站没有接驳车。',
+      cleared:'本站队伍已清空。', walking:'目前没有排队，观众可能仍在步行途中。',
+      inspector:'{station} · {buses} 辆车 × {seats} 座 · {soon}。{detail}',
+      summary:'{people} · {weather} · {metro} · 接驳车 {fleet} 辆（{stops}）', llm:'LLM 已解析',
+      last:'最后一位观众上车', first:'最先清空的站点', peak:'全城排队峰值', transported:'接驳车运送人数',
+      incomplete:'未完成', noPassengers:'无接驳乘客', noClear:'未清空', same:'两组同时完成',
+      earlier:'提前 {time}', later:'延后 {time}', fewer:'减少 {n} 人', more:'增加 {n} 人',
+      baseNote:'A 原始', pairNote:'A 原始 · B 调整',
+      range:'参数超出范围。人数支持 1–2500，座位数支持 5–100，车队最多 30 辆。',
+      badTime:'请输入有效的散场时间。', excessMove:'调配的新增车辆超过了实际新增数量。',
+      insufficient:'调走的车辆超过了原站点的可用车数。',
+      badScenario:'请输入一个散场场景，例如 600 人、下雨、地铁关闭。',
+      badIntervention:'未识别到可模拟的调整。试试增加接驳车或恢复地铁。',
+      empty:'请输入一句话。', sameOrigin:'两条分支使用相同人数和散场时间。请在场景输入框修改这两个条件。',
+      timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
+    },
+    fr: {
+      title:'Simulez une ville en une phrase', punctuation:'.', subtitle:'Décrivez un événement, changez une condition et observez la réaction de la même ville.',
+      lab:'Laboratoire de simulation urbaine', eyebrow:'Simulation de scénarios urbains', language:'Langue', rules:'Règles du modèle',
+      inputs:'Scénario et intervention', scenario:'Définir le scénario', scenarioTag:'Scénario', intervention:'Changer une condition', interventionTag:'Et si',
+      run:'Lancer le scénario', compare:'Comparer les scénarios', workspace:'Espace de simulation', sandbox:'Bac à sable urbain',
+      attendees:'Participants', shuttle:'Navette', stop:'Arrêt', play:'Lire', pause:'Mettre en pause', replay:'Relancer', reset:'Revenir au début',
+      timeline:'Chronologie de la simulation', speed:'Vitesse de lecture', results:'Résultats', fullRun:'Calculés sur toute la simulation',
+      footer:'Simulation à événements discrets · Arrêts et itinéraires fictifs', close:'Fermer',
+      rule1:'Simulez le départ du public après un événement. Indiquez l’heure de fin, le nombre de participants, la météo, l’état du métro, le nombre de navettes ou de places. Vous pouvez affecter des navettes à une porte.',
+      rule2:'Les deux scénarios partagent les mêmes participants et heures de départ. La marche, les files, les arrivées et les embarquements sont actualisés chaque seconde simulée. La pluie ralentit les déplacements. Un métro ouvert réduit la demande de navettes.',
+      rule3:'Le mode hors ligne reconnaît des formulations courantes dans les six langues. Les résultats dépendent des hypothèses du modèle. Le service LLM facultatif accepte des formulations plus libres.',
+      scenarioSample:'Le festival se termine à 22 h. Il pleut. Le métro est fermé. 600 personnes ont besoin d’une navette.',
+      interventionSample:'Ajoute trois navettes et déplace l’une d’elles à la porte est.',
+      main:'Pôle central', east:'Porte est', north:'Porte nord', original:'Scénario initial', adjusted:'Scénario modifié',
+      canvas:'Carte 2,5D de la ville pour {name}', queues:'Files en temps réel', rain:'Pluie', clear:'Temps clair', metroClosed:'Métro fermé', metroOpen:'Métro ouvert',
+      ready:'Prêt', running:'En cours', paused:'En pause', finished:'Terminé', minutes:'{m} min {s} s', people:'{n} pers.',
+      noBus:'Aucune navette affectée', nextBus:'Prochaine navette dans {time}', overload:'La file dépasse la capacité d’une navette. Plusieurs trajets sont nécessaires.',
+      waiting:'Le public attend la prochaine navette.', stranded:'Le public attend et aucune navette ne dessert cet arrêt.',
+      cleared:'La file est résorbée.', walking:'La file est vide. Des participants peuvent encore être en chemin.',
+      inspector:'{station} · {buses} navettes × {seats} places · {soon}. {detail}',
+      summary:'{people} · {weather} · {metro} · Navettes {fleet} ({stops})', llm:'Analysé par le LLM',
+      last:'Dernier embarquement', first:'Premier arrêt désengorgé', peak:'Pic des files cumulées', transported:'Passagers des navettes',
+      incomplete:'Incomplet', noPassengers:'Aucun passager', noClear:'Aucune file résorbée', same:'Même heure de fin',
+      earlier:'{time} plus tôt', later:'{time} plus tard', fewer:'{n} pers. en moins', more:'{n} pers. en plus',
+      baseNote:'A Initial', pairNote:'A Initial · B Modifié',
+      range:'Valeurs hors limites. Prévoyez 1 à 2 500 personnes, 5 à 100 places par navette et 30 navettes au maximum.',
+      badTime:'Saisissez une heure de départ valide.', excessMove:'Vous avez réparti plus de navettes que vous en avez ajoutées.',
+      insufficient:'L’arrêt de départ ne dispose pas d’autant de navettes.',
+      badScenario:'Décrivez la fin d’un événement, par exemple 600 personnes, de la pluie et un métro fermé.',
+      badIntervention:'Essayez un changement reconnu, comme ajouter des navettes ou rouvrir le métro.',
+      empty:'Saisissez une phrase.', sameOrigin:'Les deux scénarios partagent l’effectif et l’heure de départ. Modifiez-les dans le scénario initial.',
+      timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
+    },
+    es: {
+      title:'Simula una ciudad en una frase', punctuation:'.', subtitle:'Describe un evento, cambia una condición y observa cómo responde la misma ciudad.',
+      lab:'Laboratorio de simulación urbana', eyebrow:'Simulador de escenarios urbanos', language:'Idioma', rules:'Reglas del modelo',
+      inputs:'Escenario e intervención', scenario:'Define el escenario', scenarioTag:'Escenario', intervention:'Cambia una condición', interventionTag:'Y si',
+      run:'Ejecutar escenario', compare:'Comparar escenarios', workspace:'Área de simulación', sandbox:'Simulación urbana',
+      attendees:'Asistentes', shuttle:'Autobús', stop:'Parada', play:'Reproducir', pause:'Pausar', replay:'Volver a reproducir', reset:'Volver al inicio',
+      timeline:'Cronología de la simulación', speed:'Velocidad de reproducción', results:'Resultados', fullRun:'Calculados con la simulación completa',
+      footer:'Simulación de eventos discretos · Paradas y rutas ficticias', close:'Cerrar',
+      rule1:'Simula la salida del público de un evento. Indica la hora de salida, la asistencia, el tiempo, el estado del metro, el tamaño de la flota o los asientos por autobús. También puedes reasignar autobuses a una puerta.',
+      rule2:'Ambos escenarios comparten asistentes y horarios de salida. La marcha, las colas, las llegadas y el embarque se actualizan cada segundo simulado. La lluvia ralentiza los desplazamientos. Un metro abierto absorbe parte de la demanda.',
+      rule3:'El modo sin conexión reconoce expresiones comunes en los seis idiomas. Las cifras dependen de los supuestos del modelo. El servicio LLM opcional admite frases más flexibles.',
+      scenarioSample:'El festival acaba a las 22:00. Llueve. El metro está cerrado. 600 personas necesitan un autobús.',
+      interventionSample:'Añade tres autobuses y mueve uno de ellos a la puerta este.',
+      main:'Parada central', east:'Puerta este', north:'Puerta norte', original:'Escenario original', adjusted:'Escenario ajustado',
+      canvas:'Mapa urbano 2,5D para {name}', queues:'Colas en tiempo real', rain:'Lluvia', clear:'Despejado', metroClosed:'Metro cerrado', metroOpen:'Metro abierto',
+      ready:'Listo', running:'En marcha', paused:'En pausa', finished:'Finalizado', minutes:'{m} min {s} s', people:'{n} pers.',
+      noBus:'Sin autobuses asignados', nextBus:'Próximo autobús en {time}', overload:'La cola supera la capacidad de un autobús. Hacen falta varios viajes.',
+      waiting:'Los asistentes esperan el próximo autobús.', stranded:'Hay gente esperando y ningún autobús asignado a esta parada.',
+      cleared:'La cola ya se ha vaciado.', walking:'Aún no hay nadie en la cola. Puede haber asistentes de camino.',
+      inspector:'{station} · {buses} autobuses × {seats} asientos · {soon}. {detail}',
+      summary:'{people} · {weather} · {metro} · Autobuses {fleet} ({stops})', llm:'Analizado por el LLM',
+      last:'Último embarque', first:'Primera parada en vaciarse', peak:'Pico de las colas', transported:'Pasajeros transportados',
+      incomplete:'Incompleto', noPassengers:'Sin pasajeros', noClear:'Ninguna cola vacía', same:'Misma hora de finalización',
+      earlier:'{time} antes', later:'{time} después', fewer:'{n} pers. menos', more:'{n} pers. más',
+      baseNote:'A Original', pairNote:'A Original · B Ajustado',
+      range:'Valores fuera de rango. Usa de 1 a 2.500 asistentes, de 5 a 100 asientos por autobús y hasta 30 autobuses.',
+      badTime:'Introduce una hora de salida válida.', excessMove:'Has repartido más autobuses nuevos de los que has añadido.',
+      insufficient:'La parada de origen no dispone de tantos autobuses.',
+      badScenario:'Describe la salida de un evento, por ejemplo 600 personas, lluvia y el metro cerrado.',
+      badIntervention:'Prueba un cambio válido, como añadir autobuses o reabrir el metro.',
+      empty:'Introduce una frase.', sameOrigin:'Ambos escenarios comparten asistencia y hora de salida. Modifícalas en el escenario original.',
+      timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
+    },
+    ru: {
+      title:'Смоделируйте город одной фразой', punctuation:'.', subtitle:'Опишите событие, измените одно условие и посмотрите, как отреагирует тот же город.',
+      lab:'Лаборатория городских симуляций', eyebrow:'Симулятор городских сценариев', language:'Язык', rules:'Правила модели',
+      inputs:'Сценарий и изменение', scenario:'Задайте сценарий', scenarioTag:'Сценарий', intervention:'Измените условие', interventionTag:'Что если',
+      run:'Запустить сценарий', compare:'Сравнить сценарии', workspace:'Панель симуляции', sandbox:'Модель города',
+      attendees:'Посетители', shuttle:'Автобус', stop:'Остановка', play:'Воспроизвести', pause:'Пауза', replay:'Повторить', reset:'В начало',
+      timeline:'Шкала времени симуляции', speed:'Скорость воспроизведения', results:'Результаты', fullRun:'Рассчитано за всё время симуляции',
+      footer:'Дискретно-событийное моделирование · Вымышленные остановки и маршруты', close:'Закрыть',
+      rule1:'Смоделируйте отъезд зрителей после мероприятия. Укажите время окончания, число людей, погоду, состояние метро, число автобусов или мест в каждом. Автобусы можно переназначать к выходам.',
+      rule2:'В обоих сценариях одни и те же посетители выходят в одинаковое время. Движение, очереди, прибытие автобусов и посадка обновляются каждую секунду симуляции. Дождь замедляет движение. Открытое метро снижает спрос на автобусы.',
+      rule3:'Автономный режим распознаёт распространённые фразы на шести языках. Цифры зависят от допущений модели. Дополнительный сервис LLM понимает более свободные формулировки.',
+      scenarioSample:'Фестиваль заканчивается в 22:00. Идёт дождь. Метро закрыто. 600 человек ждут автобусы.',
+      interventionSample:'Добавь три автобуса и направь один из них к восточным воротам.',
+      main:'Центральная остановка', east:'Восточные ворота', north:'Северные ворота', original:'Исходный сценарий', adjusted:'Изменённый сценарий',
+      canvas:'2,5D-карта города для сценария «{name}»', queues:'Очереди в реальном времени', rain:'Дождь', clear:'Ясно', metroClosed:'Метро закрыто', metroOpen:'Метро открыто',
+      ready:'Готово', running:'Симуляция идёт', paused:'На паузе', finished:'Завершено', minutes:'{m} мин {s} сек', people:'{n} чел.',
+      noBus:'Автобусы не назначены', nextBus:'Следующий автобус через {time}', overload:'Одному автобусу не хватит мест для всей очереди. Нужно несколько рейсов.',
+      waiting:'Посетители ждут следующий автобус.', stranded:'Люди ждут, но к этой остановке не назначены автобусы.',
+      cleared:'Очередь рассосалась.', walking:'В очереди пока никого нет. Люди могут быть ещё в пути.',
+      inspector:'{station} · Автобусы: {buses} × {seats} мест · {soon}. {detail}',
+      summary:'{people} · {weather} · {metro} · Автобусы {fleet} ({stops})', llm:'Обработано LLM',
+      last:'Последняя посадка', first:'Первая остановка без очереди', peak:'Пиковая очередь', transported:'Перевезено пассажиров',
+      incomplete:'Не завершено', noPassengers:'Нет пассажиров', noClear:'Очереди не рассосались', same:'Одинаковое время',
+      earlier:'на {time} раньше', later:'на {time} позже', fewer:'на {n} чел. меньше', more:'на {n} чел. больше',
+      baseNote:'A Исходный', pairNote:'A Исходный · B Изменённый',
+      range:'Значения вне диапазона. Укажите 1–2500 посетителей, 5–100 мест и не более 30 автобусов.',
+      badTime:'Укажите допустимое время отправления.', excessMove:'Вы распределили больше новых автобусов, чем добавили.',
+      insufficient:'На исходной остановке нет столько автобусов.',
+      badScenario:'Опишите окончание мероприятия, например 600 человек, дождь и закрытое метро.',
+      badIntervention:'Укажите допустимое изменение, например добавьте автобусы или откройте метро.',
+      empty:'Введите фразу.', sameOrigin:'Число посетителей и время отправления совпадают в обоих сценариях. Измените их в исходном сценарии.',
+      timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
+    },
+    ar: {
+      title:'حاكِ مدينة بجملة واحدة', punctuation:'.', subtitle:'صِف حدثًا، وغيّر شرطًا واحدًا، وشاهد كيف تتغير حركة المدينة نفسها.',
+      lab:'مختبر محاكاة المدن', eyebrow:'محاكي السيناريوهات الحضرية', language:'اللغة', rules:'قواعد النموذج',
+      inputs:'السيناريو والتعديل', scenario:'حدّد السيناريو', scenarioTag:'السيناريو', intervention:'غيّر أحد الشروط', interventionTag:'ماذا لو',
+      run:'تشغيل السيناريو', compare:'مقارنة السيناريوهين', workspace:'مساحة المحاكاة', sandbox:'محاكاة المدينة',
+      attendees:'الحضور', shuttle:'حافلة نقل', stop:'محطة', play:'تشغيل', pause:'إيقاف مؤقت', replay:'إعادة التشغيل', reset:'العودة إلى البداية',
+      timeline:'الخط الزمني للمحاكاة', speed:'سرعة التشغيل', results:'النتائج', fullRun:'محسوبة على امتداد المحاكاة',
+      footer:'محاكاة بالأحداث المتقطعة · المحطات والمسارات افتراضية', close:'إغلاق',
+      rule1:'حاكِ مغادرة الحضور بعد فعالية. يمكنك تحديد وقت الانتهاء والعدد والطقس وحالة المترو وعدد الحافلات أو المقاعد في كل حافلة، وتخصيص حافلات لبوابة معينة.',
+      rule2:'يشترك السيناريوهان في الحضور وأوقات المغادرة. تُحدَّث حركة المشاة والطوابير ووصول الحافلات والصعود كل ثانية من المحاكاة. يبطئ المطر التنقل. ويخفف المترو المفتوح الطلب على الحافلات.',
+      rule3:'يتعرف الوضع دون اتصال على الصيغ الشائعة باللغات الست. تعتمد النتائج على افتراضات النموذج. وتتيح خدمة النموذج اللغوي الاختيارية صياغات أكثر مرونة.',
+      scenarioSample:'ينتهي مهرجان الموسيقى عند الساعة ٢٢:٠٠. يهطل المطر. المترو مغلق. يحتاج ٦٠٠ شخص إلى حافلات نقل.',
+      interventionSample:'أضف ثلاث حافلات وانقل واحدة منها إلى البوابة الشرقية.',
+      main:'محطة النقل المركزية', east:'البوابة الشرقية', north:'البوابة الشمالية', original:'السيناريو الأصلي', adjusted:'السيناريو المعدّل',
+      canvas:'خريطة المدينة ثنائية ونصف الأبعاد — {name}', queues:'الطوابير اللحظية', rain:'مطر', clear:'صحو', metroClosed:'المترو مغلق', metroOpen:'المترو مفتوح',
+      ready:'جاهز', running:'قيد التشغيل', paused:'متوقف مؤقتًا', finished:'انتهت المحاكاة', minutes:'{m} د {s} ث', people:'{n} شخص',
+      noBus:'لا توجد حافلات مخصصة', nextBus:'الحافلة التالية بعد {time}', overload:'عدد المنتظرين أكبر من سعة حافلة واحدة. يلزم أكثر من رحلة.',
+      waiting:'ينتظر الحضور الحافلة التالية.', stranded:'هناك أشخاص ينتظرون ولم تُخصص حافلة لهذه المحطة.',
+      cleared:'انتهى الانتظار في هذه المحطة.', walking:'لا أحد في الطابور بعد. قد يكون بعض الحضور في الطريق.',
+      inspector:'{station} · {buses} حافلة × {seats} مقعد · {soon}. {detail}',
+      summary:'{people} · {weather} · {metro} · الحافلات {fleet} ({stops})', llm:'حُللت بالنموذج اللغوي',
+      last:'وقت صعود آخر راكب', first:'أول محطة ينتهي فيها الانتظار', peak:'ذروة أعداد المنتظرين', transported:'ركاب الحافلات',
+      incomplete:'لم يكتمل', noPassengers:'لا ركاب للحافلات', noClear:'لم تُفرغ الطوابير', same:'نفس وقت الانتهاء',
+      earlier:'أبكر بـ {time}', later:'متأخر بـ {time}', fewer:'أقل بـ {n} شخص', more:'أكثر بـ {n} شخص',
+      baseNote:'A الأصلي', pairNote:'A الأصلي · B المعدّل',
+      range:'القيم خارج النطاق. استخدم من ١ إلى ٢٥٠٠ شخص، ومن ٥ إلى ١٠٠ مقعد، وبحد أقصى ٣٠ حافلة.',
+      badTime:'أدخل وقت مغادرة صالحًا.', excessMove:'عدد الحافلات الجديدة الموزعة أكبر من العدد المضاف.',
+      insufficient:'لا تتوفر حافلات كافية في المحطة الأصلية.',
+      badScenario:'صِف مغادرة فعالية، مثل ٦٠٠ شخص ومطر وإغلاق المترو.',
+      badIntervention:'جرّب تغييرًا معتمدًا مثل إضافة حافلات أو إعادة فتح المترو.',
+      empty:'أدخل جملة.', sameOrigin:'يشترك السيناريوهان في عدد الحضور ووقت المغادرة. عدّلهما في السيناريو الأصلي.',
+      timeout:'انتهت مهلة التحليل. حاول مرة أخرى.', parseFailed:'تعذر تحليل الجملة. حاول مرة أخرى.'
+    }
+  };
+  const names = {en:'English',zh:'简体中文',fr:'Français',es:'Español',ru:'Русский',ar:'العربية'};
+  function message(language, key, values = {}) {
+    return (locales[language][key] ?? locales.en[key]).replace(/\{(\w+)\}/g, (_,name) => String(values[name] ?? ''));
+  }
+  return {locales,names,message};
+})();
+if (typeof module !== 'undefined') module.exports=CityI18n;
+
+</script>
+<script>
+'use strict';
+
+// Rewrite common local phrases into the engine's existing command grammar.
+const CityLocaleInput = (() => {
+  const words = {
+    fr: ['zéro','un|une','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze'],
+    es: ['cero','un|uno|una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'],
+    ru: ['ноль','один|одна|одну','два|две','три','четыре','пять','шесть','семь','восемь','девять','десять','одиннадцать','двенадцать'],
+    ar: ['صفر','واحد|واحدة','اثنان|اثنتان|اثنين|اثنتين','ثلاث|ثلاثة','أربع|أربعة','خمس|خمسة','ست|ستة','سبع|سبعة','ثمان|ثمانية','تسع|تسعة','عشر|عشرة']
+  };
+  const rules = {
+    fr: [
+      [/\b(\d{1,2})\s*h(?:eures?)?(?:\s*(\d{2}))?\b/gu, (_,h,m) => h+':'+(m || '00')],
+      [/\b(?:ne pleut plus|ne pleut pas|sans pluie|la pluie (?:cesse|s’arrête)|ensoleillé\p{L}*|temps clair)(?!\p{L})/gu, 'clear skies'],
+      [/\b(?:il pleut|pluie|pluvieux)\b/gu, 'rain'],
+      [/(?:le )?métro (?:est |reste )?(?:fermé|hors service)|(?:ferme[zr]?|fermeture du) (?:le )?métro/gu, 'subway closed'],
+      [/(?:le )?métro (?:est |reste )?(?:ouvert|rouvert)|(?:rouvr\p{L}*|réouvr\p{L}*|réouverture du|ouvre[zr]?) (?:le )?métro/gu, 'subway open'],
+      [/\b(?:porte|sortie) (?:de l[’']\s*)?est\b/gu, 'east gate'],
+      [/\b(?:porte|sortie) (?:du )?nord\b/gu, 'north gate'],
+      [/\b(?:arrêt|pôle|station) central\p{L}*/gu, 'main station'],
+      [/\b(?:ajout\p{L}*|envoi\p{L}*|envo[yi]\p{L}*)\b/gu, ';add'],
+      [/\b(?:retir\p{L}*|supprim\p{L}*)\b/gu, ';remove'],
+      [/\b(?:déplac\p{L}*|réaffect\p{L}*|affect\p{L}*|transfér\p{L}*)\b/gu, ';move'],
+      [/\b(?:l[’'])?(\d+) d[’'](?:elles|eux)/gu, '$1 of them'],
+      [/\bnavettes?\b/gu, 'buses'], [/\b(?:personnes|participants?)\b/gu, 'people'],
+      [/\b(?:places?|sièges?)\b/gu, 'seats'], [/\b(?:festival|concert)\b/gu, 'festival']
+    ],
+    es: [
+      [/\b(?:no llueve|deja de llover|para de llover|sin lluvia|despejad\p{L}*|solead\p{L}*)\b/gu, 'clear skies'],
+      [/\b(?:llueve|lluvia|lluvios\p{L}*)\b/gu, 'rain'],
+      [/(?:el )?metro (?:está |sigue )?(?:cerrad\p{L}*|fuera de servicio)|(?:cierra|cerrar|cierre) (?:el )?metro/gu, 'subway closed'],
+      [/(?:el )?metro (?:está |sigue )?(?:abiert\p{L}*|funcionando)|(?:reabr\p{L}*|abre|abrir|apertura del) (?:el )?metro/gu, 'subway open'],
+      [/\b(?:puerta|salida) (?:del )?este\b/gu, 'east gate'],
+      [/\b(?:puerta|salida) (?:del )?norte\b/gu, 'north gate'],
+      [/\b(?:parada|estación) central\b/gu, 'main station'],
+      [/\b(?:añad\p{L}*|agreg\p{L}*|env[ií]\p{L}*|sum\p{L}*)\b/gu, ';add'],
+      [/\b(?:quit\p{L}*|retir\p{L}*|elimin\p{L}*)\b/gu, ';remove'],
+      [/\b(?:muev\p{L}*|mov\p{L}*|reasign\p{L}*|asign\p{L}*|traslad\p{L}*)\b/gu, ';move'],
+      [/\b(\d+) de ell[oa]s\b/gu, '$1 of them'],
+      [/\b(?:autobús|autobuses|bus|buses|lanzaderas?)\b/gu, 'buses'],
+      [/\b(?:personas|asistentes|espectadores)\b/gu, 'people'], [/\b(?:asientos?|plazas?)\b/gu, 'seats'],
+      [/\b(?:festival|concierto)\b/gu, 'festival']
+    ],
+    ru: [
+      [/(\d{1,2})\s*(?:час(?:а|ов)?|ч\.?)(?!\p{L})(?:\s*(\d{1,2})\s*мин\p{L}*)?/gu, (_,h,m) => h+':'+(m || '00').padStart(2,'0')],
+      [/дождь (?:прекратил\p{L}*|законч\p{L}*)|без дождя|солнечн\p{L}*|ясно/gu, 'clear skies'],
+      [/дожд\p{L}*/gu, 'rain'],
+      [/метро (?:временно )?(?:закры\p{L}*|не работает)|закр\p{L}* метро/gu, 'subway closed'],
+      [/метро (?:откр\p{L}*|работает)|откр\p{L}* метро/gu, 'subway open'],
+      [/восточн\p{L}* (?:ворот\p{L}*|выход\p{L}*)/gu, 'east gate'],
+      [/северн\p{L}* (?:ворот\p{L}*|выход\p{L}*)/gu, 'north gate'],
+      [/центральн\p{L}* останов\p{L}*/gu, 'main station'],
+      [/(?<!\p{L})(?:добав\p{L}*|увелич\p{L}*)(?!\p{L})/gu, ';add'],
+      [/(?<!\p{L})(?:убер\p{L}*|убра\p{L}*|сним\p{L}*|сократ\p{L}*)(?!\p{L})/gu, ';remove'],
+      [/(?<!\p{L})(?:направ\p{L}*|перенаправ\p{L}*|перевед\p{L}*|перевес\p{L}*|переназнач\p{L}*|отправ\p{L}*)(?!\p{L})/gu, ';move'],
+      [/(\d+) из них/gu, '$1 of them'],
+      [/автобус\p{L}*/gu, 'buses'], [/(?:человек|посетител|зрител)\p{L}*/gu, 'people'],
+      [/мест\p{L}*/gu, 'seats'], [/фестивал\p{L}*|концерт\p{L}*/gu, 'festival']
+    ],
+    ar: [
+      [/الساعة\s*(\d{1,2}(?::\d{2})?)(?![\d:])\s*(?:مساء|ليلا)/gu, '$1 pm'],
+      [/الساعة\s*(\d{1,2}(?::\d{2})?)(?![\d:])\s*(?:صباحا)/gu, '$1 am'],
+      [/الساعة\s*(\d{1,2})(?![\d:])/gu, '$1:00'],
+      [/توقف المطر|لا مطر|بدون مطر|طقس صاف|مشمس|صحو/gu, 'clear skies'],
+      [/المطر|مطر|تمطر/gu, 'rain'],
+      [/(?:ال)?مترو (?:مغلق|متوقف)|إغلاق (?:ال)?مترو|أغلق (?:ال)?مترو/gu, 'subway closed'],
+      [/(?:ال)?مترو (?:مفتوح|يعمل)|(?:إعادة فتح|افتح|فتح) (?:ال)?مترو/gu, 'subway open'],
+      [/البوابة الشرقية|بوابة الشرق/gu, 'east gate'], [/البوابة الشمالية|بوابة الشمال/gu, 'north gate'],
+      [/محطة(?: النقل)? المركزية/gu, 'main station'],
+      [/(?<!\p{L})و?(?:أضف|أضيف|اضف|زد|إضافة)(?!\p{L})/gu, ';add'],
+      [/(?<!\p{L})و?(?:أزل|ازل|احذف|اسحب)(?!\p{L})/gu, ';remove'],
+      [/(?<!\p{L})و?(?:انقل|أنقل|حوّل|حول|خصص|أرسل|ارسل)(?!\p{L})/gu, ';move'],
+      [/(\d+) منها/gu, '$1 of them'], [/حافلت(?:ين|ان)/gu, '2 buses'], [/حافل(?:ات|ة)/gu, 'buses'],
+      [/أشخاص|شخص(?:ا)?|حاضر(?:ا|ون|ين)?|متفرج(?:ا|ون|ين)?/gu, 'people'],
+      [/مقاعد|مقعد(?:ا)?/gu, 'seats'], [/مهرجان|حفل/gu, 'festival']
+    ]
+  };
+  function normalize(text, language) {
+    if (!rules[language]) return text;
+    let result = text.toLocaleLowerCase(language)
+      .normalize('NFKC')
+      .replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15))
+      .replace(/[\u064b-\u065f\u0670]/g, '');
+    if (language==='fr') result=result.replace(/besoin d[’']une navette/gu,'need a shuttle');
+    if (language==='es') result=result.replace(/necesit\p{L}* un autobús/gu,'need a shuttle');
+    words[language].forEach((forms, value) => {
+      const number = new RegExp('(?<!\\p{L})(?:'+forms+')(?!\\p{L})','gu');
+      result = result.replace(number, String(value));
+    });
+    for (const [pattern, replacement] of rules[language]) result = result.replace(pattern,replacement);
+    return result.replace(/،|؛|。/g,';');
+  }
+  return {normalize};
+})();
+if (typeof module !== 'undefined') module.exports=CityLocaleInput;
 
 </script>
 <script>
@@ -398,13 +748,13 @@ class CityMap {
     }
     return [...path.at(-1),1,0];
   }
-  draw(run,time) {
+  draw(run,time,metroClosed) {
     if (!this.ready()) return;
     const ctx=this.ctx;
     ctx.drawImage(this.background,0,0,this.width,this.height);
     if(!run.config.metro){
       const [x,y]=this.project(...CityMap.stops[3],.04);
-      ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('× 地铁关闭',x,y-7);
+      ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y-7);
     }
     const queues=[0,0,0,0];
     const sample=Math.max(1,Math.ceil(run.agents.length/760));
@@ -456,7 +806,12 @@ class CityMap {
 const $ = id => document.getElementById(id);
 const mapRegion = $('maps');
 const transport = {play:$('play'),timeline:$('timeline'),clock:$('clock'),elapsed:$('elapsed'),speed:$('speed')};
-let config = CityEngine.parse($('scenario').value,'scenario');
+let language = 'en';
+try {
+  const saved = localStorage.getItem('citybranch-language');
+  if (Object.hasOwn(CityI18n.names,saved)) language=saved;
+} catch {}
+let config = CityEngine.defaults;
 let people = CityEngine.population(config.people);
 let baseline = CityEngine.simulate(config,people);
 let variant = null;
@@ -467,34 +822,64 @@ let playing = false;
 let lastTick = 0;
 let frameRequest = 0;
 let llmEnabled = false;
+let feedback = {prefix:'A',config};
+let numbers = new Intl.NumberFormat(language);
+const msg = (key, values) => CityI18n.message(language,key,values);
+const countLabel = count => msg('people',{n:numbers.format(count)});
+const joinNames = names => new Intl.ListFormat(language).format(names);
+
+function localizePage(previous) {
+  document.documentElement.lang=language === 'zh' ? 'zh-CN' : language;
+  document.documentElement.dir=language === 'ar' ? 'rtl' : 'ltr';
+  document.title='CityBranch · '+msg('title');
+  $('language').value=language;
+  for (const element of document.querySelectorAll('[data-copy]')) {
+    element.textContent=msg(element.dataset.copy);
+  }
+  for (const [selector,attribute,key] of [['[data-aria]','aria-label','aria'],['[data-title]','title','title']]) {
+    for (const element of document.querySelectorAll(selector)) {
+      element.setAttribute(attribute,msg(element.dataset[key]));
+    }
+  }
+  for (const kind of ['scenario','intervention']) {
+    const field=$(kind);
+    const key=kind+'Sample';
+    if (!field.value.trim() || field.value === CityI18n.message(previous,key)) field.value=msg(key);
+  }
+}
 
 function clock(seconds) {
   return [Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,Math.floor(seconds)%60]
     .map(value=>String(value).padStart(2,'0')).join(':');
 }
 function duration(seconds) {
-  return Math.floor(seconds/60)+' 分 '+String(seconds%60).padStart(2,'0')+' 秒';
+  return msg('minutes',{m:numbers.format(Math.floor(seconds/60)),s:numbers.format(seconds%60)});
 }
-function setFeedback(message, error=false) {
-  $('feedback').textContent=message;
-  $('feedback').classList.toggle('error',error);
+function renderFeedback() {
+  const {error, prefix, parsed, config, detail, sourceLanguage}=feedback;
+  $('feedback').textContent=error
+    ? (language===sourceLanguage && detail ? detail : msg(error))
+    : prefix+' / '+configSummary(config)+(parsed?' · '+msg('llm'):'');
+  $('feedback').classList.toggle('error',Boolean(error));
 }
 function createCard(run,index) {
   const element=document.createElement('article');
-  const name=index?'调整方案':'原始场景';
+  const name=msg(index?'adjusted':'original');
+  element.dir=document.documentElement.dir;
   element.className='map-card'+(index?' variant':'');
-  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues" aria-label="站点实时排队人数"></div><div class="inspector" hidden></div>';
-  element.querySelector('canvas').setAttribute('aria-label',name+'的 2.5D 城市动态示意图');
+  element.innerHTML='<div class="map-viewport"><canvas role="img"></canvas><div class="map-badge"></div><div class="weather"></div></div><div class="queues"></div><div class="inspector" hidden></div>';
+  element.querySelector('canvas').setAttribute('aria-label',msg('canvas',{name}));
   element.querySelector('.map-badge').textContent=(index?'B / ':'A / ')+name;
-  element.querySelector('.weather').textContent=run.config.rain?'☂ 降雨':'☼ 晴朗';
+  element.querySelector('.weather').textContent=run.config.rain?'☂ '+msg('rain'):'☼ '+msg('clear');
   const viewport=element.querySelector('.map-viewport');
   const queues=element.querySelector('.queues');
+  queues.setAttribute('aria-label',msg('queues'));
   const queueButtons=[],pins=[];
   CityEngine.stations.forEach((station,i)=>{
     for(const [parent,buttons,style] of [[viewport,pins,'map-pin'],[queues,queueButtons,'queue']]){
       const button=document.createElement('button');
       button.type='button';button.className=style;
-      const label=document.createElement('span');label.textContent=station.name;
+      const label=document.createElement('span');label.textContent=msg(station.id);
       button.append(label,document.createElement('strong'));
       button.addEventListener('click',()=>{
         selected=selected===i?null:i;
@@ -524,11 +909,13 @@ function inspect(run,index,time,frame) {
   const queue=frame.queues[index];
   const next=CityEngine.nextBus(run,index,time+1);
   const cleared=run.cleared[index];
-  const soon=next===null?'本站没有车辆':'预计 '+duration(Math.max(0,next-time))+' 后下一辆车到站';
-  const detail=queue>0 ? (next===null?'排队积压，本站没有车辆可接走乘客。':
-    queue>run.config.capacity?'当前排队人数超过一辆车的座位数，需要等待多班车。':'观众已到站，正等待下一班接驳车。') :
-    cleared!==null && time>=cleared?'本站队伍已清空。':'目前没有排队，观众可能仍在步行途中。';
-  return station.name+' · '+run.config.fleet[index]+' 辆车 × '+run.config.capacity+' 座 · '+soon+'。'+detail;
+  const soon=next===null?msg('noBus'):msg('nextBus',{time:duration(next-time)});
+  const detail=queue>0 ? msg(next===null?'stranded':queue>run.config.capacity?'overload':'waiting') :
+    msg(cleared!==null && time>=cleared?'cleared':'walking');
+  return msg('inspector',{
+    station:msg(station.id),buses:numbers.format(run.config.fleet[index]),
+    seats:numbers.format(run.config.capacity),soon,detail
+  });
 }
 function render() {
   const t=Math.floor(time);
@@ -538,15 +925,15 @@ function render() {
   transport.clock.value=clock(config.start+t);
   transport.elapsed.textContent='+'+clock(t).slice(3);
   transport.play.textContent=playing?'Ⅱ':'▶';
-  transport.play.setAttribute('aria-label',playing?'暂停':finished?'重新播放':'播放');
-  $('run-status').textContent=finished?'模拟结束':playing?'模拟中':t?'已暂停':'就绪';
+  transport.play.setAttribute('aria-label',msg(playing?'pause':finished?'replay':'play'));
+  $('run-status').textContent=msg(finished?'finished':playing?'running':t?'paused':'ready');
   $('live-dot').classList.toggle('active',playing);
   for(const card of cards){
     const frame=card.run.frames[Math.min(card.run.duration,t)];
-    card.map.draw(card.run,Math.min(time,card.run.duration));
+    card.map.draw(card.run,Math.min(time,card.run.duration),msg('metroClosed'));
     frame.queues.forEach((count,i)=>{
       for(const button of [card.queueButtons[i],card.pins[i]]){
-        button.lastElementChild.textContent=count+' 人';
+        button.lastElementChild.textContent=countLabel(count);
         button.setAttribute('aria-pressed',String(selected===i));
       }
     });
@@ -555,26 +942,35 @@ function render() {
   }
 }
 function renderMetrics() {
-  const finish=run=>run.lastBoard===null ? (run.remaining?'未完成':'无接驳乘客') : clock(run.config.start+run.lastBoard);
+  const finish=run=>run.lastBoard===null ? (msg(run.remaining?'incomplete':'noPassengers')) : clock(run.config.start+run.lastBoard);
   const first=run=>{
     const candidates=run.cleared.map((t,i)=>({t,i})).filter(x=>x.t!==null).sort((a,b)=>a.t-b.t);
-    if(!candidates.length) return '未清空';
-    return candidates.filter(x=>x.t===candidates[0].t).map(x=>CityEngine.stations[x.i].name).join('、');
+    if(!candidates.length) return msg('noClear');
+    return joinNames(candidates.filter(x=>x.t===candidates[0].t).map(x=>msg(CityEngine.stations[x.i].id)));
   };
   const diff=variant && baseline.lastBoard!==null && variant.lastBoard!==null ? baseline.lastBoard-variant.lastBoard : null;
-  const boardDelta=diff===null?'':diff===0?'两组同时完成':(diff>0?'提前 ':'延后 ')+duration(Math.abs(diff));
+  const boardDelta=diff===null?'':diff===0?msg('same'):msg(diff>0?'earlier':'later',{time:duration(Math.abs(diff))});
   const peakDifference=variant?baseline.peakTotal-variant.peakTotal:0;
   const rows=[
-    ['最后一位观众上接驳车',finish(baseline),variant&&finish(variant),boardDelta],
-    ['最先清空的站点',first(baseline),variant&&first(variant),''],
-    ['全城排队峰值',baseline.peakTotal+' 人',variant&&variant.peakTotal+' 人',variant&&peakDifference?(peakDifference>0?'减少 ':'增加 ')+Math.abs(peakDifference)+' 人':''],
-    ['接驳车运送人数',baseline.shuttleDemand-baseline.remaining,variant&&variant.shuttleDemand-variant.remaining,'']
+    ['last',finish(baseline),variant&&finish(variant),boardDelta],
+    ['first',first(baseline),variant&&first(variant),''],
+    ['peak',countLabel(baseline.peakTotal),variant&&countLabel(variant.peakTotal),
+      variant&&peakDifference?msg(peakDifference>0?'fewer':'more',{n:numbers.format(Math.abs(peakDifference))}):''],
+    ['transported',numbers.format(baseline.shuttleDemand-baseline.remaining),
+      variant&&numbers.format(variant.shuttleDemand-variant.remaining),'']
   ];
   const items=rows.map(([label,a,b,delta])=>{
     const card=document.createElement('div');
     card.className='metric';
     const title=document.createElement('p'),value=document.createElement('strong'),note=document.createElement('small');
-    title.textContent=label;value.textContent=variant?a+' → '+b:a;note.textContent=delta || (variant?'A 原始 · B 调整':'A 原始');
+    title.textContent=msg(label);
+    if (variant) {
+      const left=document.createElement('bdi'),right=document.createElement('bdi');
+      left.textContent=a;right.textContent=b;
+      value.className='metric-times';
+      value.append(left,' → ',right);
+    } else value.textContent=a;
+    note.textContent=delta || msg(variant?'pairNote':'baseNote');
     card.append(title,value,note);
     return card;
   });
@@ -596,28 +992,37 @@ function setPlaying(active) {
   render();
 }
 function configSummary(c) {
-  return c.people+' 人 · '+(c.rain?'降雨':'晴朗')+' · 地铁'+(c.metro?'开放':'关闭')+' · 接驳车 '+c.fleet.join(' / ')+' 辆（中央 / 东门 / 北门）';
+  return msg('summary',{
+    people:countLabel(c.people),weather:msg(c.rain?'rain':'clear'),metro:msg(c.metro?'metroOpen':'metroClosed'),
+    fleet:c.fleet.map(n=>numbers.format(n)).join(' / '),
+    stops:CityEngine.stations.map(station=>msg(station.id)).join(' / ')
+  });
 }
 async function parseInput(text,kind,base) {
   if(llmEnabled){
     const response=await fetch('/api/parse',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,kind,base}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,kind,base,language}),
       signal:AbortSignal.timeout(16000)
     });
     const payload=await response.json();
-    if(!response.ok) throw new Error(payload.error || 'LLM 解析失败。');
+    if(!response.ok) {
+      const error=new CityEngine.InputError('parseFailed');
+      if(payload.code==='unsupported' && typeof payload.error==='string') error.detail=payload.error;
+      throw error;
+    }
     return CityEngine.validate(payload.config);
   }
-  return CityEngine.parse(text,kind,base);
+  return CityEngine.parse(CityLocaleInput.normalize(text,language),kind,base);
 }
 async function submit(event,kind) {
   event.preventDefault();
   const buttons=document.querySelectorAll('.command button');
   buttons.forEach(button=>button.disabled=true);
+  $('language').disabled=true;
   try {
     const isScenario=kind==='scenario';
     const input=$(kind).value.trim();
-    if(!input) throw new Error('请输入一句话。');
+    if(!input) throw new CityEngine.InputError('empty');
     const next=await parseInput(input,kind,isScenario?CityEngine.defaults:config);
     if(isScenario){
       config=next;
@@ -625,17 +1030,22 @@ async function submit(event,kind) {
       baseline=CityEngine.simulate(config,people);
       variant=null;
     } else {
-      if(next.people!==config.people || next.start!==config.start) throw new Error('对比分支使用同一批观众与散场时间。请在场景输入框修改这两个条件。');
+      if(next.people!==config.people || next.start!==config.start) throw new CityEngine.InputError('sameOrigin');
       variant=CityEngine.simulate(next,people);
     }
     time=0;
     rebuild();
     setPlaying(true);
-    setFeedback((isScenario?'A / ':'B / ')+configSummary(next)+(llmEnabled?' · LLM 已解析':''));
+    feedback={prefix:isScenario?'A':'B',config:next,parsed:llmEnabled};
+    renderFeedback();
   } catch(error) {
-    setFeedback(error.name==='TimeoutError'?'解析超时，请重试。':error.message,true);
+    const code=error instanceof CityEngine.InputError ? error.code : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
+    feedback={error:code,
+      detail:error.detail,sourceLanguage:language};
+    renderFeedback();
   } finally {
     buttons.forEach(button=>button.disabled=false);
+    $('language').disabled=false;
   }
 }
 $('scenario-form').addEventListener('submit',event=>submit(event,'scenario'));
@@ -649,14 +1059,24 @@ transport.timeline.addEventListener('input',()=>{
   time=Number(transport.timeline.value);setPlaying(false);
 });
 transport.speed.addEventListener('change',()=>{lastTick=0;});
+$('language').addEventListener('change',event=>{
+  const previous=language;
+  language=event.target.value;
+  numbers=new Intl.NumberFormat(language);
+  try {localStorage.setItem('citybranch-language',language);} catch {}
+  localizePage(previous);
+  rebuild();
+  renderFeedback();
+});
 $('model').addEventListener('click',()=>$('model-dialog').showModal());
 new ResizeObserver(()=>render()).observe(mapRegion);
 if(location.protocol==='http:' || location.protocol==='https:'){
   fetch('/api/status').then(response=>response.ok?response.json():null)
     .then(status=>{llmEnabled=status?.llm===true;}).catch(()=>{});
 }
+localizePage(language);
 rebuild();
-setFeedback('A / '+configSummary(config));
+renderFeedback();
 
 </script>
 </body></html>

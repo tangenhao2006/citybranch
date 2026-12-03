@@ -2,12 +2,18 @@
 
 const CityEngine = (() => {
   const stations = [
-    {id:'main', name:'中央接驳站', walk:54, first:82, loop:181},
-    {id:'east', name:'东门', walk:75, first:101, loop:164},
-    {id:'north', name:'北门', walk:93, first:121, loop:196}
+    {id:'main', walk:54, first:82, loop:181},
+    {id:'east', walk:75, first:101, loop:164},
+    {id:'north', walk:93, first:121, loop:196}
   ];
   const defaults = {people:600, start:22*3600, rain:true, metro:false, capacity:24, fleet:[3,1,1]};
   const limit = 7200;
+  class InputError extends Error {
+    constructor(code) {
+      super(code);
+      this.code = code;
+    }
+  }
   const numberPattern = '[0-9零〇一二两三四五六七八九十百千]+';
   const digits = '零一二三四五六七八九';
   const english = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
@@ -26,12 +32,13 @@ const CityEngine = (() => {
   }
   const match = (text, pattern) => text.match(new RegExp(pattern.replaceAll('{n}', '(' + quantity + ')'), 'iu'));
   function validate(config) {
+    if (!config || !Array.isArray(config.fleet)) throw new InputError('range');
     const integers = [config.people, config.start, config.capacity, ...config.fleet];
     if (!integers.every(Number.isInteger) || config.people < 1 || config.people > 2500 ||
         config.start < 0 || config.start >= 86400 || config.capacity < 5 || config.capacity > 100 ||
         config.fleet.length !== 3 || config.fleet.some(n => n < 0) || config.fleet.reduce((a,b)=>a+b,0) > 30 ||
         typeof config.rain !== 'boolean' || typeof config.metro !== 'boolean') {
-      throw new Error('参数超出范围。人数支持 1–2500，座位数支持 5–100，车队最多 30 辆。');
+      throw new InputError('range');
     }
     return config;
   }
@@ -46,7 +53,7 @@ const CityEngine = (() => {
     if (capacity) {config.capacity = number(capacity[1]); matched = true;}
     if (kind === 'scenario' && clock) {
       const hour = Number(clock[2]), minute = Number(clock[3] || clock[4] || 0);
-      if (hour > 23 || minute > 59) throw new Error('请输入有效的散场时间。');
+      if (hour > 23 || minute > 59) throw new InputError('badTime');
       const pm = /晚上|下午/.test(clock[1] || '') || clock[5] === 'pm';
       const am = /早上|上午/.test(clock[1] || '') || clock[5] === 'am';
       config.start = ((pm && hour < 12 ? hour + 12 : am && hour === 12 ? 0 : hour) * 60 + minute) * 60;
@@ -64,12 +71,12 @@ const CityEngine = (() => {
         matched = true;
       }
     } else {
-      const clauses = text.split(/[，,。；;]/);
+      const clauses = text.split(/[，,。；;]|\s+and\s+(?=(?:add|send|remove|move|assign|reassign)\b)/);
       for (const clause of clauses) {
         const target = /东门|east gate/.test(clause) ? 1 : /北门|north gate/.test(clause) ? 2 : /中央|main (?:hub|station)/.test(clause) ? 0 : -1;
         const add = match(clause, '(?:增加|增派|新增|加派|加|add|send)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
         const remove = match(clause, '(?:减少|撤掉|撤走|减|remove)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
-        const move = match(clause, '{n}\\s*辆(?:车|接驳车)?[^，。,.；;]{0,8}(?:调|派|分配)(?:到|去|往|给)|(?:move|assign|reassign|调派|调|派)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?)');
+        const move = match(clause, '{n}\\s*辆(?:车|接驳车)?[^，。,.；;]{0,8}(?:调|派|分配)(?:到|去|往|给)|(?:move|assign|reassign|调派|调|派)\\s*{n}\\s*(?:辆|(?:shuttle )?bus(?:es)?|of (?:them|those))');
         if (add) {
           const count = number(add[1]);
           config.fleet[Math.max(target,0)] += count;
@@ -82,15 +89,15 @@ const CityEngine = (() => {
           const count = number(move[1] || move[2]);
           if (target !== 0) {config.fleet[0] -= count; config.fleet[target] += count;}
           else {config.fleet[1] -= count; config.fleet[0] += count;}
-          if (/其中|of (?:them|those)/.test(clause) && count > totalAdd) throw new Error('调配给其他站点的新增车辆超过了实际新增数量。');
+          if (/其中|of (?:them|those)/.test(clause) && count > totalAdd) throw new InputError('excessMove');
           matched = true;
         }
       }
     }
     if (!matched && !(kind === 'scenario' && /散场|音乐节|演唱会|festival|concert/.test(text))) {
-      throw new Error(kind === 'scenario' ? '请输入一个散场场景，例如 600 人、下雨、地铁关闭。' : '未识别到可模拟的调整。试试「加三辆车，把其中一辆调到东门」或「恢复地铁」。');
+      throw new InputError(kind === 'scenario' ? 'badScenario' : 'badIntervention');
     }
-    if (config.fleet.some(n => n < 0)) throw new Error('调走的车辆超过了该站可用车数。');
+    if (config.fleet.some(n => n < 0)) throw new InputError('insufficient');
     return validate(config);
   }
 
@@ -169,6 +176,6 @@ const CityEngine = (() => {
       time<=bus.first ? bus.first : bus.first+Math.ceil((time-bus.first)/bus.loop)*bus.loop);
     return times.length ? Math.min(...times) : null;
   }
-  return {stations, defaults, parse, validate, population, simulate, nextBus};
+  return {stations, defaults, InputError, parse, validate, population, simulate, nextBus};
 })();
 if (typeof module !== 'undefined') module.exports=CityEngine;

@@ -1,30 +1,38 @@
-# CityBranch · 一句话，模拟一座城市
+# CityBranch
 
-一个交互式 2.5D 城市散场沙盘。描述活动与交通条件，用另一句话改变条件，再同步回放两条时间线。
+Simulate a city in one sentence. CityBranch is an interactive 2.5D sandbox for exploring how a crowd leaves an event and how a change in transport affects the outcome.
 
-## 现场演示
+## Run the demo
 
-打开 `dist/index.html`。无需安装、联网或 API 密钥。
+Download [CityBranch.html](CityBranch.html) using GitHub's **Download raw file** button, then open it in a browser. If you have cloned the repository, you can also open `dist/index.html` directly. Both versions work offline without dependencies or an API key.
 
-1. 点击「运行场景」。音乐节晚上 10 点散场、下雨、地铁关闭，600 人需要接驳。
-2. 拖到约 22:03:00 并点开东门，查看排队人数、下一班车与运力瓶颈。
-3. 点击「创建对比」，应用「加三辆车，把其中一辆调到东门」。两边从 22:00:00 开始共用同一条时间轴。底部指标显示完整模拟结果。
-4. 再试「恢复地铁」「东门加两辆车」「雨停，把车换成 40 座」，或将场景改为「晚上 9 点散场，晴天，地铁关闭，900 人要离开」。
+1. Select **Run scenario** to simulate 600 people leaving a music festival at 10 p.m. in the rain with the subway closed.
+2. Scrub to around 22:03 and select **East Gate** to inspect the queue, shuttle capacity, and next arrival.
+3. Select **Compare scenarios** to add three buses and send one of them to East Gate. Both branches start at 22:00 and share one timeline.
+4. Try another intervention, such as “Reopen the subway,” “Add two buses to the north gate,” or “Rain stops, switch to 40 seats.”
 
-## 实现
+For the default examples, East Gate clears at 22:29:00 in the original run and 22:15:32 in the adjusted run. The final boarding moves from 22:29:00 to 22:22:34, when the North Gate queue clears.
 
-- **输入** · 中英文规则解析将自然语言映射到一组可校验参数。支持人数、散场时间、降雨、地铁状态、车辆总数和座位数。干预支持增派、撤走和调配。范围为活动散场交通。
-- **模拟** · 固定种子的同一批观众在两个分支中保持身份、起步时间及乘车偏好。每个站 FIFO 排队。车辆循环到站，按座位数接人。降雨改变步行和行车时间，地铁开放会分担接驳需求。
-- **渲染** · 原生 Canvas 等距投影、道路和车辆轨迹。时间轴可以暂停、重置和拖动。站点检查器同时展示两个分支的排队状态。
-- **比较** · 按完整运行计算最后上车时间、最先清空站点、排队峰值和接驳运送人数。人员及路网参数为虚构假设。最长模拟两小时，无法接走的乘客会保留在队列里。
+## Languages
 
-## 可选 LLM 模式
+The language selector covers the six official languages of the United Nations: Arabic, Chinese, English, French, Russian, and Spanish. English is the default. Arabic uses a right-to-left layout, and Chinese uses Simplified Chinese. Changing languages keeps the current timeline and simulation state.
 
-设置环境变量后运行本地服务。密钥由本地 Python 服务读取。启用后，输入的场景句子和基础参数会发送给 OpenAI API，可能产生 API 用量。
+The offline parser recognizes common event and dispatch phrases in each language. Use the examples in the app as a starting point. Supported inputs include attendance, departure time, rain, subway availability, fleet size, and shuttle capacity. Interventions can add, remove, or reassign shuttles. Use the optional LLM service for more flexible phrasing within this scope.
+
+## How it works
+
+- **Parsing.** Locale-specific rules normalize common phrases into a shared command grammar. The parser validates the resulting scenario configuration.
+- **Simulation.** A seeded population preserves attendee identity, departure times, and preferences across the two runs. Each stop has a first-in, first-out queue. Shuttle seats, arrivals, and travel time determine boarding. Rain slows walking and shuttle travel. An open subway absorbs a share of the demand.
+- **Rendering.** Native Canvas draws the city, roads, moving attendees, and shuttles. The shared timeline supports playback, pause, speed changes, and scrubbing. Each stop shows live queue information in both scenarios.
+- **Comparison.** The app calculates the last boarding time, first stop to clear, peak combined queue, and shuttle passengers. The routes and demand assumptions are fictional. The engine runs for up to two simulated hours.
+
+## Optional LLM mode
+
+Set an OpenAI API key in your shell and start the local Python server.
 
 ```sh
 export OPENAI_API_KEY='your-key'
 python3 server.py
 ```
 
-访问 http://127.0.0.1:8765 。可用 `OPENAI_MODEL` 覆盖默认模型。服务使用 Responses API Structured Outputs 返回固定 schema，并由前端验证输入范围。离散事件结果仍由同一个 JS 引擎计算。静态页面继续用本地规则运行。
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Set `OPENAI_MODEL` to override the default model. When this mode is active, the server sends the prompt, scenario parameters, and selected language to the OpenAI API. This can incur API usage. The API returns structured scenario parameters, which the client validates and passes to the same simulation engine.

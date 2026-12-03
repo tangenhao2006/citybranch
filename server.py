@@ -35,8 +35,8 @@ shuttle, and shuttle fleet counts [central, east, north]. Keep attendance and st
 unchanged for an intervention. If adding vehicles with no assigned gate, put them
 at central. If relocating without a source, use central for east/north, or east for
 central. When sending some of the newly added buses to a gate, count them once.
-Return an actionable error in the user's language for unsupported requests, invalid
-values, or impossible assignments. Never create new mechanisms or invent values.
+Return an actionable error in the requested language for unsupported requests,
+invalid values, or impossible assignments. If language is missing, use the text's language. Never create new mechanisms or invent values.
 Bounds: 1–2500 attendees, 0–86399 start seconds, 5–100 seats, at most 30 shuttles.
 """
 
@@ -62,12 +62,12 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         if self.path != "/api/parse":
-            return self.send_json({"error": "接口不存在。"}, 404)
+            return self.send_json({"error": "Endpoint not found."}, 404)
         if not KEY:
-            return self.send_json({"error": "服务未配置 OPENAI_API_KEY。"}, 503)
+            return self.send_json({"error": "OPENAI_API_KEY is not configured."}, 503)
         origin = self.headers.get("Origin")
         if origin and origin != "http://" + self.headers.get("Host", ""):
-            return self.send_json({"error": "仅接受同源请求。"}, 403)
+            return self.send_json({"error": "Only same-origin requests are accepted."}, 403)
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if not 1 <= length <= 4096:
@@ -75,10 +75,11 @@ class Handler(SimpleHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if (not isinstance(data, dict) or data.get("kind") not in ("scenario", "intervention")
                 or not isinstance(data.get("text"), str) or not 1 <= len(data["text"]) <= 240
-                or not isinstance(data.get("base"), dict)):
+                or not isinstance(data.get("base"), dict)
+                or data.get("language") not in (None, "en", "zh", "fr", "es", "ru", "ar")):
                 raise ValueError
         except (ValueError, TypeError):
-            return self.send_json({"error": "指令格式无效。"}, 400)
+            return self.send_json({"error": "Invalid instruction payload."}, 400)
         body = {
             "model": MODEL, "instructions": INSTRUCTIONS, "input": json.dumps(data, ensure_ascii=False),
             "store": False, "max_output_tokens": 350,
@@ -93,9 +94,11 @@ class Handler(SimpleHTTPRequestHandler):
             value = next(item["text"] for output in response["output"]
                          for item in output.get("content", []) if item.get("type") == "output_text")
             decoded = json.loads(value)
-            self.send_json(decoded, 422 if decoded["error"] else 200)
+            if decoded["error"]:
+                return self.send_json({"code": "unsupported", "error": decoded["error"]}, 422)
+            self.send_json({"config": decoded["config"]})
         except (error.URLError, TimeoutError, KeyError, StopIteration, ValueError):
-            self.send_json({"error": "LLM 暂时无法解析。请检查 API 凭据、模型配置或网络。"}, 502)
+            self.send_json({"error": "The LLM service could not parse the instruction. Check credentials, model, and network."}, 502)
 
 
 if __name__ == "__main__":
