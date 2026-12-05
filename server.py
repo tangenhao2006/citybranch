@@ -1,11 +1,15 @@
-"""Optional localhost server for OpenAI-powered scenario parsing."""
+"""Local CityBranch server for official Toronto data and optional scenario parsing."""
 
 import argparse
 import json
 import os
+from datetime import date
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib import error, request
+from urllib.parse import parse_qs, urlsplit
+
+from future_toronto import get_events, get_window, protect
 
 STATIC = Path(__file__).resolve().parent / "dist"
 KEY = os.environ.get("OPENAI_API_KEY")
@@ -58,8 +62,22 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path == "/api/status":
+        url = urlsplit(self.path)
+        if url.path == "/api/status":
             self.send_json({"llm": bool(KEY)})
+        elif url.path == "/api/toronto/events":
+            self.send_json(protect(get_events))
+        elif url.path == "/api/toronto/window":
+            params = parse_qs(url.query)
+            try:
+                day = date.fromisoformat(params.get("date", [""])[0])
+                minute = int(params.get("start", [""])[0])
+                if not 0 <= minute < 1440:
+                    raise ValueError
+                window = get_window(day, minute)
+            except (ValueError, OverflowError):
+                return self.send_json({"error": "Invalid Toronto date, time, or clock-change window."}, 400)
+            self.send_json(window)
         else:
             super().do_GET()
 
