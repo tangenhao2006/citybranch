@@ -3,10 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=./dist/">
   <title>CityBranch</title>
+  <script>
+    const publicPages = location.hostname === 'tangenhao2006.github.io';
+    const destination = publicPages ? 'https://citybranch.onrender.com/' : './dist/';
+    location.replace(destination);
+  </script>
 </head>
 <body>
-  <main><a href="./dist/">Open the CityBranch simulator</a></main>
+  <main>
+    <a href="https://citybranch.onrender.com/">Open CityBranch with online data</a>
+    <a href="./dist/">Open the static demo</a>
+  </main>
 </body>
 </html>

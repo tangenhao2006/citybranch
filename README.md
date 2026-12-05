@@ -4,7 +4,9 @@ Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator 
 
 ## Run the demo
 
-**[Open the live demo](https://tangenhao2006.github.io/citybranch/dist/)**, or download [CityBranch.html](CityBranch.html) using GitHub's **Download raw file** button and open it in a browser. You can also open `dist/index.html` from a local checkout. Both work offline without dependencies or an API key.
+**[Open CityBranch with online data](https://citybranch.onrender.com/)** to query available schedules, road restrictions and weather for your event. The free service may take about a minute to wake up after idle time.
+
+Use the [static demo on GitHub Pages](https://tangenhao2006.github.io/citybranch/dist/) to try the bundled data. For offline use, download [CityBranch.html](CityBranch.html) using GitHub's **Download raw file** button, or open `dist/index.html` from a local checkout.
 
 For a quick walkthrough, click **One-click demo** or [open the London demo directly](https://tangenhao2006.github.io/citybranch/dist/?demo=london). It loads the two synchronized 3D views and plays the tested Wembley scenario in about 25 seconds. Open **More demos** for the attraction and linked-district comparisons, or **Advanced tools → Historical replay** for the 2024 rainfall data. Open **Scenario settings** beside the A/B inputs for weather and incidents. The strip just above the maps shows live conditions on the shared clock; it labels individual scenarios when their conditions differ.
 
