@@ -21,7 +21,7 @@ test('every interface text has all six languages',()=>{
     const missing=Object.keys(I.locales.en).filter(key=>!(key in I.locales[language]));
     assert.deepEqual(missing,[],'i18n '+language);
   }
-  for(const file of ['history-ui.js','twin-ui.js']){
+  for(const file of ['history-ui.js']){
     const labels=labelsOf(file);
     for(const language of languages){
       const missing=Object.keys(labels.en).filter(key=>!(key in labels[language]));
@@ -80,15 +80,4 @@ test('timetable line names and incident road names are localized',()=>{
   assert.equal(P.local('Tuen Ma Line','zh'),'屯马线');
   for(const name of ['Service lane','Strachan Avenue','Canada Boulevard'])
     for(const language of ['zh','ru','ar']) assert.notEqual(P.local(name,language),name,name+' '+language);
-});
-
-test('the guided demo shows its C command in the reader’s language, and it parses',()=>{
-  const run={config:{...E.defaults}};
-  for(const language of languages){
-    const text=I.message(language,'tourCommand',{minute:'53'});
-    const command=text.match(/[«“「]\s*(.*?)\s*[»”」]/u)[1];
-    const labels=['main','east','north'].map(key=>I.message(language,key));
-    assert.deepEqual(B.parse(command,{runs:{A:run,B:run},labels}),
-      {source:'B',at:53*60,stop:0,count:2,trigger:'minutes',rest:''},language);
-  }
 });

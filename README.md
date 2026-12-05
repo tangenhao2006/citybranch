@@ -6,9 +6,9 @@ Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator 
 
 **[Open CityBranch with online data](https://citybranch.onrender.com/)** to query available schedules, road restrictions and weather for your event. The free service may take about a minute to wake up after idle time.
 
-Use the [static demo on GitHub Pages](https://tangenhao2006.github.io/citybranch/dist/) to try the bundled data. For offline use, download [CityBranch.html](CityBranch.html) using GitHub's **Download raw file** button, or open `dist/index.html` from a local checkout.
+Use the [static demo on GitHub Pages](https://tangenhao2006.github.io/citybranch/dist/) to try the bundled data. For offline use, download [CityBranch.html](https://github.com/tangenhao2006/citybranch/releases/download/offline/CityBranch.html), the single-file build that CI publishes from `main`, or open `dist/index.html` from a local checkout.
 
-For a quick walkthrough, click **One-click demo** or [open the London demo directly](https://tangenhao2006.github.io/citybranch/dist/?demo=london). It loads the two synchronized 3D views and plays the tested Wembley scenario in about 25 seconds. Open **More demos** for the attraction and linked-district comparisons, or **Advanced tools → Historical replay** for the 2024 rainfall data. Open **Scenario settings** beside the A/B inputs for weather and incidents. The strip just above the maps shows live conditions on the shared clock; it labels individual scenarios when their conditions differ.
+For a quick walkthrough, click **One-click demo** or [open the London demo directly](https://tangenhao2006.github.io/citybranch/dist/?demo=london). It loads the two synchronized 3D views and plays the tested Wembley scenario in about 25 seconds. Open **Advanced tools → Historical replay** for the 2024 rainfall data. Open **Scenario settings** beside the A/B inputs for weather and incidents. The strip just above the maps shows live conditions on the shared clock; it labels individual scenarios when their conditions differ.
 
 1. Choose a city, then select **Run scenario** to simulate 600 people leaving a hypothetical evening event while it rains and the nearby rail station is closed.
 2. Scrub the timeline and select a shuttle stop. The map highlights walking paths and the shuttle circuit, and the inspector shows assigned passengers, distances, and the queue.
@@ -81,7 +81,7 @@ In the Wembley demo, adding both buses at North Gate reduces final boarding from
 
 ### Dispatch stress test
 
-Choose any of the nine cities and a scenario type. Ask the **Shuttle advisor** for candidate plans, select two in **Dispatch stress test**, then choose **Run six cases**. The eight selectable settings include the original quick demo, five event departure presets, rush-hour rail closure and tourist attraction. Each city has a modeled visitor district using its own transport network. Toronto keeps its separate waterfront attraction and guided demonstration.
+Choose any of the nine cities and a scenario type. Ask the **Shuttle advisor** for candidate plans, select two in **Dispatch stress test**, then choose **Run six cases**. The eight selectable settings include the standard scenario, five event departure presets, rush-hour rail closure and tourist attraction. Each city has a modeled visitor district using its own transport network. Toronto keeps its separate waterfront attraction.
 
 The reference case uses the current scenario inputs. Five variations add 20% demand, start with heavy rain, apply service pressure, combine demand and rain, and combine all three. Demand is capped at the simulator's 2,500-person limit and the actual count is shown. Heavy rain takes effect at the start and later scheduled weather changes retain their original timing and intensity. Service pressure delays planned rail availability by ten minutes when rail can open. If rail is already closed for the full run, the case instead reduces seats per shuttle by 20%, rounded down to the model minimum of five seats. If the original setting already reaches a limit, some cases can produce identical inputs or results.
 
@@ -118,47 +118,22 @@ Shuttle stops, event exits, service loops and closures are fictional. Plotted lo
 
 The app supports Arabic, Simplified Chinese, English, French, Russian and Spanish. English is the default. Arabic uses a right-to-left layout. Switching languages preserves the active simulation and timeline.
 
-## Optional LLM mode
-
-Set an OpenAI API key in your shell and start the local Python server.
-
-```sh
-export OPENAI_API_KEY='your-key'
-python3 server.py
-```
-
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). Set `OPENAI_MODEL` to override the default model. In this mode, the server sends the prompt, scenario parameters and selected language to the OpenAI API. This can incur API usage. The client validates the structured response and runs it through the same simulation engine.
-
-
 ## Build and test
 
 ```sh
-python3 scripts/build_offline.py
 node --test tests/*.test.cjs
+python3 -m pytest tests/
+python3 scripts/build_offline.py   # writes CityBranch.html (not committed)
 ```
 
-Edit the browser source in `dist/`, then regenerate the single-file download. To link directly to a city, add a query such as `?city=tokyo` to the live demo URL.
+Edit the browser source in `dist/`. `CityBranch.html` is a build output and is not kept in the repository: the CI workflow (`.github/workflows/ci.yml`) runs both test suites on every push and pull request, and on each push to `main` rebuilds the file and uploads it to the [`offline` release](https://github.com/tangenhao2006/citybranch/releases/tag/offline). To link directly to a city, add a query such as `?city=tokyo` to the live demo URL.
 
 ### A third timeline and a tourist attraction
 
 - **Create C from A or B.** Enter a supported timed shuttle command, select **Preview command**, check its source, dispatch time, and destination, then select **Create C**. For example: “From B, add two shuttles after the rain stops” / “从 B 出发，雨停后加两辆接驳车”. **Try the rain-stop example** prepares timed rain in B when needed. It preserves the other B settings.
-- The branch parser handles Chinese and English. Try “From A, add 2 shuttles to the east gate after 10 minutes”; minutes are relative to the start of the scenario. No stop means the central hub. “After the rain stops” requires a scheduled transition from wet to dry. A preview never applies extra unrecognized instructions. New shuttles begin their circuits at the scheduled time; they do not board anyone retroactively.
+- The branch parser handles all six interface languages. Try “From A, add 2 shuttles to the east gate after 10 minutes”; minutes are relative to the start of the scenario. No stop means the central hub. “After the rain stops” requires a scheduled transition from wet to dry. A preview never applies extra unrecognized instructions. New shuttles begin their circuits at the scheduled time; they do not board anyone retroactively.
 - A, B, and C play on one clock and support congestion replay and share links. Changing an upstream scenario or starting rain clears C so you can preview again against the updated settings.
 - Pick **Tourist attraction** under **Scenario type**, or [open the attraction demo](https://tangenhao2006.github.io/citybranch/dist/?demo=attraction). In Toronto it uses a fictional waterfront district. Other cities use a modeled visitor district with their local shuttle and walking network. Visitors arrive gradually, enter through a rate-limited line, spend different amounts of time inside, and leave naturally or in a closing wave. The arrival graph and live counters distinguish arrivals, admission queues, visitors inside, departures, and people turned away. The default scenario models a 38-minute arrival window and closing one hour after opening. These figures are synthetic, not measured attendance or real opening hours.
-
-### One-click attraction story (A / B / C)
-
-[Play the guided comparison](https://tangenhao2006.github.io/citybranch/dist/?demo=attraction-abc), or select **More demos → Play the attraction demo** at the top of the page. Three maps share one clock. A is dry, B gets heavy rain five minutes before closing, and C uses B's weather but dispatches two extra central shuttles before closing. Watch the 24-second story or jump directly to a chapter. With reduced motion enabled, the story opens at the comparison instead of autoplaying.
-
-The demo pauses at B's busiest shuttle-queue moment (17:03:42). In this seeded run, A has 11 waiting, B has 37 and C has 18. These are simultaneous counts, not three separate peaks. The table separates the entrance queue, visitors inside the attraction and shuttle queues. The storm slows travel, but this demo intentionally holds visitor schedules fixed so the effects of weather and shuttle dispatch can be compared.
-
-### Two linked districts and visitor choices
-
-[Open the district network](https://tangenhao2006.github.io/citybranch/dist/?demo=districts) or choose **More demos → Two districts, one city** on the homepage. A fictional Toronto waterfront attraction and a concert share a nine-bus fleet and a station with limited train seats. Both districts send passengers to the same FIFO rail queue, and buses returning from the station share a dispatch bay. A is dry; in B a storm slows trips and changes some attraction visitors' plans; C keeps B's visitors and storm but moves up to two existing buses from the attraction to the concert. B and C do not add vehicles. A bus with riders finishes the trip before transferring.
-
-Change the storm timing, its duration, the number of buses moved, or when the transfer is requested. The interactive map shows one branch at a time; its table compares all three at the same moment. **Show visitor choices during storm** jumps to active reactions. **Jump to B queue peak** compares the combined wait queues at the same point in time. The live visitor counts distinguish sheltering, delayed entry and early departures; the full run also reports visitors who keep their plans. The policy for these choices is seeded and hypothetical, not recorded behaviour or a Toronto transit forecast.
-
-In the default run, moving two buses cuts concert attendees' average combined shuttle-and-train queue wait from 9:15 to 6:20, while increasing attraction visitors' wait from 3:43 to 4:56. All 1,220 passengers eventually board. These are queue waits, not door-to-door trip times.
 
 ## Future-event dispersal
 
