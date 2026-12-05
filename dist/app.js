@@ -68,7 +68,9 @@ const context=site=>({
   site:language==='zh' ? site.siteZh || site.siteName : site.siteName,
   rail:language==='zh' ? site.railZh || site.railName : site.railName
 });
-const msg = (key, values) => CityI18n.message(language,key,{...context(venue),...values});
+const msg = (key, values) => CityI18n.display(language,key,{...context(venue),...values});
+const commandText = key => CityI18n.message(language,key,context(venue));
+const isolate = value => CityI18n.isolate(language,value);
 const countLabel = count => msg('people',{n:numbers.format(count)});
 const joinNames = names => new Intl.ListFormat(language).format(names);
 
@@ -121,7 +123,7 @@ function renderCrowdProfile(){
     button.textContent=msg(key);
     button.addEventListener('click',()=>{
       if(commandBusy)return;
-      $('intervention').value=msg(key==='caseRecommend'?'advisorExample':key+'Input');
+      $('intervention').value=commandText(key==='caseRecommend'?'advisorExample':key+'Input');
       $('intervention-form').requestSubmit();
     });
     return button;
@@ -170,7 +172,7 @@ function localizePage(previousLanguage,previousVenue=venue) {
   $('profile').value=scenarioSource.profile||'';
   const site=context(venue).site, cityName=CityVenues.name(venue.synthetic?'toronto':city,language);
   $('city').closest('.venue-select').querySelector('.venue-note').dataset.copy=venue.synthetic?'attractionCityHint':'cityNote';
-  $('venue-name').textContent=language==='zh' ? cityName+' · '+site : site+' · '+cityName;
+  $('venue-name').textContent=language==='zh' ? cityName+' · '+site : isolate(site)+' · '+cityName;
   const source=$('venue-source');
   source.hidden=!venue.source;
   if(venue.source) source.href=venue.source; else source.removeAttribute('href');
@@ -189,7 +191,7 @@ function localizePage(previousLanguage,previousVenue=venue) {
        (!field.value.trim() || field.value===profileSample(scenarioSource.profile,previousLanguage,previousVenue,scenarioSource))){
       field.value=profileSample(scenarioSource.profile,language,venue,scenarioSource);
     } else if(demoActive && kind==='intervention' && field.value===CityI18n.message(previousLanguage,'advisorExample')){
-      field.value=msg('advisorExample');
+      field.value=commandText('advisorExample');
     } else if (!field.value.trim() || field.value===oldSample) field.value=sample(kind,language,venue);
   }
 }
@@ -416,7 +418,7 @@ async function startLondonDemo() {
     people=CityEngine.population(config.people,venue,config);
     baseline=CityEngine.simulate(config,people,venue);
     $('scenario').value=sample('scenario',language,venue);
-    $('intervention').value=msg('advisorExample');
+    $('intervention').value=commandText('advisorExample');
     transport.speed.value='120';
     localizePage(language,previous);rebuild();renderFeedback();
     try{
@@ -571,9 +573,9 @@ function applyIncident(){
 function replayText(run,index,elapsed){
   const info=CityReplay.snapshot(run,elapsed);
   const prefix=side(index);
-  if(info.stop===null) return prefix+' / '+msg('replayClear',{time:clock(config.start+elapsed)});
+  if(info.stop===null) return isolate(prefix)+' / '+msg('replayClear',{time:clock(config.start+elapsed)});
   const next=info.next===null?msg('noBus'):msg('nextBus',{time:duration(info.next-elapsed)});
-  return prefix+' / '+msg('replayQueue',{time:clock(config.start+elapsed),
+  return isolate(prefix)+' / '+msg('replayQueue',{time:clock(config.start+elapsed),
     total:countLabel(info.total),stop:msg(CityEngine.stations[info.stop].id),queue:countLabel(info.queue),next});
 }
 function renderReplay(){
@@ -597,7 +599,7 @@ function renderReplay(){
     const last=CityReplay.bottleneck(run);
     return last?[msg('replayLastStop',{side:side(index),stop:msg(CityEngine.stations[last.stop].id),time:clock(config.start+last.time)})]:[];
   });
-  $('replay-detail').textContent=[...runs.map(([r,i])=>replayText(r,i,elapsed)),...stops].join(' | ');
+  $('replay-detail').textContent=[...runs.map(([r,i])=>replayText(r,i,elapsed)),...stops].join(language==='ar'?'\n':' | ');
 }
 function invalidateShare(){
   $('share-status').hidden=true;$('share-fallback').hidden=true;
@@ -621,7 +623,7 @@ async function copyShare(){
 }
 
 function weatherLabel(level) {
-  return level===0 ? msg('rainDry') : '☂ '+percentages.format(level);
+  return level===0 ? msg('rainDry') : '☂ '+isolate(percentages.format(level));
 }
 function phaseLabel(level) {
   return level===0 ? msg('rainDry') : level===1 ? msg('rainHeavy') :
@@ -639,17 +641,17 @@ function renderRainControl() {
   $('rain-follow').disabled=rainOverride===null;
   const active=activeRuns();
   const lines=active.flatMap(([run,j])=>!run.config.rainPlan?.length ? [] :
-    [side(j)+': '+run.config.rainPlan.map(change=>
+    [isolate(side(j))+': '+run.config.rainPlan.map(change=>
       msg('rainOffset',{time:duration(change.at)})+' → '+phaseLabel(change.intensity ?? CityRain.initial(run.config))).join(' · ')]);
   $('rain-schedule').hidden=!lines.length;
-  $('rain-schedule').textContent=lines.join(' | ');
+  $('rain-schedule').textContent=lines.join(language==='ar'?'\n':' | ');
 }
 function renderFeedback() {
   const {error, prefix, parsed, detail, sourceLanguage}=feedback;
   const current=prefix==='B' && variant ? variant.config : config;
   $('feedback').textContent=error
     ? (language===sourceLanguage && detail ? detail : msg(error))
-    : prefix+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
+    : isolate(prefix)+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
   $('feedback').classList.toggle('error',Boolean(error));
 }
 function syncViewControls() {
@@ -703,7 +705,7 @@ function createCard(run,index) {
     canvas.tabIndex=0;
     canvas.setAttribute('aria-describedby','camera-guide');
   }
-  element.querySelector('.map-badge').textContent=side(index)+' / '+name;
+  element.querySelector('.map-badge').textContent=isolate(side(index))+' / '+name;
   const weather=element.querySelector('.weather'), incidentBadge=element.querySelector('.incident-badge');
   const viewport=element.querySelector('.map-viewport');
   const queues=element.querySelector('.queues');
@@ -774,7 +776,8 @@ function routeDetails(run,index) {
   let walk='—';
   if (range) {
     const min=Math.round(range.min),max=Math.round(range.max);
-    walk=min===max ? formatDistance(min) : msg('metreRange',{min:numbers.format(min),max:numbers.format(max)});
+    const from=numbers.format(min), to=numbers.format(max);
+    walk=min===max ? formatDistance(min) : msg('metreRange',{min:from,max:to,range:from+'–'+to});
   }
   return msg('routeDetails',{people:countLabel(run.demand[index]),walk,loop:formatDistance(venue.shuttles[index].metres)});
 }
@@ -871,7 +874,19 @@ function renderMetrics() {
     card.className='metric';
     const title=document.createElement('p'),value=document.createElement('strong'),note=document.createElement('small');
     title.textContent=msg(label);
-    if(fork){
+    if(language==='ar' && (variant || fork)){
+      value.className='rtl-metric-values';
+      for(const [entry,index] of activeRuns()){
+        const row=document.createElement('span'), tag=document.createElement('span'), item=document.createElement('bdi');
+        row.className='rtl-metric-row';
+        tag.className='rtl-metric-side';
+        tag.dir='ltr';
+        tag.textContent=side(index);
+        item.textContent=formatFork[label](entry);
+        row.append(tag,item);
+        value.append(row);
+      }
+    } else if(fork){
       value.className='triple-values';
       for(const [entry,index] of activeRuns()){
         const item=document.createElement('bdi');
@@ -884,7 +899,8 @@ function renderMetrics() {
       value.className='metric-times';
       value.append(left,' → ',right);
     } else value.textContent=a;
-    note.textContent=fork?msg('branchMetric'):delta || msg(variant?'pairNote':'baseNote');
+    note.textContent=language==='ar' && (variant || fork) ? (fork?msg('branchMetric'):delta) :
+      fork?msg('branchMetric'):delta || msg(variant?'pairNote':'baseNote');
     card.append(title,value,note);
     return card;
   });
@@ -927,7 +943,7 @@ function configSummary(c) {
     people:countLabel(c.people),weather:weatherLabel(CityRain.initial(c)),
     metro:c.railReopensAt!==undefined ? msg('profileRailAt',{rail:context(venue).rail,time:clock(c.start+c.railReopensAt)}) : msg(c.metro?'metroOpen':'metroClosed'),
     fleet:c.fleet.map(n=>numbers.format(n)).join(' / '),
-    stops:CityEngine.stations.map(station=>msg(station.id)).join(' / ')
+    stops:CityEngine.stations.map(station=>msg(station.id)).join(language==='ar'?'، ':' / ')
   });
 }
 async function parseInput(text,kind,base) {
@@ -1081,7 +1097,7 @@ $('rain-follow').addEventListener('click',()=>{
   refreshRain();
 });
 $('rain-example').addEventListener('click',()=>{
-  $('intervention').value=msg('rainExample');
+  $('intervention').value=commandText('rainExample');
   $('intervention').focus();
 });
 $('profile').addEventListener('change',event=>{
@@ -1109,11 +1125,11 @@ $('tour-replay').addEventListener('click',replayTour);
 $('tour-compare').addEventListener('click',()=>seekTour('peak'));
 $('tour-chapters').querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>seekTour(btn.dataset.tour)));
 $('advisor-rule-example').addEventListener('click',()=>{
-  $('intervention').value=msg('advisorRuleExample');
+  $('intervention').value=commandText('advisorRuleExample');
   $('intervention').focus();
 });
 $('advisor-example').addEventListener('click',()=>{
-  $('intervention').value=msg('advisorExample');
+  $('intervention').value=commandText('advisorExample');
   $('intervention').focus();
 });
 $('language').addEventListener('change',event=>{
@@ -1231,7 +1247,7 @@ $('branch-command').addEventListener('input',invalidateBranchPreview);
 $('branch-example').addEventListener('click',()=>{
   if(commandBusy) return;
   if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();}
-  const text=msg('branchExample');
+  const text=commandText('branchExample');
   $('branch-command').value=text;
   const result=parseBranch();
   if(result.error==='branchSource'||result.error==='branchRain'){

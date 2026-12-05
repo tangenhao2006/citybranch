@@ -478,7 +478,11 @@ void main() {
         const at=project(point,cam);
         const hide=!at||at[0]<pad||at[0]>width-pad||at[1]<25||at[1]>height-8;
         if(element.hidden!==hide) element.hidden=hide;
-        if(!hide){element.style.left=at[0]+'px';element.style.top=at[1]+'px';}
+        if(!hide){
+          if(element.classList.contains('map-pin')) element.style.setProperty('--pin-x',at[0]+'px');
+          else element.style.left=at[0]+'px';
+          element.style.top=at[1]+'px';
+        }
       };
       this.pins.forEach((pin,i)=>place(pin,[...this.venue.stopPoints[i],21],32));
       this.labels.forEach(({element,point})=>place(element,point,43));
@@ -486,7 +490,10 @@ void main() {
       if(railIndex>=0){
         const rail=this.labels[railIndex].element;
         const label=CityEngine.railOpen(run.config,time) ? this.venue.railName : '× '+metroClosed;
-        if(rail.textContent!==label) rail.textContent=label;
+        if(rail.textContent!==label){
+          rail.dir=CityEngine.railOpen(run.config,time)?'auto':document.documentElement.dir;
+          rail.textContent=label;
+        }
         rail.classList.toggle('rail-closed',!CityEngine.railOpen(run.config,time));
       }
       this.canvas.dataset.rendered='3d';

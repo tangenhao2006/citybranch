@@ -250,6 +250,26 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 .hist-table-scroll table{min-width:445px}
 .hist-table-scroll th:first-child{width:24%}
 #hist-model-note{border-inline-start:3px solid #78aeca;padding-inline-start:9px;margin-top:10px}
+
+/* The maps and time axes keep their physical order. Arabic copy flows RTL. */
+:root[lang="ar"] .queues{direction:ltr}
+:root[lang="ar"] .queues .queue{direction:rtl}
+:root[lang="ar"] :is(#feedback,#rain-schedule,#replay-detail,.map-badge){unicode-bidi:isolate}
+:root[lang="ar"] :is(#rain-schedule,#replay-detail){white-space:pre-line}
+:root[lang="ar"] :is(.metric strong,.map-pin strong,.queue strong,.weather){font-family:inherit}
+.metric .rtl-metric-values{display:grid;gap:5px;font-size:clamp(13px,1.55vw,19px);font-variant-numeric:tabular-nums}
+.rtl-metric-row{display:grid;grid-template-columns:1.5rem minmax(0,1fr);align-items:baseline;gap:6px}
+.rtl-metric-side{font:600 11px/1.5 ui-monospace,monospace;color:var(--muted);text-align:center;background:#223041;border-radius:3px}
+.rtl-metric-row bdi{text-align:start;overflow-wrap:anywhere}
+
+.map-pin{left:var(--pin-x)}
+:root[lang="ar"] .queues .queue{display:grid;gap:3px;align-content:start;justify-content:stretch}
+:root[lang="ar"] .queue span{overflow-wrap:normal}
+:root[lang="ar"] .map-pin{
+  left:clamp(min(4.25rem,24%),var(--pin-x),max(100% - 4.25rem,76%));
+  max-inline-size:min(8.5rem,48%);white-space:normal;line-height:1.3;text-align:center
+}
+:root[lang="ar"] .map-pin strong{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -433,8 +453,8 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   <p data-hist="intro"></p>
   <form id="hist-form" class="hist-form">
     <label><span data-hist="city"></span><select id="hist-city"></select></label>
-    <label><span data-hist="date"></span><select id="hist-date" required></select></label>
-    <label><span data-hist="start"></span><input id="hist-time" type="time" value="16:00" required></label>
+    <label><span data-hist="date"></span><select id="hist-date" dir="ltr" required></select></label>
+    <label><span data-hist="start"></span><input id="hist-time" dir="ltr" type="time" value="16:00" required></label>
     <label><span data-hist="count"></span><input id="hist-count" type="number" min="0" max="6" step="1" value="2" required></label>
     <label><span data-hist="stop"></span><select id="hist-stop"></select></label>
     <button type="submit" id="hist-run" class="primary" data-hist="run"></button>
@@ -511,7 +531,7 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   <div class="review-head"><div><h2 id="review-title" data-copy="replayTitle"></h2><p data-copy="replayHint"></p></div>
     <button id="share-copy" class="ghost" type="button" data-copy="shareLabel"></button></div>
   <p id="share-status" role="status" aria-live="polite" hidden></p>
-  <label id="share-fallback" hidden><span data-copy="shareCopyManually"></span><input id="share-url" type="text" readonly></label>
+  <label id="share-fallback" hidden><span data-copy="shareCopyManually"></span><input id="share-url" dir="ltr" type="text" readonly></label>
   <div id="peak-buttons" class="peak-buttons"></div>
   <p id="replay-detail" role="status" aria-live="polite"></p>
 </section>
@@ -2768,6 +2788,17 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      branchTitle:'إنشاء سيناريو ثالث', branchHint:'عاين أمرًا موقّتًا بالإنجليزية أو الصينية. يحتفظ السيناريو C بإعدادات مصدره ويعمل على الساعة نفسها.',
+      branchTry:'جرّب مثال توقف المطر', branchPreview:'معاينة الأمر', branchApply:'إنشاء C', branchRemove:'إزالة C', branchJump:'انتقل إلى وقت إرسال الحافلات',
+      branchSetup:'يبدأ السيناريو B الآن بالمطر الذي يتوقف بعد 5 دقائق. عاين السيناريو C أدناه.', branchEmpty:'أدخل أمرًا أو جرّب مثال توقف المطر.',
+      branchSyntax:'جرّب الأمر بالإنجليزية: «From A, add 2 shuttles after 10 minutes».', branchSource:'شغّل السيناريو B أولًا أو اختر A مصدرًا.',
+      branchRain:'لم يُجدول توقف المطر في السيناريو المصدر. حدّد وقتًا بالدقائق أو أضف موعدًا لتوقف المطر.',
+      branchRange:'أدخل عددًا موجبًا من الحافلات بحيث لا يتجاوز المجموع 30.', branchStop:'اختر المحطة المركزية أو البوابة الشرقية أو الشمالية.',
+      branchTime:'حدّد دقيقة كاملة بين 0 و119.', branchPlan:'سيُنشأ C من {source}. في {time} (بعد {elapsed}{trigger}) تُرسل {n} حافلة إضافية إلى {stop}.',
+      branchTrigger:'، عند توقف المطر', branchSaved:'يعمل C انطلاقًا من {source}. في {time} تُرسل {n} حافلة إضافية إلى {stop}.', branchFrom:'فرع من {source}',
+      branchPending:'من المقرر إرسال {n} حافلة إضافية إلى {stop} في {time}.', branchActive:'أُرسلت {n} حافلة إضافية إلى {stop}.',
+      branchReset:'تغيّر السيناريو A أو B أو المطر عند البداية. عاين C مجددًا باستخدام الإعدادات المحدّثة.',
+      branchMetric:'تعمل السيناريوهات A وB وC على ساعة محاكاة واحدة.',
       tourLaunch:"شغّل العرض السياحي", tourKicker:"عرض إرشادي · A / B / C", tourTitle:"ماذا لو هطلت أمطار غزيرة قبل الإغلاق؟", tourReplay:"أعد العرض من الافتتاح", tourCompare:"انتقل إلى المقارنة", tourChapters:"مراحل العرض", tourOpen:"الافتتاح", tourDispatch:"حافلات إضافية", tourStorm:"بدء المطر", tourClose:"الإغلاق", tourPeak:"ذروة الطابور", tourMetric:"في هذه اللحظة", tourA:"عادي", tourB:"مطر غزير", tourC:"مطر + حافلات", tourEntry:"طابور الدخول", tourInside:"داخل الموقع", tourShuttle:"طابور الحافلات", tourAt:"الوقت نفسه في كل المسارات: {time}", tourSetup:"يتبع {n} زائر جدول الزيارات نفسه. يبدأ المطر الغزير في B عند {storm}؛ ويحافظ C على المطر ويرسل {buses} حافلات إضافية عند {dispatch}.", tourCommand:"أمر C بالإنجليزية: «From B, at minute {minute}, add two shuttles to the central hub».", tourIntro:"يصل الزوار تدريجياً. وتعدّ المقاييس الثلاثة مجموعات مختلفة.", tourDeploy:"تبدأ الحافلات الإضافية رحلاتها قبل الإغلاق.", tourDownpour:"يبطئ المطر التنقل لكنه لا يغيّر جدول الزيارات في هذا العرض.", tourClosing:"يغادر الزوار المتبقون على شكل موجة عند الإغلاق.", tourResult:"عند ذروة B ({time}) ينتظر {a} في A و{b} في B و{c} في C. تقلّل الحافلات الإضافية الطابور بمقدار {saved} شخصاً في تلك اللحظة دون تغيير الزيارات.",
       profileAttraction:'معلم سياحي', profileAttractionNote:'معلم افتراضي على الواجهة البحرية لتورونتو. يصل الزوار تدريجياً، ويُضبط الدخول، وتختلف مدة الزيارة، وتزداد المغادرة قرب الإغلاق.', attractionCityHint:'يستخدم هذا السيناريو خريطة خاصة بتورونتو.', attractionVisitors:'الزوار', attractionInput:'الوصول المحاكى إلى المدخل', attractionChartHint:'يمثل كل عمود الوصول خلال خمس دقائق، لا الدخول أو المغادرة.', attractionScenario:'يفتح {site} في {time}. يصل {n} زائر تدريجياً.', attractionLive:'وصل {arrived} · داخل الموقع {inside} · ينتظر {waiting} · غادر {departed} · لم يدخل {rejected} · يغلق في {time}', attractionStats:'دخل {admitted} · ذروة الوجود {peak} · غادر وقت الإغلاق {closing} · لم يدخل {rejected}',
       incidentPanel:"الحوادث المرورية", incidentPanelHint:"حدد وقت حادث أو إغلاق طريق أو مخرج", incidentKind:"النوع", incidentCrash:"حادث مروري", incidentRoad:"طريق مغلق", incidentExit:"مخرج مغلق", incidentNone:"إزالة الحادث", incidentTarget:"أقرب محطة أو مخرج", incidentStart:"البدء بعد (دقيقة)", incidentLength:"المدة (دقيقة؛ ٠ حتى النهاية)", incidentApply:"طبّق على B", incidentNoneNote:"يزيل الحادث فقط من B.", incidentExitNote:"من لم يغادر بعد يستخدم مخرجًا آخر، ويحتفظ الباقون بمسارهم.", incidentLocalLink:"مقطع مفترض قرب {stop}", incidentRoadNote:"المقطع المغلق: {road}. تنحرف الحافلات أو تنتظر، وتبقى ممرات المشاة مفتوحة.", incidentWindow:"{start} إلى {end}", incidentUntilEnd:"نهاية المحاكاة", incidentRerouted:"غيّر {n} شخصًا المخرج", incidentDetours:"دورات حافلات غيّرت المسار: {n}", incidentInvalid:"أدخل دقائق صحيحة ضمن ساعتين.", incidentEventOnly:"تخص المخارج الفعاليات. في ساعة الذروة استخدم إغلاق طريق.", replayTitle:"إعادة عرض الازدحام", replayHint:"انتقل إلى ذروة للمقارنة بين السيناريوهين في اللحظة نفسها.", replayPeak:"ذروة {side}: {n} عند {time}", replayClear:"{time}: لا طوابير", replayQueue:"{time}: ينتظر {total} · {stop}، {queue} · {next}", replayLastStop:"آخر صعود في {side}: {stop} عند {time}", shareLabel:"شارك المحاكاة", shareCopyManually:"انسخ الرابط", shareCopied:"نُسخ الرابط. يتضمن إعدادات A/B وليس النص الذي كتبته.", shareReady:"انسخ الرابط أدناه.", shareInvalid:"لا يتضمن الرابط محاكاة صالحة.", shareRestored:"استُعيدت إعدادات A/B من الرابط.",
@@ -2779,7 +2810,7 @@ const CityI18n = (() => {
       viewMode:"عرض الخريطة", cameraTools:"كاميرا ثلاثية الأبعاد", cameraLeft:"تدوير إلى اليسار", cameraRight:"تدوير إلى اليمين", cameraIn:"تكبير", cameraOut:"تصغير", cameraReset:"إعادة ضبط الكاميرا", cameraGuide:"اسحب للتدوير، واستخدم إصبعين أو عجلة الفأرة للتكبير. تشترك الخريطتان في زاوية العرض.", cameraFallback:"العرض ثلاثي الأبعاد غير متاح هنا. تستمر المحاكاة في وضع 2.5D.", canvas3D:"خريطة مدينة ثلاثية الأبعاد قابلة للدوران: {name}",
       rainIntensity:"المطر عند البداية", rainDry:"بلا مطر", rainHeavy:"أمطار غزيرة", rainLight:"أمطار خفيفة", rainRegular:"أمطار", rainHint:"حرّك المؤشر لضبط المطر عند بداية السيناريوهين. تبقى تغيّرات الطقس المجدولة سارية.", rainTry:"جرّب أمرًا موقّتًا", rainFromText:"اتّبع النص", rainExample:"بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة", weatherSchedule:"جرّب «بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة». يجب أن تكون التغيّرات خلال أول ساعتين.", rainOffset:"+{time}",
       city:'المدينة', cityNote:'حي واحد لكل مدينة · تغيير المدينة يعيد ضبط المقارنة', citySource:'مرجع الموقع والنقل',
-      venueName:'{site} · تورونتو', metres:'{n} م', metreRange:'{min}–{max} م', kilometres:'{n} كم', routeDetails:'المخصصون: {people} · المشي: {walk} · مسار الحافلة: {loop}',
+      venueName:'{site} · تورونتو', metres:'{n} م', metreRange:'{range} م', kilometres:'{n} كم', routeDetails:'المخصصون: {people} · المشي: {walk} · مسار الحافلة: {loop}',
       title:'حاكِ مدينة بجملة واحدة', punctuation:'.', subtitle:'صِف حدثًا، وغيّر شرطًا واحدًا، وشاهد كيف تتغير حركة المدينة نفسها.',
       lab:'مختبر محاكاة المدن', eyebrow:'محاكي السيناريوهات الحضرية', language:'اللغة', rules:'قواعد النموذج',
       inputs:'السيناريو والتعديل', scenario:'حدّد السيناريو', scenarioTag:'السيناريو', intervention:'غيّر أحد الشروط', interventionTag:'ماذا لو',
@@ -2815,10 +2846,23 @@ const CityI18n = (() => {
     }
   };
   const names = {en:'English',zh:'简体中文',fr:'Français',es:'Español',ru:'Русский',ar:'العربية'};
-  function message(language, key, values = {}) {
-    return (locales[language][key] ?? locales.en[key]).replace(/\{(\w+)\}/g, (_,name) => String(values[name] ?? ''));
+  function isolate(language, value) {
+    const text=String(value ?? '');
+    if(language!=='ar'||!text) return text;
+    // Neutral and numeric values (such as 3 / 2 / 1) have a fixed LTR order.
+    const rightToLeft=/^[^\p{L}]*\p{Script=Arabic}/u.test(text);
+    return (rightToLeft?'\u2067':'\u2066')+text+'\u2069';
   }
-  return {locales,names,message};
+  function format(template, values, transform=String) {
+    return template.replace(/\{(\w+)\}/g, (_,name) => transform(values[name] ?? ''));
+  }
+  function message(language, key, values = {}) {
+    return format(locales[language][key] ?? locales.en[key],values);
+  }
+  function display(language, key, values = {}) {
+    return format(locales[language][key] ?? locales.en[key],values,value=>isolate(language,value));
+  }
+  return {locales,names,message,display,isolate};
 })();
 if (typeof module !== 'undefined') module.exports=CityI18n;
 </script>
@@ -2967,7 +3011,7 @@ class CityMap {
     this.drawLandscape();
     this.pins.forEach((pin,i)=>{
       const [x,y]=this.project(...this.venue.stopPoints[i],10);
-      pin.style.left=x+'px'; pin.style.top=y+'px';
+      pin.style.setProperty('--pin-x',x+'px'); pin.style.top=y+'px';
     });
     return true;
   }
@@ -3668,7 +3712,11 @@ void main() {
         const at=project(point,cam);
         const hide=!at||at[0]<pad||at[0]>width-pad||at[1]<25||at[1]>height-8;
         if(element.hidden!==hide) element.hidden=hide;
-        if(!hide){element.style.left=at[0]+'px';element.style.top=at[1]+'px';}
+        if(!hide){
+          if(element.classList.contains('map-pin')) element.style.setProperty('--pin-x',at[0]+'px');
+          else element.style.left=at[0]+'px';
+          element.style.top=at[1]+'px';
+        }
       };
       this.pins.forEach((pin,i)=>place(pin,[...this.venue.stopPoints[i],21],32));
       this.labels.forEach(({element,point})=>place(element,point,43));
@@ -3676,7 +3724,10 @@ void main() {
       if(railIndex>=0){
         const rail=this.labels[railIndex].element;
         const label=CityEngine.railOpen(run.config,time) ? this.venue.railName : '× '+metroClosed;
-        if(rail.textContent!==label) rail.textContent=label;
+        if(rail.textContent!==label){
+          rail.dir=CityEngine.railOpen(run.config,time)?'auto':document.documentElement.dir;
+          rail.textContent=label;
+        }
         rail.classList.toggle('rail-closed',!CityEngine.railOpen(run.config,time));
       }
       this.canvas.dataset.rendered='3d';
@@ -3758,7 +3809,9 @@ const context=site=>({
   site:language==='zh' ? site.siteZh || site.siteName : site.siteName,
   rail:language==='zh' ? site.railZh || site.railName : site.railName
 });
-const msg = (key, values) => CityI18n.message(language,key,{...context(venue),...values});
+const msg = (key, values) => CityI18n.display(language,key,{...context(venue),...values});
+const commandText = key => CityI18n.message(language,key,context(venue));
+const isolate = value => CityI18n.isolate(language,value);
 const countLabel = count => msg('people',{n:numbers.format(count)});
 const joinNames = names => new Intl.ListFormat(language).format(names);
 
@@ -3811,7 +3864,7 @@ function renderCrowdProfile(){
     button.textContent=msg(key);
     button.addEventListener('click',()=>{
       if(commandBusy)return;
-      $('intervention').value=msg(key==='caseRecommend'?'advisorExample':key+'Input');
+      $('intervention').value=commandText(key==='caseRecommend'?'advisorExample':key+'Input');
       $('intervention-form').requestSubmit();
     });
     return button;
@@ -3860,7 +3913,7 @@ function localizePage(previousLanguage,previousVenue=venue) {
   $('profile').value=scenarioSource.profile||'';
   const site=context(venue).site, cityName=CityVenues.name(venue.synthetic?'toronto':city,language);
   $('city').closest('.venue-select').querySelector('.venue-note').dataset.copy=venue.synthetic?'attractionCityHint':'cityNote';
-  $('venue-name').textContent=language==='zh' ? cityName+' · '+site : site+' · '+cityName;
+  $('venue-name').textContent=language==='zh' ? cityName+' · '+site : isolate(site)+' · '+cityName;
   const source=$('venue-source');
   source.hidden=!venue.source;
   if(venue.source) source.href=venue.source; else source.removeAttribute('href');
@@ -3879,7 +3932,7 @@ function localizePage(previousLanguage,previousVenue=venue) {
        (!field.value.trim() || field.value===profileSample(scenarioSource.profile,previousLanguage,previousVenue,scenarioSource))){
       field.value=profileSample(scenarioSource.profile,language,venue,scenarioSource);
     } else if(demoActive && kind==='intervention' && field.value===CityI18n.message(previousLanguage,'advisorExample')){
-      field.value=msg('advisorExample');
+      field.value=commandText('advisorExample');
     } else if (!field.value.trim() || field.value===oldSample) field.value=sample(kind,language,venue);
   }
 }
@@ -4106,7 +4159,7 @@ async function startLondonDemo() {
     people=CityEngine.population(config.people,venue,config);
     baseline=CityEngine.simulate(config,people,venue);
     $('scenario').value=sample('scenario',language,venue);
-    $('intervention').value=msg('advisorExample');
+    $('intervention').value=commandText('advisorExample');
     transport.speed.value='120';
     localizePage(language,previous);rebuild();renderFeedback();
     try{
@@ -4261,9 +4314,9 @@ function applyIncident(){
 function replayText(run,index,elapsed){
   const info=CityReplay.snapshot(run,elapsed);
   const prefix=side(index);
-  if(info.stop===null) return prefix+' / '+msg('replayClear',{time:clock(config.start+elapsed)});
+  if(info.stop===null) return isolate(prefix)+' / '+msg('replayClear',{time:clock(config.start+elapsed)});
   const next=info.next===null?msg('noBus'):msg('nextBus',{time:duration(info.next-elapsed)});
-  return prefix+' / '+msg('replayQueue',{time:clock(config.start+elapsed),
+  return isolate(prefix)+' / '+msg('replayQueue',{time:clock(config.start+elapsed),
     total:countLabel(info.total),stop:msg(CityEngine.stations[info.stop].id),queue:countLabel(info.queue),next});
 }
 function renderReplay(){
@@ -4287,7 +4340,7 @@ function renderReplay(){
     const last=CityReplay.bottleneck(run);
     return last?[msg('replayLastStop',{side:side(index),stop:msg(CityEngine.stations[last.stop].id),time:clock(config.start+last.time)})]:[];
   });
-  $('replay-detail').textContent=[...runs.map(([r,i])=>replayText(r,i,elapsed)),...stops].join(' | ');
+  $('replay-detail').textContent=[...runs.map(([r,i])=>replayText(r,i,elapsed)),...stops].join(language==='ar'?'\n':' | ');
 }
 function invalidateShare(){
   $('share-status').hidden=true;$('share-fallback').hidden=true;
@@ -4311,7 +4364,7 @@ async function copyShare(){
 }
 
 function weatherLabel(level) {
-  return level===0 ? msg('rainDry') : '☂ '+percentages.format(level);
+  return level===0 ? msg('rainDry') : '☂ '+isolate(percentages.format(level));
 }
 function phaseLabel(level) {
   return level===0 ? msg('rainDry') : level===1 ? msg('rainHeavy') :
@@ -4329,17 +4382,17 @@ function renderRainControl() {
   $('rain-follow').disabled=rainOverride===null;
   const active=activeRuns();
   const lines=active.flatMap(([run,j])=>!run.config.rainPlan?.length ? [] :
-    [side(j)+': '+run.config.rainPlan.map(change=>
+    [isolate(side(j))+': '+run.config.rainPlan.map(change=>
       msg('rainOffset',{time:duration(change.at)})+' → '+phaseLabel(change.intensity ?? CityRain.initial(run.config))).join(' · ')]);
   $('rain-schedule').hidden=!lines.length;
-  $('rain-schedule').textContent=lines.join(' | ');
+  $('rain-schedule').textContent=lines.join(language==='ar'?'\n':' | ');
 }
 function renderFeedback() {
   const {error, prefix, parsed, detail, sourceLanguage}=feedback;
   const current=prefix==='B' && variant ? variant.config : config;
   $('feedback').textContent=error
     ? (language===sourceLanguage && detail ? detail : msg(error))
-    : prefix+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
+    : isolate(prefix)+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
   $('feedback').classList.toggle('error',Boolean(error));
 }
 function syncViewControls() {
@@ -4393,7 +4446,7 @@ function createCard(run,index) {
     canvas.tabIndex=0;
     canvas.setAttribute('aria-describedby','camera-guide');
   }
-  element.querySelector('.map-badge').textContent=side(index)+' / '+name;
+  element.querySelector('.map-badge').textContent=isolate(side(index))+' / '+name;
   const weather=element.querySelector('.weather'), incidentBadge=element.querySelector('.incident-badge');
   const viewport=element.querySelector('.map-viewport');
   const queues=element.querySelector('.queues');
@@ -4464,7 +4517,8 @@ function routeDetails(run,index) {
   let walk='—';
   if (range) {
     const min=Math.round(range.min),max=Math.round(range.max);
-    walk=min===max ? formatDistance(min) : msg('metreRange',{min:numbers.format(min),max:numbers.format(max)});
+    const from=numbers.format(min), to=numbers.format(max);
+    walk=min===max ? formatDistance(min) : msg('metreRange',{min:from,max:to,range:from+'–'+to});
   }
   return msg('routeDetails',{people:countLabel(run.demand[index]),walk,loop:formatDistance(venue.shuttles[index].metres)});
 }
@@ -4561,7 +4615,19 @@ function renderMetrics() {
     card.className='metric';
     const title=document.createElement('p'),value=document.createElement('strong'),note=document.createElement('small');
     title.textContent=msg(label);
-    if(fork){
+    if(language==='ar' && (variant || fork)){
+      value.className='rtl-metric-values';
+      for(const [entry,index] of activeRuns()){
+        const row=document.createElement('span'), tag=document.createElement('span'), item=document.createElement('bdi');
+        row.className='rtl-metric-row';
+        tag.className='rtl-metric-side';
+        tag.dir='ltr';
+        tag.textContent=side(index);
+        item.textContent=formatFork[label](entry);
+        row.append(tag,item);
+        value.append(row);
+      }
+    } else if(fork){
       value.className='triple-values';
       for(const [entry,index] of activeRuns()){
         const item=document.createElement('bdi');
@@ -4574,7 +4640,8 @@ function renderMetrics() {
       value.className='metric-times';
       value.append(left,' → ',right);
     } else value.textContent=a;
-    note.textContent=fork?msg('branchMetric'):delta || msg(variant?'pairNote':'baseNote');
+    note.textContent=language==='ar' && (variant || fork) ? (fork?msg('branchMetric'):delta) :
+      fork?msg('branchMetric'):delta || msg(variant?'pairNote':'baseNote');
     card.append(title,value,note);
     return card;
   });
@@ -4617,7 +4684,7 @@ function configSummary(c) {
     people:countLabel(c.people),weather:weatherLabel(CityRain.initial(c)),
     metro:c.railReopensAt!==undefined ? msg('profileRailAt',{rail:context(venue).rail,time:clock(c.start+c.railReopensAt)}) : msg(c.metro?'metroOpen':'metroClosed'),
     fleet:c.fleet.map(n=>numbers.format(n)).join(' / '),
-    stops:CityEngine.stations.map(station=>msg(station.id)).join(' / ')
+    stops:CityEngine.stations.map(station=>msg(station.id)).join(language==='ar'?'، ':' / ')
   });
 }
 async function parseInput(text,kind,base) {
@@ -4771,7 +4838,7 @@ $('rain-follow').addEventListener('click',()=>{
   refreshRain();
 });
 $('rain-example').addEventListener('click',()=>{
-  $('intervention').value=msg('rainExample');
+  $('intervention').value=commandText('rainExample');
   $('intervention').focus();
 });
 $('profile').addEventListener('change',event=>{
@@ -4799,11 +4866,11 @@ $('tour-replay').addEventListener('click',replayTour);
 $('tour-compare').addEventListener('click',()=>seekTour('peak'));
 $('tour-chapters').querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>seekTour(btn.dataset.tour)));
 $('advisor-rule-example').addEventListener('click',()=>{
-  $('intervention').value=msg('advisorRuleExample');
+  $('intervention').value=commandText('advisorRuleExample');
   $('intervention').focus();
 });
 $('advisor-example').addEventListener('click',()=>{
-  $('intervention').value=msg('advisorExample');
+  $('intervention').value=commandText('advisorExample');
   $('intervention').focus();
 });
 $('language').addEventListener('change',event=>{
@@ -4921,7 +4988,7 @@ $('branch-command').addEventListener('input',invalidateBranchPreview);
 $('branch-example').addEventListener('click',()=>{
   if(commandBusy) return;
   if(rainFrame){cancelAnimationFrame(rainFrame);refreshRain();}
-  const text=msg('branchExample');
+  const text=commandText('branchExample');
   $('branch-command').value=text;
   const result=parseBranch();
   if(result.error==='branchSource'||result.error==='branchRain'){

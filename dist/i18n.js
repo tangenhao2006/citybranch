@@ -235,6 +235,17 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      branchTitle:'إنشاء سيناريو ثالث', branchHint:'عاين أمرًا موقّتًا بالإنجليزية أو الصينية. يحتفظ السيناريو C بإعدادات مصدره ويعمل على الساعة نفسها.',
+      branchTry:'جرّب مثال توقف المطر', branchPreview:'معاينة الأمر', branchApply:'إنشاء C', branchRemove:'إزالة C', branchJump:'انتقل إلى وقت إرسال الحافلات',
+      branchSetup:'يبدأ السيناريو B الآن بالمطر الذي يتوقف بعد 5 دقائق. عاين السيناريو C أدناه.', branchEmpty:'أدخل أمرًا أو جرّب مثال توقف المطر.',
+      branchSyntax:'جرّب الأمر بالإنجليزية: «From A, add 2 shuttles after 10 minutes».', branchSource:'شغّل السيناريو B أولًا أو اختر A مصدرًا.',
+      branchRain:'لم يُجدول توقف المطر في السيناريو المصدر. حدّد وقتًا بالدقائق أو أضف موعدًا لتوقف المطر.',
+      branchRange:'أدخل عددًا موجبًا من الحافلات بحيث لا يتجاوز المجموع 30.', branchStop:'اختر المحطة المركزية أو البوابة الشرقية أو الشمالية.',
+      branchTime:'حدّد دقيقة كاملة بين 0 و119.', branchPlan:'سيُنشأ C من {source}. في {time} (بعد {elapsed}{trigger}) تُرسل {n} حافلة إضافية إلى {stop}.',
+      branchTrigger:'، عند توقف المطر', branchSaved:'يعمل C انطلاقًا من {source}. في {time} تُرسل {n} حافلة إضافية إلى {stop}.', branchFrom:'فرع من {source}',
+      branchPending:'من المقرر إرسال {n} حافلة إضافية إلى {stop} في {time}.', branchActive:'أُرسلت {n} حافلة إضافية إلى {stop}.',
+      branchReset:'تغيّر السيناريو A أو B أو المطر عند البداية. عاين C مجددًا باستخدام الإعدادات المحدّثة.',
+      branchMetric:'تعمل السيناريوهات A وB وC على ساعة محاكاة واحدة.',
       tourLaunch:"شغّل العرض السياحي", tourKicker:"عرض إرشادي · A / B / C", tourTitle:"ماذا لو هطلت أمطار غزيرة قبل الإغلاق؟", tourReplay:"أعد العرض من الافتتاح", tourCompare:"انتقل إلى المقارنة", tourChapters:"مراحل العرض", tourOpen:"الافتتاح", tourDispatch:"حافلات إضافية", tourStorm:"بدء المطر", tourClose:"الإغلاق", tourPeak:"ذروة الطابور", tourMetric:"في هذه اللحظة", tourA:"عادي", tourB:"مطر غزير", tourC:"مطر + حافلات", tourEntry:"طابور الدخول", tourInside:"داخل الموقع", tourShuttle:"طابور الحافلات", tourAt:"الوقت نفسه في كل المسارات: {time}", tourSetup:"يتبع {n} زائر جدول الزيارات نفسه. يبدأ المطر الغزير في B عند {storm}؛ ويحافظ C على المطر ويرسل {buses} حافلات إضافية عند {dispatch}.", tourCommand:"أمر C بالإنجليزية: «From B, at minute {minute}, add two shuttles to the central hub».", tourIntro:"يصل الزوار تدريجياً. وتعدّ المقاييس الثلاثة مجموعات مختلفة.", tourDeploy:"تبدأ الحافلات الإضافية رحلاتها قبل الإغلاق.", tourDownpour:"يبطئ المطر التنقل لكنه لا يغيّر جدول الزيارات في هذا العرض.", tourClosing:"يغادر الزوار المتبقون على شكل موجة عند الإغلاق.", tourResult:"عند ذروة B ({time}) ينتظر {a} في A و{b} في B و{c} في C. تقلّل الحافلات الإضافية الطابور بمقدار {saved} شخصاً في تلك اللحظة دون تغيير الزيارات.",
       profileAttraction:'معلم سياحي', profileAttractionNote:'معلم افتراضي على الواجهة البحرية لتورونتو. يصل الزوار تدريجياً، ويُضبط الدخول، وتختلف مدة الزيارة، وتزداد المغادرة قرب الإغلاق.', attractionCityHint:'يستخدم هذا السيناريو خريطة خاصة بتورونتو.', attractionVisitors:'الزوار', attractionInput:'الوصول المحاكى إلى المدخل', attractionChartHint:'يمثل كل عمود الوصول خلال خمس دقائق، لا الدخول أو المغادرة.', attractionScenario:'يفتح {site} في {time}. يصل {n} زائر تدريجياً.', attractionLive:'وصل {arrived} · داخل الموقع {inside} · ينتظر {waiting} · غادر {departed} · لم يدخل {rejected} · يغلق في {time}', attractionStats:'دخل {admitted} · ذروة الوجود {peak} · غادر وقت الإغلاق {closing} · لم يدخل {rejected}',
       incidentPanel:"الحوادث المرورية", incidentPanelHint:"حدد وقت حادث أو إغلاق طريق أو مخرج", incidentKind:"النوع", incidentCrash:"حادث مروري", incidentRoad:"طريق مغلق", incidentExit:"مخرج مغلق", incidentNone:"إزالة الحادث", incidentTarget:"أقرب محطة أو مخرج", incidentStart:"البدء بعد (دقيقة)", incidentLength:"المدة (دقيقة؛ ٠ حتى النهاية)", incidentApply:"طبّق على B", incidentNoneNote:"يزيل الحادث فقط من B.", incidentExitNote:"من لم يغادر بعد يستخدم مخرجًا آخر، ويحتفظ الباقون بمسارهم.", incidentLocalLink:"مقطع مفترض قرب {stop}", incidentRoadNote:"المقطع المغلق: {road}. تنحرف الحافلات أو تنتظر، وتبقى ممرات المشاة مفتوحة.", incidentWindow:"{start} إلى {end}", incidentUntilEnd:"نهاية المحاكاة", incidentRerouted:"غيّر {n} شخصًا المخرج", incidentDetours:"دورات حافلات غيّرت المسار: {n}", incidentInvalid:"أدخل دقائق صحيحة ضمن ساعتين.", incidentEventOnly:"تخص المخارج الفعاليات. في ساعة الذروة استخدم إغلاق طريق.", replayTitle:"إعادة عرض الازدحام", replayHint:"انتقل إلى ذروة للمقارنة بين السيناريوهين في اللحظة نفسها.", replayPeak:"ذروة {side}: {n} عند {time}", replayClear:"{time}: لا طوابير", replayQueue:"{time}: ينتظر {total} · {stop}، {queue} · {next}", replayLastStop:"آخر صعود في {side}: {stop} عند {time}", shareLabel:"شارك المحاكاة", shareCopyManually:"انسخ الرابط", shareCopied:"نُسخ الرابط. يتضمن إعدادات A/B وليس النص الذي كتبته.", shareReady:"انسخ الرابط أدناه.", shareInvalid:"لا يتضمن الرابط محاكاة صالحة.", shareRestored:"استُعيدت إعدادات A/B من الرابط.",
@@ -246,7 +257,7 @@ const CityI18n = (() => {
       viewMode:"عرض الخريطة", cameraTools:"كاميرا ثلاثية الأبعاد", cameraLeft:"تدوير إلى اليسار", cameraRight:"تدوير إلى اليمين", cameraIn:"تكبير", cameraOut:"تصغير", cameraReset:"إعادة ضبط الكاميرا", cameraGuide:"اسحب للتدوير، واستخدم إصبعين أو عجلة الفأرة للتكبير. تشترك الخريطتان في زاوية العرض.", cameraFallback:"العرض ثلاثي الأبعاد غير متاح هنا. تستمر المحاكاة في وضع 2.5D.", canvas3D:"خريطة مدينة ثلاثية الأبعاد قابلة للدوران: {name}",
       rainIntensity:"المطر عند البداية", rainDry:"بلا مطر", rainHeavy:"أمطار غزيرة", rainLight:"أمطار خفيفة", rainRegular:"أمطار", rainHint:"حرّك المؤشر لضبط المطر عند بداية السيناريوهين. تبقى تغيّرات الطقس المجدولة سارية.", rainTry:"جرّب أمرًا موقّتًا", rainFromText:"اتّبع النص", rainExample:"بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة", weatherSchedule:"جرّب «بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة». يجب أن تكون التغيّرات خلال أول ساعتين.", rainOffset:"+{time}",
       city:'المدينة', cityNote:'حي واحد لكل مدينة · تغيير المدينة يعيد ضبط المقارنة', citySource:'مرجع الموقع والنقل',
-      venueName:'{site} · تورونتو', metres:'{n} م', metreRange:'{min}–{max} م', kilometres:'{n} كم', routeDetails:'المخصصون: {people} · المشي: {walk} · مسار الحافلة: {loop}',
+      venueName:'{site} · تورونتو', metres:'{n} م', metreRange:'{range} م', kilometres:'{n} كم', routeDetails:'المخصصون: {people} · المشي: {walk} · مسار الحافلة: {loop}',
       title:'حاكِ مدينة بجملة واحدة', punctuation:'.', subtitle:'صِف حدثًا، وغيّر شرطًا واحدًا، وشاهد كيف تتغير حركة المدينة نفسها.',
       lab:'مختبر محاكاة المدن', eyebrow:'محاكي السيناريوهات الحضرية', language:'اللغة', rules:'قواعد النموذج',
       inputs:'السيناريو والتعديل', scenario:'حدّد السيناريو', scenarioTag:'السيناريو', intervention:'غيّر أحد الشروط', interventionTag:'ماذا لو',
@@ -282,9 +293,22 @@ const CityI18n = (() => {
     }
   };
   const names = {en:'English',zh:'简体中文',fr:'Français',es:'Español',ru:'Русский',ar:'العربية'};
-  function message(language, key, values = {}) {
-    return (locales[language][key] ?? locales.en[key]).replace(/\{(\w+)\}/g, (_,name) => String(values[name] ?? ''));
+  function isolate(language, value) {
+    const text=String(value ?? '');
+    if(language!=='ar'||!text) return text;
+    // Neutral and numeric values (such as 3 / 2 / 1) have a fixed LTR order.
+    const rightToLeft=/^[^\p{L}]*\p{Script=Arabic}/u.test(text);
+    return (rightToLeft?'\u2067':'\u2066')+text+'\u2069';
   }
-  return {locales,names,message};
+  function format(template, values, transform=String) {
+    return template.replace(/\{(\w+)\}/g, (_,name) => transform(values[name] ?? ''));
+  }
+  function message(language, key, values = {}) {
+    return format(locales[language][key] ?? locales.en[key],values);
+  }
+  function display(language, key, values = {}) {
+    return format(locales[language][key] ?? locales.en[key],values,value=>isolate(language,value));
+  }
+  return {locales,names,message,display,isolate};
 })();
 if (typeof module !== 'undefined') module.exports=CityI18n;

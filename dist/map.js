@@ -27,7 +27,7 @@ class CityMap {
     this.drawLandscape();
     this.pins.forEach((pin,i)=>{
       const [x,y]=this.project(...this.venue.stopPoints[i],10);
-      pin.style.left=x+'px'; pin.style.top=y+'px';
+      pin.style.setProperty('--pin-x',x+'px'); pin.style.top=y+'px';
     });
     return true;
   }
