@@ -54,9 +54,14 @@ def source(url, ttl=600):
     return cached(url, (ttl, int(time.time()) // ttl))
 
 
-def rows(archive, name):
+def rows(archive, name, *, column=None, values=None):
     with archive.open(name + ".txt") as file:
-        yield from csv.DictReader(io.TextIOWrapper(file, encoding="utf-8-sig", newline=""))
+        reader = csv.reader(io.TextIOWrapper(file, encoding="utf-8-sig", newline=""))
+        header = next(reader, [])
+        index = header.index(column) if column is not None else None
+        for row in reader:
+            if row and (index is None or (len(row) > index and row[index] in values)):
+                yield dict(zip(header, row))
 
 
 def feed_date(value):
@@ -75,7 +80,7 @@ def parse_gtfs(body, day, start, end, station_names=("Exhibition GO",), route_ty
     def station_key(value):
         return "".join(char for char in unicodedata.normalize("NFKD", value.casefold()) if char.isalnum())
 
-    with zipfile.ZipFile(io.BytesIO(body)) as archive:
+    with zipfile.ZipFile(io.BytesIO(body) if isinstance(body, bytes) else body) as archive:
         members = set(archive.namelist())
         info = next(rows(archive, "feed_info"), {}) if "feed_info.txt" in members else {}
         calendar = list(rows(archive, "calendar")) if "calendar.txt" in members else []
@@ -111,9 +116,7 @@ def parse_gtfs(body, day, start, end, station_names=("Exhibition GO",), route_ty
         for key, services in active.items():
             for service in services:
                 offsets.setdefault(service, []).append((dates[key] - day).days * 86400)
-        rail = {row["route_id"]: row for row in rows(archive, "routes") if row["route_type"] in route_types}
-        trips = {r["trip_id"]: r for r in rows(archive, "trips")
-                 if r["service_id"] in offsets and r["route_id"] in rail}
+        rail = {row["route_id"] for row in rows(archive, "routes") if row["route_type"] in route_types}
         stops = {r["stop_id"]: r for r in rows(archive, "stops")}
         names = {station_key(name) for name in station_names}
         stations = {key for key, r in stops.items()
@@ -121,10 +124,20 @@ def parse_gtfs(body, day, start, end, station_names=("Exhibition GO",), route_ty
         if not stations:
             raise ValueError("The selected station is missing from the feed")
         platforms = stations | {key for key, r in stops.items() if r.get("parent_station") in stations}
-        times = {}
-        for row in rows(archive, "stop_times"):
-            if row["trip_id"] in trips:
-                times.setdefault(row["trip_id"], []).append(row)
+        day_offsets = [(value - day).days * 86400 for value in dates.values()]
+        boarding = {}
+        for row in rows(archive, "stop_times", column="stop_id", values=platforms):
+            if row.get("pickup_type", "") in ("", "0") and row["departure_time"]:
+                at = seconds(row["departure_time"])
+                if any(start * 60 <= at + offset < end * 60 for offset in day_offsets):
+                    boarding.setdefault(row["trip_id"], []).append(row)
+        trips = {r["trip_id"]: r for r in rows(archive, "trips", column="trip_id", values=boarding)
+                 if r["service_id"] in offsets and r["route_id"] in rail}
+        times = {trip: boarding[trip] for trip in trips}
+        if times:
+            for row in rows(archive, "stop_times", column="trip_id", values=times):
+                if row["stop_id"] not in platforms:
+                    times[row["trip_id"]].append(row)
         for trip, entries in times.items():
             entries.sort(key=lambda row: int(row["stop_sequence"]))
             for index, row in enumerate(entries[:-1]):

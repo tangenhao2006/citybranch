@@ -5,12 +5,13 @@ from functools import lru_cache
 import math
 import time
 import json
-from subprocess import SubprocessError
+from subprocess import SubprocessError, run
+from tempfile import TemporaryFile
 from threading import Lock
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from future_toronto import HORIZON, download, iso, now, parse_gtfs, protect, source
+from future_toronto import HORIZON, iso, now, parse_gtfs, protect, source
 
 # Keep these venue coordinates in step with scripts/build_weather.py.
 CITIES = {
@@ -78,22 +79,36 @@ def get_forecast(city, begin, zone):
 
 @lru_cache(maxsize=1)
 def paris_feed(bucket):
-    return now().isoformat(timespec="seconds"), download(GTFS["paris"][0], limit=190_000_000, timeout=42)
+    feed = TemporaryFile()
+    try:
+        run(["curl", "-fLsS", "--max-time", "42", "--max-filesize", "190000000", GTFS["paris"][0]],
+            stdout=feed, check=True)
+        feed.seek(0)
+        return now().isoformat(timespec="seconds"), feed
+    except (OSError, SubprocessError):
+        feed.close()
+        raise
 
 
 @lru_cache(maxsize=36)
 def station_window(city, day, start, end, bucket):
     url, names, route_types, stops = GTFS[city]
     if city == "paris":
-        with paris_feed_lock:
-            fetched, body = paris_feed(bucket)
+        fetched, body = paris_feed(bucket)
     else:
         fetched, body = source(url, 3600)
-    return {**parse_gtfs(body, day, start, end, names, route_types, stops), "fetched": fetched}
+    schedule = parse_gtfs(body, day, start, end, names, route_types, stops)
+    return {**schedule, "fetched": fetched}
 
 
 def get_gtfs(city, day, start, end):
-    return station_window(city, day, start, end, int(time.time()) // 3600)
+    bucket = int(time.time()) // 3600
+    if city == "paris":
+        # Serialize access to the shared archive and reuse any window cached
+        # while a duplicate request was waiting.
+        with paris_feed_lock:
+            return station_window(city, day, start, end, bucket)
+    return station_window(city, day, start, end, bucket)
 
 def get_london(day, start, end):
     departures = []

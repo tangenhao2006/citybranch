@@ -1,4 +1,5 @@
 import io
+import tempfile
 import unittest
 import zipfile
 from datetime import date, datetime
@@ -30,6 +31,12 @@ def gtfs():
 
 
 class FutureTorontoTests(unittest.TestCase):
+    def test_gtfs_can_read_a_disk_backed_archive(self):
+        with tempfile.TemporaryFile() as feed:
+            feed.write(gtfs())
+            schedule = parse_gtfs(feed, date(2026, 12, 5), 23*60, 25*60)
+        self.assertEqual([item["minute"] for item in schedule["departures"]], [1435, 1450])
+
     def test_gtfs_midnight_exceptions_directions_and_boarding(self):
         service = parse_gtfs(gtfs(), date(2026, 12, 5), 23*60, 25*60)
         self.assertEqual(service["status"], "ok")
