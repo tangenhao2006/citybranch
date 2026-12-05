@@ -56,13 +56,11 @@ let time = 0;
 let playing = false;
 let lastTick = 0;
 let frameRequest = 0;
-let llmEnabled = false;
 let feedback={prefix:variant?'B':'A'};
 let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
 let stressSelection=null, stressReport=null, stressMessage=null;
 let demoActive=false,commandBusy=false;
 let pendingCommand=null, appliedCommand=null;
-let attractionStory=null,tourPlayback=false,tourStart=null;
 let numbers = new Intl.NumberFormat(language);
 const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
 let percentages=percentFormat(language);
@@ -451,9 +449,9 @@ function renderDemoStory() {
   $('demo-times').textContent=clock(config.start+baseline.lastBoard)+'  →  '+clock(config.start+candidate.last);
 }
 function exitDemo() {
-  if(!demoActive&&!attractionStory)return;
-  demoActive=false;attractionStory=null;tourPlayback=false;tourStart=null;
-  renderDemoStory();renderAttractionStory();
+  if(!demoActive)return;
+  demoActive=false;
+  renderDemoStory();
   try{
     if(location.protocol!=='file:'){
       const url=new URL(location.href);
@@ -470,7 +468,7 @@ function setCommandBusy(active){
   $('branch-example').disabled=active;
   $('branch-form').querySelector('button').disabled=active;
   $('branch-apply').disabled=active;
-  for(const id of ['demo-play','attraction-demo-play','twin-open','history-open','rain-intensity','rain-example','incident-apply','weather-command'])
+  for(const id of ['demo-play','history-open','rain-intensity','rain-example','incident-apply','weather-command'])
     $(id).disabled=active;
   $('rain-follow').disabled=active||rainOverride===null;
   $('weather-form').querySelector('[type=submit]').disabled=active;
@@ -515,82 +513,6 @@ async function startLondonDemo() {
     exitDemo();
     feedback={error:'parseFailed',sourceLanguage:language};renderFeedback();
   } finally{setCommandBusy(false);}
-}
-
-function tourStops(story) {
-  return {open:0,dispatch:story.dispatchAt,storm:story.stormAt,close:story.closeAt,peak:story.peak.time};
-}
-function renderAttractionStory(relabel=false) {
-  const panel=$('attraction-story');
-  panel.hidden=!attractionStory;
-  if(!attractionStory)return;
-  const {runs,peak,report,stormAt,dispatchAt,closeAt}=attractionStory;
-  const t=Math.floor(time), n=v=>numbers.format(v), moment=offset=>clock(config.start+offset);
-  const phase=t>=peak.time?'peak':t>=closeAt?'close':t>=stormAt?'storm':t>=dispatchAt?'dispatch':'open';
-  if(relabel || !$('tour-data').children.length){
-    $('tour-setup').textContent=msg('tourSetup',{n:n(config.people),storm:moment(stormAt),dispatch:moment(dispatchAt),
-      buses:n(runs[2].config.reinforcement.count)});
-    $('tour-command').textContent=msg('tourCommand',{minute:n(dispatchAt/60)});
-    const stops=tourStops(attractionStory);
-    $('tour-chapters').querySelectorAll('button').forEach(btn=>{
-      btn.textContent=msg(btn.dataset.copy)+' · '+moment(stops[btn.dataset.tour]).slice(0,btn.dataset.tour==='peak'?8:5);
-    });
-    $('tour-data').replaceChildren(...['tourEntry','tourInside','tourShuttle'].map(key=>{
-      const tr=document.createElement('tr'),label=document.createElement('th');
-      label.scope='row';label.textContent=msg(key);tr.append(label);
-      for(let i=0;i<3;i++)tr.append(document.createElement('td'));
-      return tr;
-    }));
-  }
-  const set=(element,txt)=>{if(element.textContent!==txt)element.textContent=txt;};
-  set($('tour-clock'),msg('tourAt',{time:moment(t)}));
-  const data=CityAttractionDemo.measure(runs,t);
-  ['waiting','inside','shuttle'].forEach((key,j)=>data.forEach((v,i)=>set($('tour-data').children[j].cells[i+1],n(v[key]))));
-  $('tour-chapters').querySelectorAll('button').forEach(btn=>{
-    const value=String(phase===btn.dataset.tour);
-    if(btn.getAttribute('aria-current')!==value)btn.setAttribute('aria-current',value);
-  });
-  const [a,b,c]=report.map(row=>row.shuttle);
-  set($('tour-takeaway'),msg({open:'tourIntro',dispatch:'tourDeploy',storm:'tourDownpour',close:'tourClosing',peak:'tourResult'}[phase],{
-    time:moment(peak.time),a:n(a),b:n(b),c:n(c),saved:n(b-c)
-  }));
-}
-function seekTour(point){
-  if(!attractionStory)return;
-  tourPlayback=false;tourStart=null;
-  time=tourStops(attractionStory)[point];setPlaying(false);
-}
-function replayTour(){
-  if(!attractionStory)return;
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){seekTour('peak');return;}
-  time=0;tourPlayback=true;tourStart=null;setPlaying(true);
-}
-function startAttractionDemo({view='2d',navigate=true}={}){
-  if(commandBusy)return;
-  const story=CityAttractionDemo.create();
-  if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
-  const previous=venue;
-  setPlaying(false);
-  exitDemo();clearAdvisor();invalidateShare();
-  clearFork();branchMessage=null;
-  attractionStory=story;city='toronto';venue=story.venue;people=story.people;
-  [baseline,variant,fork]=story.runs;
-  scenarioSource=config=baseline.config;comparisonSource=variant.config;forkFrom='B';
-  rainOverride=null;selected=null;time=0;replayFocus=1;feedback={prefix:'A'};
-  mapMode=view;mapFallback=false;Object.assign(camera,CityMap3D.viewDefault);
-  $('scenario').value=profileSample('attraction',language,venue,scenarioSource);
-  $('intervention').value='';
-  $('branch-command').value='';
-  transport.speed.value='240';
-  localizePage(language,previous);rebuild();renderFeedback();
-  if(navigate && location.protocol!=='file:'){
-    const url=new URL(location.href);
-    url.hash='';url.searchParams.set('demo','attraction-abc');
-    url.searchParams.set('city',city);url.searchParams.set('view',view);
-    history.replaceState(null,'',url);
-  }
-  $('attraction-story').scrollIntoView({block:'start',behavior:'auto'});
-  replayTour();
 }
 
 const incidentKindKey=incident=>({crash:'incidentCrash',road:'incidentRoad',exit:'incidentExit'}[incident.type]);
@@ -732,11 +654,11 @@ function renderRainControl() {
   $('rain-schedule').textContent=lines.join(language==='ar'?'\n':' | ');
 }
 function renderFeedback() {
-  const {error, prefix, parsed, detail, sourceLanguage}=feedback;
+  const {error, prefix, detail, sourceLanguage}=feedback;
   const current=prefix==='B' && variant ? variant.config : config;
   $('feedback').textContent=error
     ? (language===sourceLanguage && detail ? detail : msg(error))
-    : isolate(prefix)+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
+    : isolate(prefix)+' / '+configSummary(current);
   $('feedback').classList.toggle('error',Boolean(error));
   renderAppliedCommand();
 }
@@ -852,7 +774,6 @@ function rebuild() {
   renderBranch();
   renderCommandReview();
   renderAppliedCommand();
-  renderAttractionStory(true);
   render();
 }
 function endTime() {
@@ -944,7 +865,6 @@ function render() {
   transport.play.setAttribute('aria-label',msg(playing?'pause':finished?'replay':'play'));
   $('run-status').textContent=msg(finished?'finished':playing?'running':t?'paused':'ready');
   $('live-dot').classList.toggle('active',playing);
-  renderAttractionStory();
   renderMapConditions(t);
   for(const card of cards){
     const frame=card.run.frames[Math.min(card.run.duration,t)];
@@ -1058,12 +978,6 @@ function renderMetrics() {
 function tick(now) {
   frameRequest=0;
   if(!playing) return;
-  if(tourPlayback && attractionStory){
-    if(tourStart===null)tourStart=now;
-    time=CityAttractionDemo.playhead(attractionStory,now-tourStart);
-    if(time>=attractionStory.peak.time){seekTour('peak');return;}
-    render();frameRequest=requestAnimationFrame(tick);return;
-  }
   if(lastTick) time=Math.min(endTime(),time+Math.min(now-lastTick,100)*Number(transport.speed.value)/1000);
   lastTick=now;
   if(time>=endTime()) setPlaying(false);
@@ -1071,7 +985,6 @@ function tick(now) {
 }
 function setPlaying(active) {
   playing=active;
-  if(!active){tourPlayback=false;tourStart=null;}
   lastTick=0;
   if(frameRequest) cancelAnimationFrame(frameRequest);
   frameRequest=playing?requestAnimationFrame(tick):0;
@@ -1096,26 +1009,6 @@ async function parseInput(text,kind,base) {
   let next;
   if((schedule||railTiming||incidentCommand) && !/[\p{L}\p{N}]/u.test(rest)){
     next={...base,fleet:[...base.fleet]};
-  } else if(llmEnabled){
-    const response=await fetch('/api/parse',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:rest,kind,base,language}),
-      signal:AbortSignal.timeout(16000)
-    });
-    const payload=await response.json();
-    if(!response.ok) {
-      const error=new CityEngine.InputError('parseFailed');
-      if(payload.code==='unsupported' && typeof payload.error==='string') error.detail=payload.error;
-      throw error;
-    }
-    next=payload.config;
-    if(base.rainPlan && CityRain.initial(base)===CityRain.initial(next)) next.rainPlan=base.rainPlan;
-    if(base.railReopensAt!==undefined && next.metro===base.metro) next.railReopensAt=base.railReopensAt;
-    if(base.profile){
-      next.profile=base.profile;
-      for(const key of ['arrivalMinutes','dwellMinutes','closingMinutes','entryRate'])
-        if(base[key]!==undefined) next[key]=base[key];
-    }
-    if(base.incident) next.incident=base.incident;
   } else {
     try{
       next=CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(rest,venue),language),kind,base);
@@ -1274,11 +1167,11 @@ async function executeCommand(kind,input,approved=null){
     if(previous!==venue)localizePage(language,previous);
     rebuild();
     setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
-    feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
+    feedback={prefix:isScenario?'A':'B'};
     renderFeedback();
   }catch(error){
     const type=error.code==='advisorMixed'?'advisorUnsupported':error.code;
-    const code=error instanceof CityEngine.InputError||['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type)?type:error.name==='TimeoutError'?'timeout':'parseFailed';
+    const code=error instanceof CityEngine.InputError||['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type)?type:'parseFailed';
     if(code.startsWith('advisor')){$('advisor').open=true;}
     feedback={error:code,detail:error.detail,sourceLanguage:language};renderFeedback();
   }finally{
@@ -1328,7 +1221,7 @@ $('reset').addEventListener('click',()=>{time=0;setPlaying(false);});
 transport.timeline.addEventListener('input',()=>{
   time=Number(transport.timeline.value);setPlaying(false);
 });
-transport.speed.addEventListener('change',()=>{tourPlayback=false;tourStart=null;lastTick=0;});
+transport.speed.addEventListener('change',()=>{lastTick=0;});
 $('rain-intensity').addEventListener('input',event=>{
   invalidateShare();
   rainOverride=Number(event.target.value)/100;
@@ -1384,11 +1277,8 @@ $('arrival-minutes').addEventListener('keydown',event=>{
   if(event.key==='Enter'){event.preventDefault();applyArrivalWindow();}
 });
 $('profile-apply').addEventListener('click',applyArrivalWindow);
-for(const id of ['more-demos','advanced-tools']){
-  const menu=$(id);
-  menu.addEventListener('toggle',()=>{
-    if(menu.open)$(id==='more-demos'?'advanced-tools':'more-demos').open=false;
-  });
+{
+  const menu=$('advanced-tools');
   menu.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&menu.open){
       event.preventDefault();menu.open=false;menu.querySelector('summary').focus();
@@ -1396,13 +1286,9 @@ for(const id of ['more-demos','advanced-tools']){
   });
 }
 $('demo-play').addEventListener('click',()=>{
-  $('more-demos').open=false;$('advanced-tools').open=false;
+  $('advanced-tools').open=false;
   startLondonDemo();
 });
-$('attraction-demo-play').addEventListener('click',()=>startAttractionDemo());
-$('tour-replay').addEventListener('click',replayTour);
-$('tour-compare').addEventListener('click',()=>seekTour('peak'));
-$('tour-chapters').querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>seekTour(btn.dataset.tour)));
 $('advisor-rule-example').addEventListener('click',()=>{
   $('intervention').value=commandText('advisorRuleExample');
   $('intervention').focus();
@@ -1468,10 +1354,6 @@ $('incident-apply').addEventListener('click',applyIncident);
 $('share-copy').addEventListener('click',copyShare);
 $('model').addEventListener('click',()=>$('model-dialog').showModal());
 new ResizeObserver(()=>render()).observe(mapRegion);
-if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
-  fetch('/api/status').then(response=>response.ok?response.json():null)
-    .then(status=>{llmEnabled=status?.llm===true;}).catch(()=>{});
-}
 const closeAt=config=>(config.closingMinutes??CityAttraction.defaults.closingMinutes)*60;
 const stopName=index=>msg(CityEngine.stations[index].id);
 function dispatchText(cfg,add,t){
@@ -1605,12 +1487,9 @@ if(snapshot){
 } else {
   const demo=new URLSearchParams(location.search).get('demo');
   if(demo==='london')startLondonDemo();
-  else if(demo==='attraction-abc')startAttractionDemo({
-    view:new URLSearchParams(location.search).get('view')==='3d'?'3d':'2d',navigate:false
-  });
 }
 
-if(!snapshot && !attractionStory && scenarioSource.profile==='attraction'){
+if(!snapshot && scenarioSource.profile==='attraction'){
   transport.speed.value='240';
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true);
 }

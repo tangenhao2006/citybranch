@@ -160,16 +160,7 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 @media(min-width:1040px){.maps.compare.triple{grid-template-columns:repeat(3,minmax(0,1fr))}.triple .map-viewport{aspect-ratio:1.2}.triple .queue{padding-inline:6px}}
 @media(min-width:571px) and (max-width:1039px){.triple .map-card.fork{grid-column:1/-1}.triple .map-card.fork .map-viewport{aspect-ratio:2.4}}
 
-/* Guided attraction comparison, shared clock and compact on narrow screens. */
-.tour-story{padding:15px;margin:12px 0;border:1px solid #577b91;border-radius:12px;background:linear-gradient(150deg,#192c41,#101923 75%);scroll-margin-top:8px}
-.tour-story[hidden]{display:none}
-.tour-head,.tour-chapters,.tour-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.tour-head{justify-content:space-between}
-.tour-head h2{font-size:20px;margin:3px 0}
-.tour-story p{margin:7px 0;font-size:13px;line-height:1.5;color:#c9d6e5}
-#tour-command{color:#dacfef}
-.tour-chapters{margin:10px 0}
-.tour-chapters button[aria-current=true]{border-color:var(--accent);color:var(--accent)}
+/* Compact comparison tables (historical batch results). */
 .tour-table{width:100%;border-spacing:0;border:1px solid #324456;border-radius:8px;background:#0c1521;table-layout:fixed;text-align:center}
 .tour-table caption{color:#c2dbed;font:600 12px/1.5 ui-monospace,monospace;padding:0 0 5px}
 .tour-table :is(th,td){padding:6px 4px;border-block-end:1px solid #243447;overflow-wrap:anywhere}
@@ -180,39 +171,9 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 .tour-table thead th:last-child,.tour-table tbody td:last-child{color:#e5d7ff}
 .tour-table td{font:700 15px ui-monospace,monospace}
 .tour-table tr:last-child{background:#253042}
-#tour-takeaway{border-inline-start:3px solid #91d5cb;padding-inline-start:10px;margin:10px 0 0;color:#ddf0ef;min-height:2.2em}
-@media(max-width:570px){.tour-story{padding:10px}.tour-head h2{font-size:18px}.tour-table thead span{display:block;margin:0}.tour-chapters button{font-size:12px;padding:5px 7px}}
+@media(max-width:570px){.tour-table thead span{display:block;margin:0}}
 
-/* Two districts share one rail station and one dispatch pool. */
-.twin-panel[hidden],#city-sandbox[hidden]{display:none}
-.twin-panel{max-width:1060px;margin:0 auto;padding:26px 0 36px}
-.twin-hero,.twin-toolbar,.twin-branches,.twin-player,.twin-plan{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
-.twin-hero,.twin-toolbar{justify-content:space-between}
-.twin-hero h1{font-size:clamp(31px,5.5vw,55px);letter-spacing:-.05em;margin:9px 0}
-.twin-hero p{max-width:68ch;margin:0 0 8px;color:var(--muted)}
-.twin-hero .eyebrow{color:var(--accent)}
-.twin-plan{margin:14px 0;padding:13px;background:#14222f;border:1px solid #334b61;border-radius:11px;align-items:end}
-.twin-plan label{display:grid;gap:5px;flex:1 0 120px;font-size:12px;color:#d2e0ec}
-.twin-plan input{width:100%;padding:7px;background:#0a1520;color:var(--ink);border:1px solid #406179;border-radius:6px}
-#twin-error{color:#ffa99e;font-size:13px}
-.twin-toolbar button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
-.twin-map{margin:10px 0 7px;border:1px solid #3a5367;border-radius:12px;overflow:hidden;background:#142936}
-.twin-map svg{display:block;width:100%;height:auto;max-height:440px}
-.twin-svg-labels{font:700 15px system-ui;fill:#eaf6ff;paint-order:stroke;stroke:#183340;stroke-width:3px;stroke-linejoin:round}
-.twin-map figcaption{padding:7px 10px;color:#c2deed;background:#142230;font-size:13px}
-.twin-player input{flex:1;min-width:90px;accent-color:var(--accent)}
-.twin-player output{font:700 14px ui-monospace,monospace;color:#c6e6fa}
-.twin-rain-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:12px 0}
-.twin-rain-cards li{border:1px solid #3c5970;border-radius:9px;background:#142331;padding:9px;font-size:13px;color:#cee1ee}
-.twin-rain-cards strong{display:block;color:#f8e8be;margin-top:5px;font:700 16px ui-monospace,monospace}
-.twin-results{padding:10px 0 0}
-.twin-results h2{font-size:18px}
-.twin-note,#twin-explain{font-size:13px;line-height:1.6;color:#b4ccd9}
-#twin-explain{padding-inline-start:12px;border-inline-start:3px solid var(--accent);color:#e2f4f0}
-@media(max-width:570px){
-  .twin-panel{padding-top:17px}.twin-plan label{flex-basis:40%}.twin-map svg{min-height:150px}
-  .twin-rain-cards li{font-size:11px;padding:6px}.twin-results .tour-table :is(td,th):first-child{width:43%}
-}
+#city-sandbox[hidden]{display:none}
 
 /* Fixed historical inputs, visible provenance, and repeatable comparison. */
 .hist-panel{margin:13px 0 19px;padding:14px;border:1px solid #4a697e;border-radius:12px;background:#132230;scroll-margin-top:8px;color:#e1eef7}

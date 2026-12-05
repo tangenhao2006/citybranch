@@ -171,7 +171,8 @@ def main():
     if os.environ.get("CHROMIUM_PATH"):
         binaries["executable_path"] = os.environ["CHROMIUM_PATH"]
     entry = os.environ.get("CITYBRANCH_ENTRYPOINT")
-    entrypoints = [entry] if entry else ("dist/index.html", "CityBranch.html")
+    # CityBranch.html is a build output (python3 scripts/build_offline.py); test it when present.
+    entrypoints = [entry] if entry else [path for path in ("dist/index.html", "CityBranch.html") if Path(path).exists()]
     failures = []
     expect.set_options(timeout=2000)
     with sync_playwright() as playwright:
