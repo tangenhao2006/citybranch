@@ -49,7 +49,7 @@ const CityI18n = (() => {
       waiting:'Attendees are waiting for the next shuttle.', stranded:'Attendees are waiting and there is no shuttle assigned to this stop.',
       cleared:'The queue has cleared.', walking:'Nobody is waiting yet. Attendees may still be walking.',
       inspector:'{station} · {buses} shuttles × {seats} seats · {soon}. {detail}',
-      summary:'{people} · {weather} · {metro} · Shuttles {fleet} ({stops})', llm:'LLM parsed',
+      summary:'{people} · {weather} · {metro} · Shuttles {fleet} ({stops})',
       last:'Last shuttle boarding', first:'First stop to clear', peak:'Peak total queue', transported:'Shuttle passengers',
       incomplete:'Incomplete', noPassengers:'No shuttle riders', noClear:'No stop cleared', same:'Same finish time',
       earlier:'{time} earlier', later:'{time} later', fewer:'{n} fewer people', more:'{n} more people',
@@ -59,8 +59,7 @@ const CityI18n = (() => {
       insufficient:'The source stop does not have that many shuttles.',
       badScenario:'Describe an event departure, such as 600 people, rain, and a closed subway.',
       badIntervention:'Describe a supported change. Try adding shuttles or reopening the subway.',
-      empty:'Enter a sentence.', sameOrigin:'Both branches share attendance and departure time. Edit those in the scenario.',
-      timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
+      empty:'Enter a sentence.', sameOrigin:'Both branches share attendance and departure time. Edit those in the scenario.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
       commandAnswer:"填写时间", commandContinue:"继续", commandPartial:"仅运行支持的条件", commandEdit:"修改指令", commandUnsupported:"以下条件暂不支持", commandKept:"尚未应用任何条件。你可以修改指令，或选择只运行支持的部分。", commandNothing:"尚未应用任何条件。请修改指令后再试。", commandAnswerInvalid:"请输入具体时间，例如 20 分钟或 22:20。", commandApplied:"已应用到 {side}：{changes}", commandFleet:"{stop} {delta} 辆", commandWeatherAt:"{time} {phase}", commandRainNow:"开场{phase}", commandSeats:"每辆车 {n} 个座位", commandStart:"{time} 开始", commandNoChange:"条件与基准相同", railWhen:"地铁晚多久恢复？", rainWhen:"雨势什么时候变化？", relativeTo:"这个条件应该从什么时间算起？",
@@ -109,7 +108,7 @@ const CityI18n = (() => {
       waiting:'观众正等待下一班接驳车。', stranded:'队伍正在积压，本站没有接驳车。',
       cleared:'本站队伍已清空。', walking:'目前没有排队，观众可能仍在步行途中。',
       inspector:'{station} · {buses} 辆车 × {seats} 座 · {soon}。{detail}',
-      summary:'{people} · {weather} · {metro} · 接驳车 {fleet} 辆（{stops}）', llm:'LLM 已解析',
+      summary:'{people} · {weather} · {metro} · 接驳车 {fleet} 辆（{stops}）',
       last:'最后一位观众上车', first:'最先清空的站点', peak:'全城排队峰值', transported:'接驳车运送人数',
       incomplete:'未完成', noPassengers:'无接驳乘客', noClear:'未清空', same:'两组同时完成',
       earlier:'提前 {time}', later:'延后 {time}', fewer:'减少 {n} 人', more:'增加 {n} 人',
@@ -119,8 +118,7 @@ const CityI18n = (() => {
       insufficient:'调走的车辆超过了原站点的可用车数。',
       badScenario:'请输入一个散场场景，例如 600 人、下雨、地铁关闭。',
       badIntervention:'未识别到可模拟的调整。试试增加接驳车或恢复地铁。',
-      empty:'请输入一句话。', sameOrigin:'两条分支使用相同人数和散场时间。请在场景输入框修改这两个条件。',
-      timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
+      empty:'请输入一句话。', sameOrigin:'两条分支使用相同人数和散场时间。请在场景输入框修改这两个条件。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
       branchTitle:"Créer une troisième chronologie", branchHint:"Prévisualisez un ajout de navettes programmé, dans n’importe laquelle des six langues. C garde les réglages de sa source et suit la même horloge.", branchTry:"Essayer l’exemple de fin de pluie", branchExample:"Depuis B, ajouter deux navettes après l’arrêt de la pluie", branchSetup:"B commence maintenant avec une pluie qui s’arrête après 5 minutes. Prévisualisez C ci-dessous.", branchPreview:"Prévisualiser la commande", branchApply:"Créer C", branchRemove:"Retirer C", branchJump:"Aller à l’envoi", branchEmpty:"Saisissez une commande ou essayez l’exemple de fin de pluie.", branchSyntax:"Essayez « Depuis A, ajouter 2 navettes dans 10 minutes » ou « Depuis B, ajouter 2 navettes après l’arrêt de la pluie ».", branchSource:"Lancez d’abord B, ou choisissez A comme source.", branchRain:"Cette source ne prévoit pas de passage de la pluie au temps sec. Programmez-en un, ou indiquez une heure en minutes.", branchRange:"Choisissez un nombre de bus positif qui garde la flotte à 30 ou moins.", branchStop:"Choisissez le pôle central, la porte est ou la porte nord.", branchTime:"Choisissez une minute entière entre 0 et 119.", branchPlan:"Source {source} → C · {time} (+{elapsed}{trigger}) · envoi de {n} navettes supplémentaires à {stop}. Tous les autres réglages restent identiques.", branchTrigger:" ; fin de la pluie", branchSaved:"C part de {source}. {time} · {stop} +{n} navettes.", branchFrom:"Dérivé de {source}", branchPending:"{stop} +{n} prévu à {time}", branchActive:"{stop} +{n} envoyées", branchReset:"A/B ou la pluie initiale ont changé. Prévisualisez à nouveau C depuis la source mise à jour.", branchMetric:"A, B et C suivent la même horloge simulée.", branchShareCopied:"Lien copié. Il contient les réglages du scénario, pas vos instructions saisies.", branchShareRestored:"Réglages du scénario partagé restaurés.",
@@ -168,7 +166,7 @@ const CityI18n = (() => {
       waiting:'Le public attend la prochaine navette.', stranded:'Le public attend et aucune navette ne dessert cet arrêt.',
       cleared:'La file est résorbée.', walking:'La file est vide. Des participants peuvent encore être en chemin.',
       inspector:'{station} · {buses} navettes × {seats} places · {soon}. {detail}',
-      summary:'{people} · {weather} · {metro} · Navettes {fleet} ({stops})', llm:'Analysé par le LLM',
+      summary:'{people} · {weather} · {metro} · Navettes {fleet} ({stops})',
       last:'Dernier embarquement', first:'Premier arrêt désengorgé', peak:'Pic des files cumulées', transported:'Passagers des navettes',
       incomplete:'Incomplet', noPassengers:'Aucun passager', noClear:'Aucune file résorbée', same:'Même heure de fin',
       earlier:'{time} plus tôt', later:'{time} plus tard', fewer:'{n} pers. en moins', more:'{n} pers. en plus',
@@ -178,8 +176,7 @@ const CityI18n = (() => {
       insufficient:'L’arrêt de départ ne dispose pas d’autant de navettes.',
       badScenario:'Décrivez la fin d’un événement, par exemple 600 personnes, de la pluie et un métro fermé.',
       badIntervention:'Essayez un changement reconnu, comme ajouter des navettes ou rouvrir le métro.',
-      empty:'Saisissez une phrase.', sameOrigin:'Les deux scénarios partagent l’effectif et l’heure de départ. Modifiez-les dans le scénario initial.',
-      timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
+      empty:'Saisissez une phrase.', sameOrigin:'Les deux scénarios partagent l’effectif et l’heure de départ. Modifiez-les dans le scénario initial.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
       branchTitle:"Crear una tercera línea temporal", branchHint:"Previsualiza un cambio de lanzaderas programado en cualquiera de los seis idiomas. C conserva los ajustes de su origen y usa el mismo reloj.", branchTry:"Probar el ejemplo de fin de lluvia", branchExample:"Desde B, añadir dos lanzaderas cuando pare la lluvia", branchSetup:"B empieza ahora con lluvia que para a los 5 minutos. Previsualiza C abajo.", branchPreview:"Previsualizar orden", branchApply:"Crear C", branchRemove:"Quitar C", branchJump:"Ir al envío", branchEmpty:"Escribe una orden o prueba el ejemplo de fin de lluvia.", branchSyntax:"Prueba «Desde A, añadir 2 lanzaderas en 10 minutos» o «Desde B, añadir 2 lanzaderas cuando pare la lluvia».", branchSource:"Ejecuta B primero o elige A como origen.", branchRain:"Este origen no tiene un paso programado de lluvia a seco. Programa uno o indica un tiempo en minutos.", branchRange:"Elige un número positivo de autobuses que mantenga la flota en 30 o menos.", branchStop:"Elige la parada central, la puerta este o la puerta norte.", branchTime:"Elige un minuto entero entre 0 y 119.", branchPlan:"Origen {source} → C · {time} (+{elapsed}{trigger}) · enviar {n} lanzaderas extra a {stop}. El resto de ajustes no cambia.", branchTrigger:"; para la lluvia", branchSaved:"C parte de {source}. {time} · {stop} +{n} lanzaderas.", branchFrom:"Derivado de {source}", branchPending:"{stop} +{n} previsto a las {time}", branchActive:"{stop} +{n} enviadas", branchReset:"Cambiaron A/B o la lluvia inicial. Previsualiza C de nuevo desde el origen actualizado.", branchMetric:"A, B y C usan el mismo reloj simulado.", branchShareCopied:"Enlace copiado. Contiene los ajustes del escenario, no tus instrucciones escritas.", branchShareRestored:"Ajustes del escenario compartido restaurados.",
@@ -227,7 +224,7 @@ const CityI18n = (() => {
       waiting:'Los asistentes esperan el próximo autobús.', stranded:'Hay gente esperando y ningún autobús asignado a esta parada.',
       cleared:'La cola ya se ha vaciado.', walking:'Aún no hay nadie en la cola. Puede haber asistentes de camino.',
       inspector:'{station} · {buses} autobuses × {seats} asientos · {soon}. {detail}',
-      summary:'{people} · {weather} · {metro} · Autobuses {fleet} ({stops})', llm:'Analizado por el LLM',
+      summary:'{people} · {weather} · {metro} · Autobuses {fleet} ({stops})',
       last:'Último embarque', first:'Primera parada en vaciarse', peak:'Pico de las colas', transported:'Pasajeros transportados',
       incomplete:'Incompleto', noPassengers:'Sin pasajeros', noClear:'Ninguna cola vacía', same:'Misma hora de finalización',
       earlier:'{time} antes', later:'{time} después', fewer:'{n} pers. menos', more:'{n} pers. más',
@@ -237,8 +234,7 @@ const CityI18n = (() => {
       insufficient:'La parada de origen no dispone de tantos autobuses.',
       badScenario:'Describe la salida de un evento, por ejemplo 600 personas, lluvia y el metro cerrado.',
       badIntervention:'Prueba un cambio válido, como añadir autobuses o reabrir el metro.',
-      empty:'Introduce una frase.', sameOrigin:'Ambos escenarios comparten asistencia y hora de salida. Modifícalas en el escenario original.',
-      timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
+      empty:'Introduce una frase.', sameOrigin:'Ambos escenarios comparten asistencia y hora de salida. Modifícalas en el escenario original.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
       branchTitle:"Создать третью ветку", branchHint:"Опишите одно добавление автобусов по времени на любом из шести языков. C сохраняет настройки источника и идёт по тем же часам.", branchTry:"Пример: после дождя", branchExample:"Из B добавить два автобуса после окончания дождя", branchSetup:"Теперь B начинается с дождя, который прекращается через 5 минут. Проверьте C ниже.", branchPreview:"Проверить команду", branchApply:"Создать C", branchRemove:"Удалить C", branchJump:"К моменту отправки", branchEmpty:"Введите команду или попробуйте пример с окончанием дождя.", branchSyntax:"Попробуйте «Из A добавить 2 автобуса через 10 минут» или «Из B добавить 2 автобуса после окончания дождя».", branchSource:"Сначала запустите B или выберите источником A.", branchRain:"В этом источнике нет запланированного окончания дождя. Добавьте его или укажите время в минутах.", branchRange:"Укажите положительное число автобусов, чтобы всего было не больше 30.", branchStop:"Выберите центральную остановку, Восточные или Северные ворота.", branchTime:"Укажите целую минуту от 0 до 119.", branchPlan:"Источник {source} → C · {time} (+{elapsed}{trigger}) · дополнительно автобусов: {n} → {stop}. Остальные настройки не меняются.", branchTrigger:"; дождь закончился", branchSaved:"C идёт от {source}. {time} · {stop} +{n} автобусов.", branchFrom:"Ветка от {source}", branchPending:"{stop} +{n} в {time}", branchActive:"{stop} +{n} отправлено", branchReset:"A/B или начальный дождь изменились. Проверьте C заново от обновлённого источника.", branchMetric:"A, B и C идут по одним смоделированным часам.", branchShareCopied:"Ссылка скопирована. В ней настройки сценария, а не введённые вами команды.", branchShareRestored:"Настройки общего сценария восстановлены.",
@@ -286,7 +282,7 @@ const CityI18n = (() => {
       waiting:'Посетители ждут следующий автобус.', stranded:'Люди ждут, но к этой остановке не назначены автобусы.',
       cleared:'Очередь рассосалась.', walking:'В очереди пока никого нет. Люди могут быть ещё в пути.',
       inspector:'{station} · Автобусы: {buses} × {seats} мест · {soon}. {detail}',
-      summary:'{people} · {weather} · {metro} · Автобусы {fleet} ({stops})', llm:'Обработано LLM',
+      summary:'{people} · {weather} · {metro} · Автобусы {fleet} ({stops})',
       last:'Последняя посадка', first:'Первая остановка без очереди', peak:'Пиковая очередь', transported:'Перевезено пассажиров',
       incomplete:'Не завершено', noPassengers:'Нет пассажиров', noClear:'Очереди не рассосались', same:'Одинаковое время',
       earlier:'на {time} раньше', later:'на {time} позже', fewer:'на {n} чел. меньше', more:'на {n} чел. больше',
@@ -296,8 +292,7 @@ const CityI18n = (() => {
       insufficient:'На исходной остановке нет столько автобусов.',
       badScenario:'Опишите окончание мероприятия, например 600 человек, дождь и закрытое метро.',
       badIntervention:'Укажите допустимое изменение, например добавьте автобусы или откройте метро.',
-      empty:'Введите фразу.', sameOrigin:'Число посетителей и время отправления совпадают в обоих сценариях. Измените их в исходном сценарии.',
-      timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
+      empty:'Введите фразу.', sameOrigin:'Число посетителей и время отправления совпадают в обоих сценариях. Измените их в исходном сценарии.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
       branchExample:"من B، أضف حافلتين بعد توقف المطر", branchShareCopied:"تم نسخ الرابط. يحتوي على إعدادات السيناريو، لا على التعليمات التي كتبتها.", branchShareRestored:"تمت استعادة إعدادات السيناريو المشترك.",
@@ -356,7 +351,7 @@ const CityI18n = (() => {
       waiting:'ينتظر الحضور الحافلة التالية.', stranded:'هناك أشخاص ينتظرون ولم تُخصص حافلة لهذه المحطة.',
       cleared:'انتهى الانتظار في هذه المحطة.', walking:'لا أحد في الطابور بعد. قد يكون بعض الحضور في الطريق.',
       inspector:'{station} · {buses} حافلة × {seats} مقعد · {soon}. {detail}',
-      summary:'{people} · {weather} · {metro} · الحافلات {fleet} ({stops})', llm:'حُللت بالنموذج اللغوي',
+      summary:'{people} · {weather} · {metro} · الحافلات {fleet} ({stops})',
       last:'وقت صعود آخر راكب', first:'أول محطة ينتهي فيها الانتظار', peak:'ذروة أعداد المنتظرين', transported:'ركاب الحافلات',
       incomplete:'لم يكتمل', noPassengers:'لا ركاب للحافلات', noClear:'لم تُفرغ الطوابير', same:'نفس وقت الانتهاء',
       earlier:'أبكر بـ {time}', later:'متأخر بـ {time}', fewer:'أقل بـ {n} شخص', more:'أكثر بـ {n} شخص',
@@ -366,8 +361,7 @@ const CityI18n = (() => {
       insufficient:'لا تتوفر حافلات كافية في المحطة الأصلية.',
       badScenario:'صِف مغادرة فعالية، مثل ٦٠٠ شخص ومطر وإغلاق المترو.',
       badIntervention:'جرّب تغييرًا معتمدًا مثل إضافة حافلات أو إعادة فتح المترو.',
-      empty:'أدخل جملة.', sameOrigin:'يشترك السيناريوهان في عدد الحضور ووقت المغادرة. عدّلهما في السيناريو الأصلي.',
-      timeout:'انتهت مهلة التحليل. حاول مرة أخرى.', parseFailed:'تعذر تحليل الجملة. حاول مرة أخرى.'
+      empty:'أدخل جملة.', sameOrigin:'يشترك السيناريوهان في عدد الحضور ووقت المغادرة. عدّلهما في السيناريو الأصلي.', parseFailed:'تعذر تحليل الجملة. حاول مرة أخرى.'
     }
   };
   const names = {en:'English',zh:'简体中文',fr:'Français',es:'Español',ru:'Русский',ar:'العربية'};

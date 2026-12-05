@@ -56,7 +56,6 @@ let time = 0;
 let playing = false;
 let lastTick = 0;
 let frameRequest = 0;
-let llmEnabled = false;
 let feedback={prefix:variant?'B':'A'};
 let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
 let stressSelection=null, stressReport=null, stressMessage=null;
@@ -732,11 +731,11 @@ function renderRainControl() {
   $('rain-schedule').textContent=lines.join(language==='ar'?'\n':' | ');
 }
 function renderFeedback() {
-  const {error, prefix, parsed, detail, sourceLanguage}=feedback;
+  const {error, prefix, detail, sourceLanguage}=feedback;
   const current=prefix==='B' && variant ? variant.config : config;
   $('feedback').textContent=error
     ? (language===sourceLanguage && detail ? detail : msg(error))
-    : isolate(prefix)+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
+    : isolate(prefix)+' / '+configSummary(current);
   $('feedback').classList.toggle('error',Boolean(error));
   renderAppliedCommand();
 }
@@ -1096,26 +1095,6 @@ async function parseInput(text,kind,base) {
   let next;
   if((schedule||railTiming||incidentCommand) && !/[\p{L}\p{N}]/u.test(rest)){
     next={...base,fleet:[...base.fleet]};
-  } else if(llmEnabled){
-    const response=await fetch('/api/parse',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:rest,kind,base,language}),
-      signal:AbortSignal.timeout(16000)
-    });
-    const payload=await response.json();
-    if(!response.ok) {
-      const error=new CityEngine.InputError('parseFailed');
-      if(payload.code==='unsupported' && typeof payload.error==='string') error.detail=payload.error;
-      throw error;
-    }
-    next=payload.config;
-    if(base.rainPlan && CityRain.initial(base)===CityRain.initial(next)) next.rainPlan=base.rainPlan;
-    if(base.railReopensAt!==undefined && next.metro===base.metro) next.railReopensAt=base.railReopensAt;
-    if(base.profile){
-      next.profile=base.profile;
-      for(const key of ['arrivalMinutes','dwellMinutes','closingMinutes','entryRate'])
-        if(base[key]!==undefined) next[key]=base[key];
-    }
-    if(base.incident) next.incident=base.incident;
   } else {
     try{
       next=CityEngine.parse(CityLocaleInput.normalize(CityLocaleInput.replaceRailName(rest,venue),language),kind,base);
@@ -1274,11 +1253,11 @@ async function executeCommand(kind,input,approved=null){
     if(previous!==venue)localizePage(language,previous);
     rebuild();
     setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
-    feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
+    feedback={prefix:isScenario?'A':'B'};
     renderFeedback();
   }catch(error){
     const type=error.code==='advisorMixed'?'advisorUnsupported':error.code;
-    const code=error instanceof CityEngine.InputError||['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type)?type:error.name==='TimeoutError'?'timeout':'parseFailed';
+    const code=error instanceof CityEngine.InputError||['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type)?type:'parseFailed';
     if(code.startsWith('advisor')){$('advisor').open=true;}
     feedback={error:code,detail:error.detail,sourceLanguage:language};renderFeedback();
   }finally{
@@ -1468,10 +1447,6 @@ $('incident-apply').addEventListener('click',applyIncident);
 $('share-copy').addEventListener('click',copyShare);
 $('model').addEventListener('click',()=>$('model-dialog').showModal());
 new ResizeObserver(()=>render()).observe(mapRegion);
-if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
-  fetch('/api/status').then(response=>response.ok?response.json():null)
-    .then(status=>{llmEnabled=status?.llm===true;}).catch(()=>{});
-}
 const closeAt=config=>(config.closingMinutes??CityAttraction.defaults.closingMinutes)*60;
 const stopName=index=>msg(CityEngine.stations[index].id);
 function dispatchText(cfg,add,t){
