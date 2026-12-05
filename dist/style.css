@@ -263,3 +263,18 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   max-inline-size:min(8.5rem,48%);white-space:normal;line-height:1.3;text-align:center
 }
 :root[lang="ar"] .map-pin strong{white-space:nowrap}
+
+.stress-panel{margin-block-start:12px;padding-block-start:11px;border-block-start:1px solid #36485e}
+.stress-panel [hidden],.stress-panel[hidden]{display:none}
+.stress-panel h3{font-size:16px;margin:0 0 5px}
+.stress-panel p{margin:5px 0;color:#bac9dc;font-size:13px;line-height:1.5}
+.stress-form{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;margin:10px 0}
+.stress-form select{width:100%;min-width:0;padding:7px;background:#0b121b;color:var(--ink);border:1px solid #53657a;border-radius:6px}
+.stress-summary{display:flex;gap:7px;flex-wrap:wrap;margin-block-start:9px}
+.stress-summary p{padding:6px 8px;background:#253446;border-radius:6px;color:var(--ink)}
+.stress-table-scroll{overflow-x:auto;margin-block-start:8px}
+.stress-table{inline-size:100%;border-collapse:collapse;min-inline-size:27rem;font-size:13px;text-align:start}
+.stress-table :is(th,td){padding:7px 9px;border-block-end:1px solid #324258;text-align:start;vertical-align:top}
+.stress-table small{display:block;margin-block-start:2px;color:#b2c2d7;font-size:12px;font-weight:400}
+.stress-table thead{background:#233247}
+@media(max-width:760px){.stress-form{grid-template-columns:auto minmax(0,1fr)}.stress-form button{grid-column:2;justify-self:start}}

@@ -59,6 +59,7 @@ let frameRequest = 0;
 let llmEnabled = false;
 let feedback={prefix:variant?'B':'A'};
 let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
+let stressSelection=null, stressReport=null, stressMessage=null;
 let demoActive=false,commandBusy=false;
 let attractionStory=null,tourPlayback=false,tourStart=null;
 let numbers = new Intl.NumberFormat(language);
@@ -207,6 +208,7 @@ function clearAdvisor(stale=false) {
   if(!advisorReport && !advisorProgress && !advisorStale) return;
   advisorEpoch++;
   advisorReport=null;advisorProgress=null;advisorStale=stale;
+  stressSelection=null;stressReport=null;stressMessage=null;
   renderAdvisor();
 }
 function advisorMargin(base,best,objective) {
@@ -263,7 +265,72 @@ function candidateDistribution(candidate) {
     [msg('advisorAdd',{stop:msg(stop.id),n:numbers.format(candidate.add[i])})]:[]);
   return adds.length?joinNames(adds):msg('advisorKeep');
 }
+function renderStress() {
+  const panel=$('stress-panel');
+  panel.hidden=venue.id!=='london';
+  if(panel.hidden) return;
+  const candidates=advisorReport?.failure ? [] : advisorReport?.ranked ?? [];
+  const ready=candidates.length>=2;
+  $('stress-empty').hidden=ready;
+  $('stress-form').hidden=!ready;
+  $('stress-results').hidden=!ready||!stressReport;
+  const status=$('stress-status');
+  status.hidden=!ready||!stressMessage;
+  status.textContent=stressMessage?msg(stressMessage):'';
+  if(!ready) return;
+  if(!stressSelection){
+    const sameFleetSize=candidates.findIndex((item,index)=>index>0 && item.added===candidates[0].added);
+    stressSelection=[0,Math.max(1,sameFleetSize)];
+  }
+  for(const [i,id] of ['stress-a','stress-b'].entries()){
+    const select=$(id);
+    select.replaceChildren(...candidates.map((candidate,index)=>new Option(msg('stressCandidate',{
+      rank:numbers.format(index+1),plan:candidateDistribution(candidate)
+    }),String(index))));
+    select.value=String(stressSelection[i]);
+  }
+  if(!stressReport) return;
+
+  const {wins,incomplete,worstDelay,worstCase,rows}=stressReport;
+  const slowest=side=>worstDelay[side]===null?'—':duration(worstDelay[side])+
+    (worstCase[side]?' ('+msg(worstCase[side])+')':'');
+  const measures=[
+    ['stressWins',{a:numbers.format(wins.A),b:numbers.format(wins.B),ties:numbers.format(wins.tie)}],
+    ['stressWorst',{a:slowest('A'),b:slowest('B')}],
+    ['stressIncomplete',{a:numbers.format(incomplete.A),b:numbers.format(incomplete.B)}]
+  ];
+  $('stress-summary').replaceChildren(...measures.map(([key,values])=>{
+    const label=document.createElement('p');
+    label.textContent=msg(key,values);
+    return label;
+  }));
+
+  const boardingTime=outcome=>outcome.remaining ? msg('incomplete') :
+    outcome.last===null ? msg('noPassengers') : clock(config.start+outcome.last);
+  $('stress-rows').replaceChildren(...rows.map(({condition,people,a,b,winner,delta})=>{
+    const row=document.createElement('tr'),label=document.createElement('th');
+    label.scope='row';
+    label.textContent=msg(condition.id);
+    const demand=document.createElement('small');
+    demand.textContent=countLabel(people);
+    label.append(demand);row.append(label);
+    for(const outcome of [a,b]){
+      const cell=row.insertCell(),time=document.createElement('bdi'),remaining=document.createElement('small');
+      time.textContent=boardingTime(outcome);
+      remaining.textContent=msg('stressUnboarded',{n:numbers.format(outcome.remaining)});
+      cell.append(time,remaining);
+    }
+    const decision=row.insertCell(),gap=document.createElement('small');
+    decision.textContent=msg(winner==='tie'?'stressTie':'stressWinner',{side:winner});
+    gap.textContent=delta===null?msg('stressNoGap') : delta===0 ? msg('same') :
+      msg('stressGap',{side:delta>0?'B':'A',time:duration(Math.abs(delta))});
+    decision.append(gap);
+    return row;
+  }));
+}
+
 function renderAdvisor() {
+  renderStress();
   const status=$('advisor-status'),options=$('advisor-options');
   const focusIndex=document.activeElement?.dataset?.advisorIndex;
   status.hidden=!advisorReport&&!advisorProgress&&!advisorStale;
@@ -747,6 +814,7 @@ function rebuild() {
   mapRegion.classList.toggle('compare',Boolean(variant||fork));
   mapRegion.classList.toggle('triple',Boolean(variant&&fork));
   syncViewControls();
+  renderStress();
   try {
     for(const [run,index] of activeRuns()) cards.push(createCard(run,index));
   } catch(error) {
@@ -1283,6 +1351,28 @@ $('branch-jump').addEventListener('click',()=>{
   time=fork.config.reinforcement.at;
   setPlaying(false);
   $('workspace').scrollIntoView({block:'start',behavior:'auto'});
+});
+
+for(const [i,id] of ['stress-a','stress-b'].entries()){
+  $(id).addEventListener('change',event=>{
+    stressSelection[i]=Number(event.target.value);
+    stressReport=null;stressMessage=null;
+    renderStress();
+  });
+}
+$('stress-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(venue.id!=='london'||!advisorReport||!stressSelection||commandBusy)return;
+  const [a,b]=stressSelection;
+  const plans=[advisorReport.ranked[a],advisorReport.ranked[b]];
+  if(!plans.every(Boolean))return;
+  stressReport=null;
+  stressMessage=a===b?'stressDistinct':config.people>CityStress.maxPeople?'stressLimit':null;
+  if(!stressMessage){
+    stressReport=CityStress.run(config,venue,plans);
+    stressMessage='stressDone';
+  }
+  renderStress();
 });
 
 localizePage(language);

@@ -65,6 +65,16 @@ You can write constraints in English or Simplified Chinese. For example, **“Ad
 
 In the Wembley demo, adding both buses at North Gate reduces final boarding from 22:48:07 to 22:26:35. The advisor evaluates all ten allocations within the two-bus budget to arrive at that outcome. These are modeled results, not operating recommendations.
 
+### Wembley dispatch stress test
+
+Open the [Wembley demo](https://tangenhao2006.github.io/citybranch/dist/?demo=london) and find **Wembley dispatch stress test** below the advisor's candidates. Select two candidates, then choose **Run six cases**. The default selection uses an alternative with the same number of added buses when one is available. Running the table comparison leaves the maps and playback position intact.
+
+The stress cases use a fixed 35-minute post-match departure and retain the current audience count, start time and shuttle seat capacity. For the reference case, heavy rain starts at +15 minutes and lasts 10 minutes. Starting and subsequent rain intensity is 50%, and rail reopens at +20 minutes. The five variations add 20% more people, move the storm to +5 minutes, delay rail reopening to +30 minutes, combine additional demand with the early storm, and combine all three changes. These are hypothetical conditions. Both plans in each case use one shared seeded crowd. The only difference within a pair is the fleet allocation.
+
+A case first ranks plans by fewer unboarded shuttle passengers. If both serve all their riders, the earlier final shuttle boarding wins. Equal incomplete outcomes tie. Time gaps and the worst boarding delay use only cases with two valid boarding completion times.
+
+For the default 600-person example and two-bus budget, the default candidates are A with both extras at North Gate and B with one at East Gate and one at North Gate. A wins five cases. B wins the combined case, finishing 1 minute 19 seconds ahead. B's largest delay is 48 seconds in the early-storm cases. In this example every shuttle rider boards.
+
 ## Geography and assumptions
 
 Each map is a hand-built, approximate metric graph inspired by the venue district below. The renderer and simulation share the same graph: shorter walks affect stop selection, and each shuttle circuit's length affects return time.
