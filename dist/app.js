@@ -35,7 +35,7 @@ if(snapshot){city=snapshot.city;mapMode=snapshot.view;}
 let scenarioSource=snapshot?.a??CityEngine.defaults;
 if(!snapshot && new URLSearchParams(location.search).get('demo')==='attraction')
   scenarioSource={...CityEngine.defaults,...CityScenarios.inputs('attraction')};
-const siteFor=(profile,cityId)=>profile==='attraction'?CityVenues.attractions.toronto:CityVenues.all[cityId];
+const siteFor=(profile,cityId)=>profile==='attraction'?CityVenues.attractions[cityId]:CityVenues.all[cityId];
 let venue=siteFor(scenarioSource.profile,city);
 let comparisonSource=snapshot?.b??null;
 let rainOverride=null;
@@ -164,14 +164,14 @@ function localizePage(previousLanguage,previousVenue=venue) {
     option.textContent=CityVenues.name(site.id,language);
     return option;
   }));
-  $('city').value=venue.synthetic?'toronto':city;
-  $('city').disabled=commandBusy||Boolean(venue.synthetic);
+  $('city').value=city;
+  $('city').disabled=commandBusy;
   $('profile').replaceChildren(...[null,...Object.keys(CityScenarios.profiles)].map(id=>{
     const option=document.createElement('option');
     option.value=id||'';option.textContent=msg(profileKey(id));return option;
   }));
   $('profile').value=scenarioSource.profile||'';
-  const site=context(venue).site, cityName=CityVenues.name(venue.synthetic?'toronto':city,language);
+  const site=context(venue).site, cityName=CityVenues.name(city,language);
   $('city').closest('.venue-select').querySelector('.venue-note').dataset.copy=venue.synthetic?'attractionCityHint':'cityNote';
   $('venue-name').textContent=language==='zh' ? cityName+' · '+site : isolate(site)+' · '+cityName;
   const source=$('venue-source');
@@ -265,10 +265,9 @@ function candidateDistribution(candidate) {
     [msg('advisorAdd',{stop:msg(stop.id),n:numbers.format(candidate.add[i])})]:[]);
   return adds.length?joinNames(adds):msg('advisorKeep');
 }
+const usesWembleyDemo=()=>demoActive&&venue.id==='london'&&!config.profile;
 function renderStress() {
-  const panel=$('stress-panel');
-  panel.hidden=venue.id!=='london';
-  if(panel.hidden) return;
+  $('stress-setup').textContent=msg(usesWembleyDemo()?'stressWembleySetup':'stressSetup');
   const candidates=advisorReport?.failure ? [] : advisorReport?.ranked ?? [];
   const ready=candidates.length>=2;
   $('stress-empty').hidden=ready;
@@ -307,13 +306,22 @@ function renderStress() {
 
   const boardingTime=outcome=>outcome.remaining ? msg('incomplete') :
     outcome.last===null ? msg('noPassengers') : clock(config.start+outcome.last);
-  $('stress-rows').replaceChildren(...rows.map(({condition,people,a,b,winner,delta})=>{
+  $('stress-rows').replaceChildren(...rows.map(({condition,people,capped,capacity,railReopensAt,a,b,winner,delta})=>{
     const row=document.createElement('tr'),label=document.createElement('th');
     label.scope='row';
     label.textContent=msg(condition.id);
     const demand=document.createElement('small');
-    demand.textContent=countLabel(people);
-    label.append(demand);row.append(label);
+    demand.textContent=countLabel(people)+(capped?' · '+msg('stressDemandCap'):'');
+    label.append(demand);
+    if(condition.service){
+      const detail=document.createElement('small');
+      detail.textContent=condition.service==='seats'
+        ? msg('stressSeatsDetail',{n:numbers.format(capacity)})
+        : railReopensAt===undefined ? msg('stressRailClosed')
+        : msg('stressRailDetail',{time:clock(config.start+railReopensAt)});
+      label.append(detail);
+    }
+    row.append(label);
     for(const outcome of [a,b]){
       const cell=row.insertCell(),time=document.createElement('bdi'),remaining=document.createElement('small');
       time.textContent=boardingTime(outcome);
@@ -458,7 +466,7 @@ function setCommandBusy(active){
   commandBusy=active;
   document.querySelectorAll('.command button').forEach(button=>button.disabled=active);
   $('language').disabled=active;
-  $('city').disabled=active||venue.synthetic;
+  $('city').disabled=active;
   $('branch-example').disabled=active;
   $('branch-form').querySelector('button').disabled=active;
   $('branch-apply').disabled=active;
@@ -1362,15 +1370,20 @@ for(const [i,id] of ['stress-a','stress-b'].entries()){
 }
 $('stress-form').addEventListener('submit',event=>{
   event.preventDefault();
-  if(venue.id!=='london'||!advisorReport||!stressSelection||commandBusy)return;
+  if(!advisorReport||!stressSelection||commandBusy)return;
   const [a,b]=stressSelection;
   const plans=[advisorReport.ranked[a],advisorReport.ranked[b]];
   if(!plans.every(Boolean))return;
   stressReport=null;
-  stressMessage=a===b?'stressDistinct':config.people>CityStress.maxPeople?'stressLimit':null;
+  stressMessage=a===b?'stressDistinct':null;
   if(!stressMessage){
-    stressReport=CityStress.run(config,venue,plans);
-    stressMessage='stressDone';
+    try {
+      stressReport=CityStress.run(config,venue,plans,{wembleyDemo:usesWembleyDemo()});
+      stressMessage='stressDone';
+    } catch(error) {
+      if(!(error instanceof RangeError)&&!(error instanceof CityEngine.InputError)) throw error;
+      stressMessage='stressInvalid';
+    }
   }
   renderStress();
 });

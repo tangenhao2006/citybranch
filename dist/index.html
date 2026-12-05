@@ -4,9 +4,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=wembley-stress-1">
+<link rel="stylesheet" href="./style.css?v=all-city-stress-1">
 <script defer src="./venue.js?v=20261203-15"></script>
-<script defer src="./venues.js?v=20261203-15"></script>
+<script defer src="./venues.js?v=all-city-stress-1"></script>
 <script defer src="./rain.js?v=20261203-15"></script>
 <script defer src="./rain-input.js?v=20261203-15"></script>
 <script defer src="./attraction.js?v=20261203-15"></script>
@@ -19,12 +19,12 @@
 <script defer src="./branch.js?v=20261203-15"></script>
 <script defer src="./attraction-demo.js?v=20261203-15"></script>
 <script defer src="./advisor.js?v=20261203-15"></script>
-<script defer src="./stress.js?v=wembley-stress-1"></script>
-<script defer src="./i18n.js?v=wembley-stress-1"></script>
+<script defer src="./stress.js?v=all-city-stress-1"></script>
+<script defer src="./i18n.js?v=all-city-stress-1"></script>
 <script defer src="./locale-input.js?v=20261203-15"></script>
 <script defer src="./map.js?v=rtl-fix-1"></script>
 <script defer src="./map3d.js?v=rtl-fix-1"></script>
-<script defer src="./app.js?v=wembley-stress-1"></script>
+<script defer src="./app.js?v=all-city-stress-1"></script>
 <script defer src="./rain-behavior.js?v=20261203-15"></script>
 <script defer src="./twin-model.js?v=20261203-15"></script>
 <script defer src="./twin-ui.js?v=20261203-15"></script>
@@ -164,9 +164,9 @@
   <p id="advisor-understood" class="advisor-understood" hidden></p>
   <p id="advisor-status" role="status" aria-live="polite" hidden></p>
   <div id="advisor-options"></div>
-  <section id="stress-panel" class="stress-panel" aria-labelledby="stress-title" hidden>
+  <section id="stress-panel" class="stress-panel" aria-labelledby="stress-title">
     <h3 id="stress-title" data-copy="stressTitle"></h3>
-    <p data-copy="stressSetup"></p>
+    <p id="stress-setup"></p>
     <p id="stress-empty" data-copy="stressNeedPlans"></p>
     <form id="stress-form" class="stress-form" hidden>
       <label for="stress-a" data-copy="stressPlanA"></label>

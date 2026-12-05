@@ -98,7 +98,6 @@ const CityVenues = (() => {
       attractionDwell:[nodes.gallery,nodes.court,nodes.grove]
     });
   }
-  const attractions=Object.freeze({toronto:waterfrontAttraction()});
   const all={
     toronto,
     beijing:stadium('beijing','National Stadium (Bird’s Nest)','国家体育场（鸟巢）','Olympic Sports Center',
@@ -176,6 +175,23 @@ const CityVenues = (() => {
         parks:[[-350,148,139,88],[-207,-207,105,62],[167,104,106,71]],accent:'#c19e7d'
       })
   };
+  function visitorDistrict(site) {
+    const approaches=site.exits.map(exit=>site.nodes[exit]);
+    const mix=(from,to,weight)=>from.map((value,i)=>value+(to[i]-value)*weight);
+    const entrance=mix(approaches[1],site.stopPoints[0],.36);
+    return {
+      ...site,id:site.id+'-attraction',synthetic:true,
+      siteName:'Modeled visitor district near '+site.siteName,
+      siteZh:site.siteZh+'周边景区（模拟）',
+      attractionEntrance:entrance,attractionApproaches:approaches,
+      attractionDwell:approaches.map(point=>mix(site.stage,point,.65)),
+      landmarks:[...site.landmarks,
+        {name:'Visitor entrance (model)',center:entrance,size:[32,22],height:10,kind:'gate'}]
+    };
+  }
+  const attractions=Object.freeze(Object.fromEntries(Object.entries(all).map(([id,site])=>
+    [id,id==='toronto'?waterfrontAttraction():visitorDistrict(site)])));
+
   return {all,name,attractions};
 })();
 if (typeof module !== 'undefined') module.exports=CityVenues;
