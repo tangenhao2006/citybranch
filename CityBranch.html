@@ -470,7 +470,7 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
     <span class="demo-caption" id="demo-caption" data-copy="demoCaption"></span>
   </div>
   <div class="homepage-options">
-    <button type="button" id="future-open" class="ghost" data-future="launch">Toronto future events</button>
+    <button type="button" id="future-open" class="ghost" data-future="launch">Future events</button>
     <details class="launch-menu" id="more-demos">
       <summary data-copy="moreDemos"></summary>
       <div class="launch-options">
@@ -778,17 +778,18 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 </div>
 <section id="future-panel" hidden aria-labelledby="future-title">
   <header class="future-hero">
-    <div><p>Exhibition Place · Toronto</p><h1 id="future-title" tabindex="-1" data-future="title"></h1></div>
+    <div><p id="future-venue-heading"></p><h1 id="future-title" tabindex="-1" data-future="title"></h1></div>
     <button type="button" id="future-back" class="ghost" data-future="back"></button>
   </header>
   <div class="future-workspace">
     <form id="future-form" class="future-form">
       <div class="future-fields">
+        <label class="future-full"><span data-future="cityField"></span><select id="future-city"></select></label>
         <label class="future-full"><span data-future="scenario"></span><textarea id="future-scenario" dir="auto" rows="2" maxlength="240"></textarea></label>
         <div class="future-full future-actions">
           <button id="future-example" class="ghost" type="button" data-future="exampleButton"></button>
           <button id="future-parse" class="ghost" type="button" data-future="parse"></button>
-          <a href="https://www.explace.on.ca/upcoming-events/" target="_blank" rel="noopener" data-future="calendar"></a>
+          <a id="future-calendar-link" href="https://www.explace.on.ca/upcoming-events/" target="_blank" rel="noopener"></a>
         </div>
         <p id="future-parse-status" class="future-full future-note" role="status"></p>
         <label class="future-full" id="future-event-field" hidden><span data-future="chooseEvent"></span><select id="future-event"></select></label>
@@ -812,7 +813,19 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
         <button id="future-mixed" type="button" class="ghost future-full" data-future="mixed"></button>
         <label><span data-future="railSeats"></span><input id="future-go-seats" dir="ltr" value="120–200" required maxlength="17"></label>
         <label><span data-future="busSeats"></span><input id="future-seats" dir="ltr" value="40–50" required maxlength="17"></label>
+        <label class="future-check future-full" data-local-only hidden><input id="future-rail-open" type="checkbox" checked><span data-future="primaryOperating"></span></label>
         <label class="future-check future-full"><input id="future-ttc" type="checkbox"><span data-future="ttc"></span></label>
+        <details class="future-full future-mode-settings" id="future-local-estimates" hidden>
+          <summary data-future="localEstimates"></summary>
+          <p class="future-note" data-future="localEstimateNote"></p>
+          <div class="future-fields">
+            <label><span data-future="headway"></span><input id="future-headway" type="number" min="0" max="120" value="0" required></label>
+            <label><span data-future="lastRail"></span><input id="future-last-rail" type="time" value="00:30" required></label>
+            <label><span data-future="roadMinutes"></span><input id="future-road-minutes" type="number" min="1" max="120" value="10" required></label>
+            <label data-modeled-rides><span data-future="localRideWait"></span><input id="future-local-ride-wait" type="number" min="0" max="120" value="10" required></label>
+            <label data-modeled-rides><span data-future="localRideRate"></span><input id="future-local-ride-rate" type="number" min="0" max="120" value="3" required></label>
+          </div>
+        </details>
         <details class="future-full future-mode-settings">
           <summary data-future="modeSettings"></summary>
           <p class="future-note" data-future="modeNote"></p>
@@ -836,12 +849,14 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
           <label><span data-future="fleet"></span><input id="future-fleet-b" dir="ltr" value="8–9" required maxlength="17"></label>
           <label><span data-future="weather"></span><select id="future-weather-b"></select></label>
           <label class="future-ttc-override"><span data-future="ttcChanged"></span><select id="future-ttc-b"></select></label>
+          <label class="future-ttc-override" data-local-only hidden><span data-future="primaryPlan"></span><select id="future-station-b"></select></label>
           <label class="future-ttc-override"><span data-future="redirect"></span><input id="future-redirect-b" type="number" min="0" max="100" value="0" required></label>
         </div>
         <div class="future-fields"><strong>C</strong>
           <label><span data-future="fleet"></span><input id="future-fleet-c" dir="ltr" value="12–13" required maxlength="17"></label>
           <label><span data-future="weather"></span><select id="future-weather-c"></select></label>
           <label class="future-ttc-override"><span data-future="ttcChanged"></span><select id="future-ttc-c"></select></label>
+          <label class="future-ttc-override" data-local-only hidden><span data-future="primaryPlan"></span><select id="future-station-c"></select></label>
           <label class="future-ttc-override"><span data-future="redirect"></span><input id="future-redirect-c" type="number" min="0" max="100" value="15" required></label>
         </div>
       </fieldset>
@@ -872,7 +887,7 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
           <summary data-future="modeTotals"></summary>
           <div class="future-table">
             <table>
-              <thead><tr><th scope="col" data-future="plan"></th><th scope="col">GO</th><th scope="col">TTC</th>
+              <thead><tr><th scope="col" data-future="plan"></th><th scope="col" data-future="railMode"></th><th scope="col" data-future="otherMode"></th>
                 <th scope="col" data-future="shuttleMode"></th><th scope="col" data-future="carMode"></th>
                 <th scope="col" data-future="rideMode"></th><th scope="col" data-future="walkMode"></th></tr></thead>
               <tbody id="future-mode-rows"></tbody>
@@ -940,24 +955,25 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
       <section class="future-sources" aria-labelledby="future-sources-title">
         <h2 id="future-sources-title" data-future="sources"></h2>
         <p class="future-note" id="future-snapshot"></p>
-        <p class="future-note" lang="en">Data used in this product or service is provided with the permission of Metrolinx. Metrolinx makes no representations or warranties of any kind, express or implied, with respect to the Data and assumes no responsibility for the accuracy or currency of the data used in this product or service.</p>
-        <details open><summary>Exhibition GO <span id="future-rail-state"></span></summary><ul id="future-trains"></ul><a href="https://www.gotransit.com/en/partner-with-us/software-developers" target="_blank" rel="noopener">Metrolinx GTFS · Access and Use Agreement</a></details>
-        <details><summary>Toronto RoDARS <span id="future-roads-state"></span></summary><ul id="future-restrictions"></ul><a href="https://open.toronto.ca/dataset/road-restrictions/" target="_blank" rel="noopener">City of Toronto · Road Restrictions</a></details>
-        <details><summary>ECCC <span id="future-weather-state"></span></summary><ul id="future-hours"></ul><a href="https://api.weather.gc.ca/collections/citypageweather-realtime" target="_blank" rel="noopener">Environment and Climate Change Canada</a></details>
-        <details open>
+        <p class="future-note" lang="en" data-toronto-only>Data used in this product or service is provided with the permission of Metrolinx. Metrolinx makes no representations or warranties of any kind, express or implied, with respect to the Data and assumes no responsibility for the accuracy or currency of the data used in this product or service.</p>
+        <details open><summary><b id="future-rail-title"></b> <span id="future-rail-state"></span></summary><ul id="future-trains"></ul><a id="future-rail-link" href="https://www.gotransit.com/en/partner-with-us/software-developers" target="_blank" rel="noopener"></a></details>
+        <details id="future-road-panel"><summary><b id="future-road-title"></b> <span id="future-roads-state"></span></summary><ul id="future-restrictions"></ul><a id="future-road-link" href="https://open.toronto.ca/dataset/road-restrictions/" target="_blank" rel="noopener"></a></details>
+        <details><summary><b id="future-weather-title"></b> <span id="future-weather-state"></span></summary><ul id="future-hours"></ul><a id="future-weather-link" href="https://api.weather.gc.ca/collections/citypageweather-realtime" target="_blank" rel="noopener"></a></details>
+        <details open id="future-ride-evidence">
           <summary data-future="rideEvidence"></summary>
           <p class="future-note" id="future-ride-coverage"></p>
-          <p class="future-note" data-future="rideMethod"></p>
+          <p class="future-note" id="future-ride-method"></p>
           <ul id="future-ride-estimates"></ul>
-          <a href="https://open.toronto.ca/dataset/private-transportation-companies-summary-and-trip-data/" target="_blank" rel="noopener">Toronto Open Data · PTC trips</a> ·
-          <a href="https://www.toronto.ca/news/torontos-fifa-world-cup-2026-final-match-schedule-is-now-available/" target="_blank" rel="noopener">2026 Toronto match schedule</a>
+          <a id="future-ride-link" href="https://open.toronto.ca/dataset/private-transportation-companies-summary-and-trip-data/" target="_blank" rel="noopener">Toronto Open Data · PTC trips</a> ·
+          <a id="future-match-link" href="https://www.toronto.ca/news/torontos-fifa-world-cup-2026-final-match-schedule-is-now-available/" target="_blank" rel="noopener">2026 Toronto match schedule</a>
         </details>
-        <details><summary data-future="counts"></summary><ul id="future-counts"></ul>
+        <details data-toronto-only><summary data-future="counts"></summary><ul id="future-counts"></ul>
           <a href="https://open.toronto.ca/dataset/toronto-centreline-tcl/" target="_blank" rel="noopener">Toronto Centreline</a> ·
           <a href="https://open.toronto.ca/dataset/traffic-volumes-midblock-vehicle-speed-volume-and-classification-counts/" target="_blank" rel="noopener">Midblock counts</a> ·
           <a href="https://open.toronto.ca/dataset/traffic-volumes-at-intersections-for-all-modes/" target="_blank" rel="noopener">Intersection counts</a>
         </details>
-        <p class="future-note" data-future="license"></p>
+        <p class="future-note" data-toronto-only data-future="license"></p>
+        <p class="future-note" id="future-local-coverage" hidden></p>
       </section>
     </div>
   </div>
@@ -12471,6 +12487,77 @@ const CityTorontoRideData = {
 if(typeof module!=='undefined')module.exports=CityTorontoRideData;
 </script>
 <script>
+// NYC TLC high-volume FHV trips, Zone 93, and MLB Citi Field schedule.
+const CityNYCRideData = {
+  excludeMatches: true,
+  matches: [["2025-06-01",16],["2025-06-10",22],["2025-06-11",22],["2025-06-12",16],["2025-06-13",22],["2025-06-14",19],["2025-06-15",16],["2025-06-23",22],["2025-06-24",22],["2025-06-25",22],["2025-06-26",22],["2025-07-01",22],["2025-07-02",16],["2025-07-02",22],["2025-07-03",22],["2025-07-04",18],["2025-07-05",19],["2025-07-06",16],["2025-07-18",22],["2025-07-19",19],["2025-07-20",16],["2025-07-21",22],["2025-07-22",22],["2025-07-23",16]],
+  days: {
+    "2025-06-01": [[36,7.0],[15,5.36],[6,4.64],[3,4.22],[11,7.87],[4,7.66],[1,1.47],[6,5.55],[3,4.47],[7,6.71],[12,4.33],[8,4.26],[17,5.77],[24,5.14],[21,5.2],[66,7.54],[155,10.11],[64,10.32],[33,5.19],[33,5.59],[17,5.93],[16,8.81],[22,9.82],[16,10.99]],
+    "2025-06-02": [[8,6.2],[3,4.63],[4,3.91],[3,9.36],[3,5.32],[1,9.8],[6,2.59],[6,6.87],[9,4.29],[9,3.39],[6,4.77],[7,4.86],[5,7.29],[7,6.46],[8,8.27],[10,4.46],[13,4.73],[11,5.39],[20,4.54],[19,4.81],[17,3.51],[9,5.34],[8,5.89],[9,4.49]],
+    "2025-06-03": [[2,5.25],[4,5.49],[1,3.55],[2,4.79],[4,3.02],[1,4.82],[4,3.05],[7,4.94],[6,3.46],[14,3.95],[3,2.75],[5,4.85],[15,5.9],[15,4.93],[10,4.85],[12,6.26],[10,4.45],[25,4.47],[37,4.57],[31,3.85],[17,4.53],[35,5.37],[24,4.53],[16,4.98]],
+    "2025-06-04": [[4,5.02],[2,4.47],[1,2.38],[1,3.55],[3,8.62],[4,4.12],[2,3.73],[5,4.28],[7,5.22],[8,3.53],[5,3.34],[8,5.05],[15,5.81],[16,4.62],[23,4.77],[19,3.55],[25,5.01],[39,5.7],[23,6.33],[34,6.4],[52,6.05],[44,5.08],[132,7.91],[342,17.95]],
+    "2025-06-05": [[334,24.22],[19,5.09],[18,8.48],[13,9.17],[12,5.2],[5,5.05],[4,2.5],[9,4.73],[12,4.07],[10,6.04],[7,2.65],[11,4.58],[18,5.18],[25,5.4],[31,4.6],[33,5.14],[42,4.69],[52,5.57],[47,4.46],[59,4.37],[44,5.93],[27,4.41],[57,5.93],[20,6.62]],
+    "2025-06-06": [[9,6.22],[6,5.33],[21,7.57],[3,6.12],[1,2.1],[1,10.3],[1,5.85],[6,5.69],[19,3.86],[21,3.0],[10,6.53],[22,4.19],[35,4.97],[36,4.89],[49,3.72],[51,5.48],[66,5.1],[98,6.72],[116,6.42],[150,8.04],[162,9.6],[311,17.61],[410,21.73],[212,24.15]],
+    "2025-06-07": [[75,10.55],[9,9.28],[14,5.95],[3,6.19],[35,9.51],[12,12.58],[7,4.26],[10,3.76],[14,6.03],[13,6.57],[15,4.18],[10,3.82],[125,7.64],[204,10.35],[134,12.61],[35,5.96],[47,4.13],[62,5.31],[182,8.31],[117,11.57],[99,8.6],[123,11.38],[172,19.89],[328,22.34]],
+    "2025-06-08": [[333,26.38],[36,12.51],[12,7.04],[3,4.34],[6,6.81],[5,4.09],[3,4.32],[8,5.43],[9,4.64],[9,5.39],[15,5.14],[13,6.62],[87,8.1],[72,11.42],[39,4.47],[40,4.14],[60,4.14],[145,8.42],[151,10.17],[181,9.9],[142,11.74],[346,17.29],[426,18.07],[102,17.21]],
+    "2025-06-09": [[27,9.38],[20,7.69],[18,5.6],[7,5.14],[7,7.77],[3,7.05],[5,3.73],[12,6.04],[12,4.91],[12,3.88],[8,4.41],[12,3.37],[8,4.41],[30,4.09],[25,5.15],[30,4.83],[29,6.19],[38,4.67],[25,4.51],[14,3.66],[19,5.49],[25,4.73],[24,5.8],[29,7.66]],
+    "2025-06-10": [[10,4.55],[2,3.05],[1,5.82],[6,7.41],[1,3.6],[3,5.29],[4,6.77],[10,4.86],[8,4.45],[8,2.4],[3,2.82],[7,5.8],[10,5.15],[15,4.74],[11,5.33],[14,3.78],[18,5.03],[15,4.64],[15,3.73],[13,4.15],[65,5.15],[275,10.21],[300,17.55],[75,8.7]],
+    "2025-06-11": [[9,6.06],[4,5.92],[6,4.71],[1,5.0],[0,null],[2,8.22],[5,2.08],[7,4.61],[5,3.14],[10,4.95],[9,3.98],[16,4.21],[12,3.41],[15,4.71],[23,3.76],[15,4.45],[14,3.22],[25,5.69],[23,4.91],[16,3.25],[61,4.91],[298,13.33],[231,19.94],[38,5.33]],
+    "2025-06-12": [[8,4.52],[4,4.3],[3,5.19],[4,6.53],[7,4.79],[2,4.65],[1,0.87],[9,5.58],[6,5.13],[12,3.11],[5,1.86],[8,6.02],[10,5.42],[17,6.58],[24,5.63],[67,9.2],[161,15.89],[38,9.73],[19,4.11],[25,5.35],[30,4.33],[36,4.74],[50,5.89],[62,6.39]],
+    "2025-06-13": [[34,5.99],[7,5.34],[8,6.88],[3,6.03],[2,3.98],[1,8.12],[1,3.72],[5,4.43],[6,6.56],[9,3.52],[17,4.75],[9,4.68],[12,5.61],[29,4.58],[26,5.04],[19,5.18],[12,4.88],[19,3.64],[22,4.17],[16,3.53],[35,4.97],[109,7.2],[211,11.2],[282,14.75]],
+    "2025-06-14": [[65,7.03],[10,4.57],[3,4.13],[3,4.01],[3,4.33],[6,4.55],[7,2.86],[8,3.45],[30,3.27],[139,6.29],[107,7.08],[59,4.79],[46,5.21],[20,4.79],[17,4.39],[28,4.4],[28,6.43],[31,5.23],[54,4.16],[132,7.18],[202,10.03],[63,6.04],[40,8.41],[44,8.14]],
+    "2025-06-15": [[24,8.75],[4,6.19],[6,4.94],[3,7.32],[3,8.84],[10,5.73],[3,3.32],[3,6.17],[7,3.54],[6,3.78],[7,4.23],[14,4.5],[19,4.08],[22,6.04],[23,5.72],[43,5.38],[129,9.55],[102,10.49],[33,5.91],[26,6.19],[32,7.0],[12,10.01],[8,10.64],[5,7.3]],
+    "2025-06-16": [[6,8.51],[5,6.13],[1,5.85],[1,7.52],[1,2.93],[3,7.13],[3,3.91],[4,4.61],[7,5.35],[11,4.22],[6,3.49],[12,3.82],[6,5.53],[8,4.87],[13,5.5],[15,4.36],[25,5.11],[19,6.42],[20,4.56],[11,4.19],[8,6.11],[7,3.62],[9,10.38],[18,6.3]],
+    "2025-06-17": [[13,7.25],[4,4.52],[4,8.44],[1,8.45],[4,4.18],[5,4.7],[4,5.67],[2,4.67],[8,5.14],[14,3.46],[8,2.79],[14,4.2],[14,2.82],[31,4.3],[28,4.79],[37,5.5],[33,5.04],[17,5.98],[28,5.54],[18,4.14],[30,5.62],[27,6.0],[19,5.25],[12,5.83]],
+    "2025-06-18": [[12,4.19],[5,6.08],[11,4.63],[1,2.83],[12,5.32],[7,3.79],[9,3.12],[10,6.31],[9,3.53],[29,2.85],[97,3.92],[76,4.27],[45,4.81],[30,2.84],[34,3.62],[35,3.62],[37,3.66],[40,5.42],[28,5.5],[29,4.79],[30,5.8],[63,6.87],[160,10.85],[309,26.33]],
+    "2025-06-19": [[256,36.69],[15,4.62],[9,5.89],[16,4.49],[8,5.5],[11,4.02],[7,2.57],[4,2.56],[6,2.44],[22,2.96],[161,4.69],[112,5.1],[37,5.08],[50,4.89],[27,3.55],[28,3.82],[37,3.16],[26,5.95],[13,3.14],[32,4.79],[19,4.69],[22,8.55],[48,8.14],[115,13.52]],
+    "2025-06-20": [[253,30.21],[226,38.39],[13,7.15],[14,5.49],[9,5.56],[5,4.88],[1,3.92],[2,3.57],[10,4.26],[8,2.72],[4,3.94],[12,5.0],[10,4.45],[22,5.05],[31,6.17],[26,4.99],[19,4.97],[22,4.86],[19,4.82],[43,4.18],[26,4.47],[24,5.18],[40,5.26],[31,6.76]],
+    "2025-06-21": [[18,5.6],[7,5.26],[4,4.55],[3,5.96],[7,8.3],[5,6.34],[2,2.96],[4,4.14],[4,2.7],[8,5.12],[14,4.48],[18,3.43],[24,4.81],[25,4.66],[33,5.14],[56,5.23],[34,5.73],[53,5.7],[46,5.13],[65,5.87],[69,6.44],[104,7.69],[76,8.89],[79,9.2]],
+    "2025-06-22": [[40,8.02],[7,8.83],[7,3.99],[6,5.1],[3,5.96],[7,5.45],[4,3.83],[3,3.13],[6,3.8],[26,4.89],[23,5.26],[6,3.54],[9,4.19],[21,5.29],[24,6.67],[29,4.27],[35,4.38],[29,5.55],[35,5.59],[21,7.59],[34,7.56],[22,11.53],[15,11.25],[15,9.04]],
+    "2025-06-23": [[11,7.43],[12,6.97],[3,7.77],[2,9.76],[3,5.21],[9,4.11],[3,8.2],[5,3.71],[13,4.49],[11,3.35],[13,5.79],[18,5.34],[12,5.89],[20,4.66],[14,6.47],[17,5.66],[23,5.4],[35,7.53],[17,4.96],[20,3.51],[79,5.36],[177,10.34],[220,17.45],[28,11.48]],
+    "2025-06-24": [[6,6.0],[7,5.01],[2,7.84],[2,6.27],[0,null],[2,2.63],[4,3.29],[6,5.92],[5,2.89],[12,3.82],[7,4.05],[10,6.9],[16,5.87],[19,4.85],[16,7.48],[22,6.72],[26,8.2],[27,8.13],[23,7.44],[18,4.67],[55,5.5],[228,9.0],[274,17.95],[53,9.9]],
+    "2025-06-25": [[11,5.31],[12,4.84],[5,4.76],[2,3.58],[4,6.29],[4,4.64],[4,3.33],[6,6.71],[10,4.63],[11,2.98],[5,3.07],[19,5.31],[16,5.86],[21,7.09],[11,5.02],[30,4.89],[23,4.44],[33,5.61],[38,5.33],[23,6.07],[60,4.3],[268,11.83],[259,17.03],[28,8.07]],
+    "2025-06-26": [[8,6.15],[6,7.15],[3,4.39],[1,10.72],[1,4.82],[3,5.28],[4,3.58],[8,4.83],[8,4.24],[11,3.33],[13,4.4],[15,4.59],[13,3.91],[28,4.45],[20,5.23],[15,4.31],[30,4.62],[31,5.37],[32,4.37],[23,5.05],[60,4.31],[212,9.59],[281,19.7],[39,7.09]],
+    "2025-06-27": [[13,9.0],[2,10.48],[9,7.13],[1,1.93],[3,5.19],[6,5.01],[3,3.83],[7,3.72],[5,5.16],[10,4.74],[2,3.0],[14,5.39],[9,4.85],[17,5.6],[21,5.2],[19,4.24],[23,4.72],[27,5.35],[17,4.29],[16,4.8],[20,5.38],[32,4.38],[23,4.58],[17,5.05]],
+    "2025-06-28": [[15,6.65],[11,6.39],[8,5.97],[4,6.63],[7,4.4],[3,3.76],[6,5.64],[6,4.22],[3,2.73],[6,4.39],[12,4.11],[7,4.64],[11,5.41],[29,5.54],[29,5.32],[26,5.54],[39,5.4],[54,5.36],[48,5.12],[44,5.64],[66,5.37],[84,6.84],[73,7.55],[96,8.72]],
+    "2025-06-29": [[42,7.83],[13,5.74],[7,6.1],[2,6.62],[5,8.44],[4,4.3],[8,3.98],[3,3.03],[1,6.45],[5,2.6],[4,5.46],[18,4.78],[18,6.56],[24,6.02],[29,6.56],[30,5.37],[44,6.25],[26,6.28],[45,6.89],[36,5.0],[23,7.29],[17,8.31],[19,11.91],[19,11.65]],
+    "2025-06-30": [[20,7.61],[4,8.0],[1,5.13],[0,null],[2,3.62],[1,4.2],[4,5.1],[5,2.85],[6,6.04],[13,3.2],[3,4.36],[16,6.02],[10,7.85],[14,3.27],[19,4.15],[12,4.91],[18,5.3],[21,6.24],[15,3.7],[23,5.31],[13,4.92],[13,4.94],[8,6.18],[7,6.48]],
+    "2025-07-01": [[2,3.86],[1,3.63],[2,4.49],[1,6.02],[0,null],[2,6.65],[2,1.68],[11,4.24],[6,3.41],[11,3.6],[8,3.64],[8,5.55],[5,3.19],[13,3.87],[17,4.14],[22,4.78],[24,4.22],[49,5.09],[55,5.72],[16,5.06],[8,7.01],[9,3.32],[4,4.23],[0,null]],
+    "2025-07-02": [[5,5.63],[3,3.84],[4,6.12],[1,9.15],[0,null],[3,3.92],[3,5.88],[3,2.85],[8,3.7],[15,3.29],[6,3.09],[6,3.38],[5,3.37],[10,4.1],[23,4.25],[56,5.16],[47,5.63],[18,5.65],[19,5.07],[13,4.67],[49,5.11],[152,8.62],[220,15.27],[47,8.62]],
+    "2025-07-03": [[9,4.59],[5,6.42],[1,10.58],[0,null],[3,5.44],[1,2.65],[5,2.89],[5,4.36],[12,3.04],[10,5.5],[8,4.37],[6,5.19],[5,4.14],[7,3.95],[14,5.34],[25,4.42],[19,3.46],[30,5.74],[25,4.65],[17,5.0],[28,5.19],[47,6.62],[112,10.18],[132,16.13]],
+    "2025-07-04": [[23,6.02],[12,7.3],[11,6.17],[6,6.68],[6,5.9],[3,5.87],[4,3.34],[3,3.53],[4,2.99],[1,2.67],[10,4.13],[11,3.64],[20,5.1],[17,6.95],[30,6.89],[30,4.68],[38,4.92],[112,9.2],[292,18.93],[139,16.68],[47,5.98],[46,8.2],[45,10.11],[38,10.11]],
+    "2025-07-05": [[24,7.04],[19,6.87],[12,5.73],[5,6.61],[9,6.54],[9,5.42],[2,7.12],[6,5.84],[5,5.44],[4,8.07],[14,4.67],[8,5.33],[24,4.91],[21,4.9],[24,5.1],[32,5.24],[29,5.1],[47,4.23],[116,7.93],[206,13.06],[171,13.23],[84,6.15],[70,6.74],[61,6.56]],
+    "2025-07-06": [[31,7.77],[23,6.05],[6,6.89],[3,3.78],[3,4.86],[5,9.96],[3,7.07],[2,6.24],[8,2.76],[9,5.97],[7,3.68],[13,5.49],[16,5.7],[25,5.03],[32,4.9],[40,5.91],[120,9.18],[179,14.64],[65,7.07],[36,6.6],[35,6.0],[26,10.69],[19,8.75],[26,7.37]],
+    "2025-07-07": [[14,7.89],[6,5.57],[4,6.64],[2,12.16],[4,6.46],[0,null],[0,null],[10,5.72],[9,4.63],[17,5.09],[10,2.91],[7,4.0],[6,5.49],[11,5.55],[12,6.43],[18,4.7],[17,6.03],[18,4.43],[10,4.31],[6,5.0],[24,5.47],[15,6.36],[9,5.45],[7,4.77]],
+    "2025-07-08": [[2,6.19],[3,5.28],[6,5.82],[2,3.33],[5,8.05],[2,4.61],[4,5.8],[6,4.6],[10,3.59],[14,4.24],[14,3.54],[13,5.53],[8,5.48],[11,5.79],[22,4.13],[21,4.13],[23,3.51],[18,4.09],[15,3.97],[13,5.68],[14,8.98],[9,5.96],[7,6.11],[2,3.32]],
+    "2025-07-09": [[2,2.85],[2,5.59],[4,4.57],[2,5.26],[2,4.04],[3,5.37],[6,3.96],[30,5.85],[49,7.78],[18,3.89],[8,4.62],[15,4.92],[12,2.87],[17,5.43],[22,4.82],[14,4.74],[18,5.35],[31,5.07],[20,4.51],[18,4.11],[15,5.44],[16,5.48],[30,6.54],[6,4.41]],
+    "2025-07-10": [[7,4.87],[6,4.41],[1,6.32],[2,5.18],[3,4.78],[4,3.66],[3,5.43],[7,4.2],[8,3.52],[8,1.93],[11,2.63],[9,3.67],[10,3.9],[12,4.65],[14,4.14],[24,4.94],[16,4.66],[32,3.5],[29,5.62],[11,4.89],[29,4.29],[18,5.41],[16,5.09],[6,5.16]],
+    "2025-07-11": [[14,5.55],[4,5.08],[3,9.87],[1,4.8],[7,4.4],[3,4.72],[1,2.5],[5,4.01],[8,4.36],[14,3.95],[12,4.39],[11,3.83],[13,3.41],[17,4.38],[21,4.11],[25,4.77],[41,4.78],[29,5.01],[20,5.32],[15,4.74],[31,4.24],[40,5.1],[134,9.73],[265,19.91]],
+    "2025-07-12": [[186,23.74],[17,7.75],[7,5.39],[13,5.12],[5,8.59],[5,4.27],[4,2.86],[6,5.25],[12,3.25],[24,4.57],[15,5.51],[19,4.73],[32,5.0],[35,4.98],[29,4.42],[47,5.2],[35,4.24],[58,5.04],[58,4.7],[71,4.24],[97,4.62],[196,7.51],[259,9.64],[428,10.47]],
+    "2025-07-13": [[186,10.62],[44,7.22],[18,5.97],[2,7.72],[9,5.28],[15,6.32],[13,4.52],[3,2.66],[8,4.41],[27,4.28],[53,4.93],[27,4.82],[28,4.04],[45,4.95],[30,4.1],[24,5.21],[35,4.45],[44,6.67],[27,5.27],[32,4.91],[34,5.65],[60,7.22],[63,10.97],[168,22.66]],
+    "2025-07-14": [[189,21.13],[18,9.87],[7,6.65],[17,5.45],[6,4.93],[2,3.53],[7,3.34],[8,5.37],[7,2.7],[10,4.41],[6,7.77],[14,4.77],[7,3.7],[12,4.92],[12,5.76],[16,5.04],[8,4.7],[19,4.79],[11,3.28],[15,6.62],[15,7.06],[3,10.47],[7,5.28],[4,9.62]],
+    "2025-07-15": [[3,5.43],[3,5.77],[1,0.58],[1,2.77],[6,5.69],[1,7.28],[2,3.11],[6,4.28],[9,4.46],[11,4.41],[6,4.28],[9,7.02],[6,3.4],[12,4.91],[10,4.8],[17,5.42],[18,5.63],[24,4.61],[12,4.62],[8,5.53],[15,6.01],[14,5.55],[14,6.41],[4,4.17]],
+    "2025-07-16": [[1,6.83],[3,8.88],[5,4.52],[2,4.8],[3,7.29],[3,7.78],[3,2.44],[6,5.0],[5,3.34],[7,4.07],[8,4.58],[12,3.36],[10,3.78],[17,6.01],[20,4.8],[17,6.35],[22,4.65],[25,5.58],[19,3.89],[13,4.75],[15,4.91],[12,4.78],[4,4.89],[5,4.9]],
+    "2025-07-17": [[8,3.93],[7,3.61],[3,4.72],[7,3.95],[3,6.62],[1,1.88],[1,3.27],[7,6.53],[8,3.47],[9,3.7],[6,4.0],[4,3.09],[8,4.02],[16,4.49],[15,5.76],[22,3.84],[16,4.32],[34,4.53],[21,4.2],[21,4.75],[19,4.22],[15,5.59],[16,6.09],[6,4.33]],
+    "2025-07-18": [[9,3.56],[0,null],[12,5.93],[2,7.08],[1,13.42],[3,3.18],[0,null],[6,4.43],[9,3.02],[10,3.44],[7,3.8],[10,3.79],[7,4.46],[17,4.2],[17,3.05],[28,5.28],[18,4.8],[24,6.19],[14,6.78],[15,6.6],[24,4.06],[132,9.25],[194,16.09],[169,20.0]],
+    "2025-07-19": [[32,6.66],[18,4.32],[7,6.06],[6,6.83],[2,5.89],[4,3.73],[7,4.88],[4,6.0],[5,3.29],[9,4.62],[10,5.63],[15,4.68],[8,4.28],[28,5.15],[39,5.66],[39,6.6],[80,6.26],[63,6.2],[113,7.52],[238,11.39],[198,11.34],[168,7.52],[137,8.04],[98,7.33]],
+    "2025-07-20": [[65,7.83],[18,7.9],[17,6.05],[13,5.92],[15,9.25],[9,6.01],[0,null],[1,4.22],[5,2.78],[6,3.16],[8,3.67],[8,3.89],[20,4.88],[32,4.54],[47,5.96],[99,7.06],[172,10.23],[117,12.96],[71,5.47],[56,5.07],[79,6.82],[120,10.15],[113,11.1],[41,12.96]],
+    "2025-07-21": [[26,11.18],[6,9.31],[5,4.04],[4,8.8],[2,6.5],[2,5.76],[4,3.52],[2,5.51],[6,5.6],[7,4.11],[5,3.9],[9,7.07],[8,5.87],[16,4.65],[18,4.13],[15,3.58],[19,5.87],[93,5.69],[23,4.7],[21,5.33],[49,4.92],[186,8.47],[222,17.62],[62,16.54]],
+    "2025-07-22": [[9,6.87],[1,4.23],[0,null],[2,7.64],[3,5.33],[2,3.02],[6,3.73],[6,3.97],[6,9.53],[12,3.85],[9,4.01],[12,4.02],[13,4.15],[13,4.69],[23,4.26],[22,4.4],[27,5.82],[26,5.18],[20,4.76],[26,4.67],[89,5.35],[241,11.24],[241,21.91],[50,13.8]],
+    "2025-07-23": [[8,5.91],[1,4.17],[1,6.07],[2,6.56],[2,5.57],[0,null],[4,2.58],[4,6.29],[6,4.09],[2,2.68],[6,4.19],[17,4.73],[14,6.29],[22,5.9],[48,4.87],[107,9.09],[212,16.22],[47,8.07],[22,4.04],[21,4.04],[20,4.09],[5,3.73],[11,7.4],[4,2.91]],
+    "2025-07-24": [[2,8.11],[3,5.06],[6,7.18],[4,5.96],[3,3.2],[2,3.08],[2,4.25],[9,4.91],[7,3.42],[18,5.36],[2,6.05],[21,5.91],[12,4.34],[14,4.55],[17,5.17],[25,4.89],[34,4.82],[23,4.61],[17,5.14],[18,4.35],[17,5.25],[24,4.7],[17,4.34],[13,4.63]],
+    "2025-07-25": [[11,5.47],[5,4.12],[11,5.54],[7,4.9],[2,4.97],[0,null],[1,3.1],[9,5.01],[9,3.21],[8,3.9],[8,3.7],[13,4.46],[15,5.03],[27,5.71],[31,4.22],[33,5.41],[31,5.75],[37,3.83],[25,5.7],[26,4.05],[59,4.51],[46,4.84],[49,5.79],[32,5.27]],
+    "2025-07-26": [[29,6.96],[18,5.83],[15,6.23],[9,4.77],[13,7.67],[4,7.09],[4,3.58],[10,3.71],[10,3.01],[9,4.17],[16,7.25],[17,5.23],[28,4.06],[34,5.01],[34,5.47],[30,3.73],[41,3.87],[64,4.72],[82,5.28],[108,6.08],[202,9.26],[293,14.72],[322,17.59],[347,24.76]],
+    "2025-07-27": [[160,20.11],[48,8.71],[23,6.46],[11,5.21],[13,7.62],[7,5.67],[2,5.08],[1,1.2],[8,4.89],[13,3.5],[8,3.28],[12,7.29],[28,5.14],[27,6.29],[29,4.2],[42,4.1],[67,4.97],[60,5.13],[63,5.53],[79,6.1],[117,7.57],[141,8.82],[250,14.71],[268,24.66]],
+    "2025-07-28": [[82,26.2],[9,10.9],[11,5.71],[11,5.17],[10,7.35],[7,6.7],[5,4.47],[6,4.38],[5,4.13],[14,3.42],[13,5.84],[13,3.85],[12,5.33],[17,4.96],[12,5.12],[17,3.99],[19,4.72],[23,4.55],[9,4.92],[9,3.41],[12,3.9],[10,5.35],[6,5.16],[3,5.53]],
+    "2025-07-29": [[8,5.08],[5,4.39],[4,4.5],[2,5.2],[1,8.07],[1,3.0],[4,3.72],[4,2.94],[4,2.65],[17,4.58],[8,5.13],[10,5.14],[16,4.99],[16,3.81],[15,4.13],[19,4.17],[24,4.45],[26,4.54],[17,5.4],[20,4.55],[15,5.02],[7,3.19],[6,3.94],[5,3.88]],
+    "2025-07-30": [[4,5.5],[2,6.47],[2,5.53],[2,5.22],[0,null],[1,7.43],[1,2.7],[1,4.43],[7,4.44],[6,4.9],[8,3.81],[14,4.16],[13,4.48],[7,3.89],[21,4.77],[23,4.84],[28,4.47],[31,4.78],[29,4.63],[26,7.13],[13,5.39],[7,4.33],[4,6.53],[9,5.12]],
+    "2025-07-31": [[5,4.27],[0,null],[6,9.81],[6,4.28],[5,6.53],[7,5.13],[4,4.64],[3,6.96],[6,4.19],[9,3.72],[15,3.59],[9,4.13],[15,4.56],[22,6.05],[25,3.6],[48,7.79],[31,7.47],[27,7.52],[19,4.99],[23,4.85],[13,5.71],[10,4.02],[4,5.53],[5,5.9]],
+  }
+};
+if(typeof module!=='undefined')module.exports=CityNYCRideData;
+</script>
+<script>
 'use strict';
 
 const CityFutureRideHistory=(()=>{
@@ -12488,7 +12575,7 @@ const CityFutureRideHistory=(()=>{
     return sorted[low]+(sorted[Math.ceil(index)]-sorted[low])*(index-low);
   }
 
-  function eventSamples({days,matches}){
+  function eventSamples({days,matches},excluded){
     const samples=[];
     for(const [day,startHour] of matches){
       let rides=0,wait=0,weight=0;
@@ -12501,7 +12588,7 @@ const CityFutureRideHistory=(()=>{
         for(let week=-8;week<=8;week++){
           const date=asDay(observedDay+week*7*dayMs);
           const row=days[date]?.[hour];
-          if(!isTournament(date)&&row?.[1]!=null)controls.push(row);
+          if(!excluded(date,hour)&&row?.[1]!=null)controls.push(row);
         }
         if(observed?.[1]==null||controls.length<4)break;
         rides+=observed[0]-quantile(controls.map(row=>row[0]),.5);
@@ -12514,20 +12601,23 @@ const CityFutureRideHistory=(()=>{
   }
 
   function estimate(data,{date,start,horizon}){
-    const samples=eventSamples(data);
+    const matchDays=new Set(data.matches.map(([day])=>day));
+    const excluded=(day,hour)=>data.excludeMatches?
+      matchDays.has(day)||(hour<3&&matchDays.has(asDay(parse(day)-dayMs))):isTournament(day);
+    const samples=eventSamples(data,excluded);
     const dates=Object.keys(data.days).sort();
     const result={events:samples.length,from:dates[0],to:dates.at(-1),cases:[[],[]]};
     if(samples.length<3)return result;
 
     const rideRates=[.5,.25].map(q=>Math.max(0,Math.round(quantile(samples.map(x=>x.rides),q))));
     const waitAdjustments=[.5,.75].map(q=>Math.max(0,quantile(samples.map(x=>x.wait),q)));
-    const ordinary=dates.filter(day=>!isTournament(day));
+    const ordinary=dates;
     for(let at=0;at<=horizon;){
       const local=start+at;
       const hour=Math.floor(local/60)%24;
       const day=asDay(parse(date)+Math.floor(local/1440)*dayMs);
       const targetWeekday=weekday(day), targetSeason=season(day);
-      const candidates=ordinary.filter(day=>weekday(day)===targetWeekday&&data.days[day][hour][1]!=null);
+      const candidates=ordinary.filter(day=>weekday(day)===targetWeekday&&!excluded(day,hour)&&data.days[day][hour][1]!=null);
       function distance(candidate){
         const difference=Math.abs(season(candidate)-targetSeason);
         return Math.min(difference,366-difference);
@@ -12594,7 +12684,8 @@ const CityFutureToronto = (() => {
     const a={...base,...plan};
     const {people,horizon,start}=a;
     const sourceWeather=sources.weather?.kind;
-    const weather=a.weather==='forecast'?sourceWeather||'dry':a.weather;
+    const weather=a.weather==='forecast'?sourceWeather||'dry':
+      a.weather==='history'?sources.historyWeather||'dry':a.weather;
     const [walkFactor,driveFactor]=weatherFactors[weather];
     const walk={
       east:[6,5,9], west:[6,5,9], shuttle:[6,4,8], direct:[14,12,10],
@@ -12606,7 +12697,7 @@ const CityFutureToronto = (() => {
     const carEnd=shuttleEnd+a.carShare;
     const rideEnd=carEnd+a.rideShare;
     const trains=Array.from({length:horizon+1},()=>[]);
-    for(const train of sources.rail?.departures||[]){
+    for(const train of a.railOpen===false?[]:sources.rail?.departures||[]){
       const minute=train.minute-start;
       if(minute>=0&&minute<=horizon)trains[minute].push(train.direction);
     }
@@ -12615,7 +12706,7 @@ const CityFutureToronto = (() => {
       const intent=sample(i,113);
       let channel='direct';
       if(intent<a.railShare){
-        channel=sample(i,911)<(a.redirect??0)?'shuttle':sample(i,353)<a.eastbound?'east':'west';
+        channel=a.railOpen===false||sample(i,911)<(a.redirect??0)?'shuttle':sample(i,353)<a.eastbound?'east':'west';
       }else if(intent<ttcEnd)channel=a.ttc?'ttc':'shuttle';
       else if(intent<shuttleEnd)channel='shuttle';
       else if(intent<carEnd)channel='car';
@@ -12727,7 +12818,7 @@ const CityFutureReplay=(()=>{
   const goColor='#a9bcff', shuttleColor='#71e1c5', carColor='#ffc38d';
   const project=([lon,lat])=>[(lon+79.430)/.026*840,(43.643-lat)/.016*510];
 
-  function preparePath(points=[]){
+  function preparePath(project,points=[]){
     let distance=0;
     return points.map((point,index)=>{
       const xy=project(point);
@@ -12767,7 +12858,7 @@ const CityFutureReplay=(()=>{
     ].map(get);
     const rows=[...get('replay-queues').rows];
     const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-    let model=null,path=[],moments=[],minute=0,playhead=0,animation=0;
+    let model=null,layout=null,path=[],moments=[],minute=0,playhead=0,animation=0;
     let lastTick=0,lastDraw=0;
     const active=()=>model.results[Number(caseSelect.value)];
     const horizon=()=>model.cases[0].horizon;
@@ -12779,7 +12870,8 @@ const CityFutureReplay=(()=>{
       moments=runs[0].frames.flatMap((frame,index)=>{
         const shuttle=runs.some(run=>run.frames[index].leftShuttle>0);
         const cars=runs.some(run=>run.frames[index].leftCar+run.frames[index].leftRide>0);
-        return frame.trains||shuttle||cars?[{minute:index,go:frame.trains>0,shuttle,cars}]:[];
+        const go=runs.some(run=>run.frames[index].trains>0);
+        return go||shuttle||cars?[{minute:index,go,shuttle,cars}]:[];
       });
     }
 
@@ -12882,8 +12974,8 @@ const CityFutureReplay=(()=>{
         ctx.strokeStyle=color;ctx.lineWidth=(flash?3:1.5)*unit;
         ctx.beginPath();ctx.arc(x,y,(7+Math.min(6,Math.sqrt(count)/3))*unit,0,2*Math.PI);ctx.stroke();
       }
-      ring(project(CityFutureStreets.go),frame.waitingGO,goColor,frame.trains);
-      ring(project(CityFutureStreets.pickup),frame.waitingShuttle,shuttleColor,false);
+      ring(layout.project(layout.railPoint),frame.waitingGO,goColor,frame.trains);
+      ring(layout.project(layout.pickup),frame.waitingShuttle,shuttleColor,false);
       if(!path.length)return;
       const at=reducedMotion.matches?minute:playhead;
       ctx.fillStyle=shuttleColor;
@@ -12926,7 +13018,7 @@ const CityFutureReplay=(()=>{
       chart.setAttribute('aria-label',t('chart'));
       events.setAttribute('aria-label',t('replayEvents'));
       if(!model)return;
-      get('replay-coverage').textContent=model.coverage==='ok'?'':t(
+      get('replay-coverage').textContent=['ok','regular','headway','assumed'].includes(model.coverage)?'':t(
         model.coverage==='partial'?'replayPartial':'replayNoGO');
       showMinute();
     }
@@ -12969,10 +13061,11 @@ const CityFutureReplay=(()=>{
       get('map-home').append(figure);
     }
 
-    function install(result,route,coverage){
+    function install(result,route,coverage,site){
       pause();
       model={...result,coverage};
-      path=preparePath(route.outgoing);
+      layout=site;
+      path=preparePath(site.project,route.outgoing);
       slider.max=horizon();
       caseSelect.value='1';
       mapPlan.value='0';
@@ -12992,10 +13085,114 @@ const CityFutureReplay=(()=>{
 <script>
 'use strict';
 
+const CityFutureVenues=(()=>{
+  const local={
+    toronto:{zone:'America/Toronto',rail:'https://www.gotransit.com/en/partner-with-us/software-developers'},
+    beijing:{zone:'Asia/Shanghai',rail:'https://www.bjsubway.com/station/xltcx/line8/2013-12-27/371.html?sk=1'},
+    shanghai:{zone:'Asia/Shanghai',rail:'https://service.shmetro.com/'},
+    newyork:{zone:'America/New_York',rail:'https://api.mta.info/'},
+    tokyo:{zone:'Asia/Tokyo',rail:'https://www.kotsu.metro.tokyo.jp/subway/stations/kokuritsu-kyogijo.html'},
+    paris:{zone:'Europe/Paris',rail:'https://transport.data.gouv.fr/datasets/reseau-urbain-et-interurbain-dile-de-france-mobilites'},
+    london:{zone:'Europe/London',rail:'https://tfl.gov.uk/tube/stop/940GZZLUWYP/wembley-park-underground-station'},
+    hongkong:{zone:'Asia/Hong_Kong',rail:'https://www.mtr.com.hk/en/customer/services/train_service_index.html'},
+    losangeles:{zone:'America/Los_Angeles',rail:'https://github.com/LACMTA/gtfs'}
+  };
+
+  function layout(id){
+    const venue=CityVenues.all[id];
+    if(id==='toronto')return {...local[id],venue,project:CityFutureReplay.project,
+      railPoint:CityFutureStreets.go,pickup:CityFutureStreets.pickup,field:CityFutureStreets.field};
+    const points=Object.values(venue.nodes);
+    const minX=Math.min(...points.map(p=>p[0]))-55, maxX=Math.max(...points.map(p=>p[0]))+155;
+    const minY=Math.min(...points.map(p=>p[1]))-65, maxY=Math.max(...points.map(p=>p[1]))+65;
+    const project=([x,y])=>[(x-minX)*840/(maxX-minX),(y-minY)*510/(maxY-minY)];
+    return {...local[id],venue,project,railPoint:venue.nodes[venue.rail],
+      pickup:venue.stopPoints[0],field:venue.stage,
+      roads:venue.roads.map(road=>road.nodes.map(node=>venue.nodes[node]))};
+  }
+
+  function roadRoute(id,roads,minutes){
+    if(id==='toronto')return CityFutureStreets.plan(CityTorontoStreets,roads);
+    const circuit=CityVenues.all[id].shuttles[0].points;
+    return {status:'modeled',outbound:minutes,return:minutes,outgoing:circuit.slice(0,Math.ceil(circuit.length/2))};
+  }
+
+  function seasonalRain(id,date,start,horizon,data=CityWeatherData){
+    const series=data.cities[id]?.days??{};
+    const dates=Object.keys(series).filter(day=>day.slice(5,7)===date.slice(5,7));
+    const peaks=[];
+    for(const day of dates){
+      const base=Date.parse(day+'T00:00:00Z');
+      const rain=[];
+      for(let minute=Math.floor(start/60)*60;minute<start+horizon;minute+=60){
+        const stamp=new Date(base+minute*60000);
+        const value=series[stamp.toISOString().slice(0,10)]?.[stamp.getUTCHours()];
+        if(!Number.isFinite(value))break;
+        rain.push(value);
+      }
+      if(rain.length===Math.ceil((start%60+horizon)/60))peaks.push(Math.max(...rain));
+    }
+    if(!peaks.length)return null;
+    peaks.sort((a,b)=>a-b);
+    function scenario(fraction){
+      const mm=peaks[Math.floor((peaks.length-1)*fraction)];
+      return mm>=5?'rain':mm>=.1?'light':'dry';
+    }
+    return {sample:peaks.length,kinds:[scenario(.5),scenario(.85)]};
+  }
+
+  function assumedRail(start,horizon,headway,end){
+    const departures=[];
+    if(headway>0){
+      for(let minute=start;minute<start+horizon&&minute<=end;minute+=headway){
+        departures.push({minute,direction:'east'},{minute,direction:'west'});
+      }
+    }
+    return {status:'assumed',departures};
+  }
+
+  return {local,layout,roadRoute,seasonalRain,assumedRail};
+})();
+if(typeof module!=='undefined')module.exports=CityFutureVenues;
+</script>
+<script>
+'use strict';
+
 (() => {
   const $id=id=>document.getElementById(id);
   const words={
-    launch:['Toronto future events','多伦多未来活动','Événements futurs à Toronto','Eventos futuros en Toronto','Будущие события в Торонто','فعاليات تورونتو المستقبلية'],
+    otherMode:["Other transit","其他公交","Autres transports","Otro transporte","Другой транспорт","نقل آخر"],
+    railMode:["Rail","轨道","Rail","Tren","Рельсовый","قطار"],
+    genericExample:["concert, 2,000 attendees, 22:00","演唱会，2000 名观众，22:00 散场","concert, 2 000 spectateurs, 22:00","concierto, 2000 personas, 22:00","концерт, 2000 человек, 22:00","حفل، 2000 شخص، 22:00"],
+    londonSourceNote:['TfL road reports are for reference. The modeled route and ride-hail rates are assumptions.','TfL 道路通告供参考。模拟道路路线和网约车参数仍为假设。','Signalements TfL à titre indicatif. Trajet et VTC estimés.','Avisos TfL de referencia. Recorrido y viajes por app supuestos.','Сообщения TfL для справки. Маршрут и такси оценочные.','بلاغات TfL للمرجع. المسار وخدمة السيارات افتراضيان.'],
+    noTflRestrictions:['No overlapping TfL reports near the venue in the current feed.','当前 TfL 馈送未列出与该时段重叠的场馆附近通告。','Aucun signalement TfL correspondant près du site.','Sin avisos TfL coincidentes cerca del recinto.','Рядом с площадкой нет совпадающих сообщений TfL.','لا بلاغات TfL متطابقة قرب المكان.'],
+    nyRideMethod:['NYC TLC Zone 93 completed trips, June–July 2025, and Citi Field home games. Uses comparable hours and the extra pickups on game days. Summer observations are an approximation for other seasons.','使用 NYC TLC 第 93 区 2025 年 6–7 月完单和 Citi Field 主场赛程，按可比时段及比赛日接客增量估算。非夏季把这组数据作为近似。','Courses TLC zone 93, juin–juillet 2025, et matchs à Citi Field. Heures comparables et surplus les jours de match. Approximation hors été.','Viajes TLC de la zona 93, junio–julio de 2025, y partidos en Citi Field. Horas comparables y recogidas adicionales. Aproximación fuera de verano.','Поездки TLC в зоне 93 за июнь–июль 2025 и матчи Citi Field. Сравниваются часы и прирост поездок. Для других сезонов это приближение.','رحلات الدائرة 93 في يونيو ويوليو 2025 ومباريات سيتي فيلد. تُستخدم الساعات المتشابهة والرحلات الإضافية. تقدير لبقية الفصول.'],
+    nyCoverage:['Venue street layout and parking remain modeled. Local road restrictions are unavailable.','场馆道路与停车放行仍为模拟假设，未接入当地封路资料。','Voirie et parking modélisés. Pas de restrictions locales.','Calles y aparcamiento simulados. Sin cierres locales.','Улицы и парковка смоделированы. Перекрытия недоступны.','الطرق والمواقف محاكاة. الإغلاقات المحلية غير متاحة.'],
+    nyRideAutomatic:['Ride-hail values use NYC TLC history. Mode shares are editable event assumptions.','网约车等待和接客量使用纽约 TLC 历史数据估算。出行比例可调整。','Les paramètres VTC proviennent de l’historique TLC. Les parts modales sont réglables.','Los parámetros por app usan el historial de TLC. Las cuotas son ajustables.','Используются данные TLC. Доли видов транспорта можно менять.','تُستخدم بيانات TLC التاريخية لخدمة السيارات. نسب وسائل النقل قابلة للتعديل.'],
+    cityField:['City','城市','Ville','Ciudad','Город','المدينة'],
+    venueInfo:['Venue and access ↗','场馆与交通 ↗','Site et accès ↗','Recinto y acceso ↗','Арена и доступ ↗','المكان والوصول ↗'],
+    operatorSource:['Operator data','运营方资料','Données opérateur','Datos del operador','Данные оператора','بيانات المشغل'],
+    localEstimates:['Estimates for this venue','此场馆的模拟假设','Hypothèses pour ce site','Supuestos del recinto','Параметры площадки','افتراضات هذا المكان'],
+    localEstimateNote:['Use a train interval only when the operator’s timetable is missing. Zero leaves the rail data gap visible. Road and ride-hail inputs are local assumptions.','仅在缺少可用班表时使用假设班距。填 0 会保留数据缺口。道路和网约车参数为当地情景假设。','Intervalle simulé seulement si les horaires manquent. Zéro conserve le manque de données. Les paramètres routiers sont des hypothèses.','Usa intervalo supuesto solo si faltan horarios. Cero conserva el vacío. Los parámetros de carretera son supuestos.','Интервал задаётся только при отсутствии расписания. Ноль сохраняет пробел данных. Дорожные параметры оценочные.','يُستخدم الفاصل التقديري عند غياب الجدول. الصفر يبقي الفجوة ظاهرة. مدخلات الطرق تقديرية.'],
+    headway:['Fallback trains every (min)','无班表时的假设班距（分钟）','Intervalle de secours (min)','Intervalo alternativo (min)','Запасной интервал (мин)','الفاصل البديل (دقيقة)'],
+    lastRail:['Assumed last departure','假设末班时间','Dernier départ supposé','Última salida supuesta','Последний рейс по допущению','آخر مغادرة مفترضة'],
+    roadMinutes:['Road exit travel (min)','到道路出口车程（分钟）','Trajet routier jusqu’à la sortie (min)','Viaje a la salida vial (min)','Время до выезда (мин)','زمن الوصول للمخرج (دقيقة)'],
+    localRideWait:['Assumed ride-hail wait (min)','假设网约车等待（分钟）','Attente VTC supposée (min)','Espera por app supuesta (min)','Ожидание такси (допущение, мин)','انتظار سيارة التطبيق (افتراضي)'],
+    localRideRate:['Assumed ride-hail pickups (cars/min)','假设网约车接客（辆／分钟）','Prises en charge VTC supposées (véh./min)','Recogidas supuestas (coches/min)','Посадки в такси (допущение, машин/мин)','ركوب سيارات التطبيقات المفترض (مركبة/دقيقة)'],
+    history:['2024 seasonal rainfall','2024 同季历史降雨','Pluie saisonnière 2024','Lluvia estacional de 2024','Сезонные осадки 2024','أمطار الموسم لعام 2024'],
+    historyNote:['Historical 2024 rainfall, same month and hours. Cases use the median and a wetter sample rank.','使用 2024 年同月同时段历史降雨。两种情形分别参考中位和偏湿样本。','Pluie de 2024, même mois et mêmes heures. Cas médian et humide.','Lluvia de 2024, mismo mes y horas. Caso mediano y húmedo.','Осадки 2024 года в тот же месяц и часы. Медианный и более дождливый случаи.','أمطار 2024 للشهر والساعات نفسها. حالة وسطية وأخرى أكثر مطرًا.'],
+    schematic:['Modeled venue routes and egress points.','场馆周边道路和接驳点为模拟布置。','Routes et sorties modélisées.','Rutas y salidas simuladas.','Модельные маршруты и выезды.','طرق ومخارج محاكاة.'],
+    localSourceNote:['Road closures and venue ride-hail records are unavailable in this profile.','当前方案缺少当地封路及场馆网约车历史记录。','Restrictions routières et relevés VTC du site indisponibles.','Cierres y registros de viajes por app no disponibles.','Перекрытия и история такси для площадки недоступны.','قيود الطرق وسجلات سيارات التطبيقات غير متاحة.'],
+    headwaySource:['Published service intervals','运营方公布的班距','Intervalles publiés','Intervalos publicados','Опубликованные интервалы','الفواصل المنشورة'],
+    headwayDataNote:['Simulated departures use the operator’s service hours and headways. Exact future times are unknown.','模拟发车以港铁运营时段和班距为依据，具体时点为推算。','Départs simulés à partir des heures et intervalles de l’opérateur.','Salidas simuladas a partir de horarios e intervalos del operador.','Отправления смоделированы по часам работы и интервалам.','انطلاقات محاكاة وفق ساعات الخدمة والفواصل.'],
+    liveArrivals:['Live arrivals (reference)','实时到站（参考）','Arrivées en direct','Llegadas en vivo','Ближайшие поезда','الوصولات المباشرة'],
+    regular:['Regular timetable','常规周时刻表','Horaires réguliers','Horario habitual','Типовое расписание','الجدول المعتاد'],
+    regularNote:['Regular timetable. Check special-event and holiday service with the operator.','使用常规时刻表，节假日或活动特别班次请以运营方为准。','Horaire régulier. Vérifiez le service spécial auprès de l’opérateur.','Horario habitual. Consulta los cambios por festivos o eventos.','Типовое расписание. Уточняйте особый режим у оператора.','الجدول المعتاد. تحقّق من خدمات العطلات والفعاليات لدى المشغل.'],
+    liveNote:['Next arrivals only. This feed cannot cover the full event window.','仅提供即将到站的列车，四小时窗口未完整覆盖。','Prochaines arrivées seulement. Couverture incomplète.','Solo próximas llegadas. Ventana incompleta.','Только ближайшие поезда. Неполное покрытие.','الوصولات القريبة فقط. الفترة غير مغطاة بالكامل.'],
+    assumed:['Assumed timetable','假设班次','Horaire supposé','Horario supuesto','Расчётное расписание','جدول افتراضي'],
+    primaryOperating:['Station serving the venue is operating','场馆主车站正常运营','Gare principale en service','Estación principal operativa','Основная станция работает','المحطة الرئيسية تعمل'],
+    primaryPlan:['Main station in this plan','本方案的主车站状态','Gare principale dans ce plan','Estación principal en este plan','Основная станция в плане','المحطة الرئيسية في الخطة'],
+    launch:["Future events","未来活动","Événements futurs","Eventos futuros","Будущие события","فعاليات مستقبلية"],
     title:['Plan an event dispersal','预测活动散场','Planifier la sortie du public','Planificar la salida del público','Планирование выхода зрителей','تخطيط مغادرة الجمهور'],
     back:['Back to simulator','返回模拟器','Retour au simulateur','Volver al simulador','К симулятору','العودة إلى المحاكي'],
     scenario:['Describe the event and conditions','描述活动与条件','Décrire l’événement et les conditions','Describe el evento y las condiciones','Опишите событие и условия','صف الفعالية والظروف'],
@@ -13129,18 +13326,51 @@ const CityFutureReplay=(()=>{
     vehicles:['vehicles','辆车','véhicules','vehículos','авто','مركبة'],
     pedestrians:['pedestrians','位行人','piétons','peatones','пешеходов','مشاة'],
   };
+  const localWords={
+    exampleButton:['Use venue example','填入场馆示例','Exemple du site','Ejemplo del recinto','Пример площадки','مثال المكان'],
+    forecast:['Hourly forecast','逐小时天气预报','Prévision horaire','Pronóstico por hora','Почасовой прогноз','التوقع الساعي'],
+    date:['Local event date','活动当地日期','Date locale','Fecha local','Местная дата','تاريخ الفعالية المحلي'],
+    railShare:['Rail station share (%)','乘场馆主站轨道交通（%）','Part gare (%)','Cuota de estación (%)','Доля основной станции (%)','حصة المحطة (٪)'],
+    eastShare:['Direction 1 (% of rail riders)','方向 1（占轨道乘客 %）','Sens 1 (% du rail)','Sentido 1 (% tren)','Направление 1 (% пассажиров)','الاتجاه 1 (٪ من الركاب)'],
+    ttcShare:['Other transit share (%)','乘其他公交（%）','Part autres transports (%)','Cuota de otro transporte (%)','Доля другого транспорта (%)','حصة النقل الآخر (٪)'],
+    railSeats:['Free places per train','每班列车估计可用名额','Places libres par train','Plazas libres por tren','Свободные места в поезде','الأماكن الشاغرة للقطار'],
+    ttc:['Other local transit running','其他公共交通正常运营','Autres transports en service','Otro transporte operativo','Другой транспорт работает','النقل الآخر يعمل'],
+    ttcChanged:['Other transit in this plan','本方案的其他公共交通','Autres transports dans ce plan','Otro transporte en este plan','Другой транспорт в плане','النقل الآخر في الخطة'],
+    ttcWait:['Other transit wait (min)','其他公共交通预计等候（分钟）','Attente autres transports (min)','Espera de otro transporte (min)','Ожидание другого транспорта (мин)','انتظار النقل الآخر (دقيقة)'],
+    redirect:['Rail riders redirected to shuttles (%)','改乘接驳的轨道乘客（%）','Voyageurs rail vers navettes (%)','Viajeros desviados a lanzaderas (%)','Пересадка с поезда на шаттл (%)','ركاب القطار المحوّلون للحافلات (%)'],
+    rail:['Left by rail','经轨道离场','Sortis en train','Salieron en tren','Выехали поездом','غادروا بالقطار'],
+    waitingGO:['Waiting for rail','等列车','Attente du train','Esperan tren','Ждут поезд','ينتظرون القطار'],
+    goEvent:['Train departures','列车发车','Départs trains','Salidas de tren','Отправления поездов','مغادرة القطارات'],
+    goBoarded:['Boarded rail','搭乘列车离场','Montés en train','Subieron al tren','Сели на поезд','صعدوا إلى القطار'],
+    east:['Direction 1','方向 1','Sens 1','Sentido 1','Направление 1','الاتجاه 1'],
+    west:['Direction 2','方向 2','Sens 2','Sentido 2','Направление 2','الاتجاه 2'],
+    noReplayEvent:['No train departures or vehicle exits this minute.','此刻没有列车发车或车辆驶离。','Aucun départ ou véhicule à cette minute.','Sin salidas de tren o vehículos en este minuto.','Нет отправлений или выездов в эту минуту.','لا مغادرة قطارات أو مركبات في هذه الدقيقة.'],
+    replayPartial:['Only part of the rail window has departures data.','此时段只有部分轨道班次资料。','Horaires ferroviaires partiels.','Horarios ferroviarios parciales.','Доступна часть расписания.','تغطية جزئية لجدول القطار.'],
+    replayNoGO:['Rail timetable unavailable. Unserved riders remain in the model.','缺少班表，未获服务的轨道乘客保留在模拟中。','Horaires indisponibles. Les passagers restent dans le modèle.','Horarios no disponibles. Los viajeros siguen en el modelo.','Расписание недоступно. Пассажиры остаются в модели.','الجدول غير متاح. الركاب باقون في المحاكاة.'],
+    mapNote:['Modeled street layout. Green shows the shuttle path to the district exit.','场馆周边地图为示意。绿色线是接驳车到场区出口的模拟路线。','Carte modélisée. En vert, le trajet des navettes.','Mapa simulado. En verde, el trayecto de lanzadera.','Модельная карта. Зелёным показан маршрут шаттла.','خريطة افتراضية. الأخضر يوضح مسار الحافلة.'],
+    mapLabel:['Venue, rail station and shuttle route','场馆、轨道站和模拟接驳路线','Site, gare et trajet des navettes','Recinto, estación y recorrido de lanzadera','Площадка, станция и маршрут шаттла','المكان والمحطة ومسار الحافلة'],
+    rideAutomatic:['Ride-hail values are assumptions for this city. Set local rates in venue estimates.','此城的网约车参数为假设，可在场馆假设里调整。','Les paramètres VTC sont des hypothèses locales réglables.','Los parámetros por app son supuestos locales ajustables.','Параметры такси — настраиваемые допущения.','قيم سيارات التطبيقات افتراضات محلية قابلة للتعديل.'],
+    modeNote:['Road modes share a modeled exit. Transit waiting and road capacity are assumptions.','道路交通共用模拟出口。候车时间和道路容量仍包含假设。','Sortie routière partagée. Attente et capacité sont estimées.','Salida vial compartida. La espera y la capacidad son supuestas.','Общий выезд. Ожидание и пропускная способность оценочные.','مخرج مشترك. الانتظار وسعة الطريق افتراضيان.'],
+    modelNote:['Four-hour simulation. Rail riders leave at train departure and road riders after clearing the district exit. A station outage diverts its assigned riders to shuttles.','模拟四小时。轨道乘客随列车发车离场，道路乘客随车辆驶出场区离场。主站停运时，相关乘客改乘接驳。','Simulation de quatre heures. Sortie au départ du train ou au-delà du secteur. Une gare fermée reporte les voyageurs vers les navettes.','Simulación de cuatro horas. Se sale al partir el tren o al cruzar la salida. Una estación cerrada desvía viajeros a lanzaderas.','Четыре часа. Выход при отправлении поезда или выезде из района. Закрытие станции переводит пассажиров на шаттлы.','محاكاة أربع ساعات. تُحسب المغادرة عند انطلاق القطار أو عبور المخرج. عند إغلاق المحطة ينتقل الركاب إلى الحافلات.'],
+    loading:['Checking local transport and weather…','正在查询当地交通和天气…','Vérification du transport et de la météo…','Consultando transporte y clima…','Проверяем транспорт и погоду…','جارٍ التحقق من النقل والطقس…'],
+    static:['Showing the bundled historical and modeled inputs. Start the local server for online data.','当前使用随附的历史资料及模拟假设。在线数据需通过本地服务器加载。','Historique et hypothèses intégrés. Serveur local requis pour les sources en ligne.','Historial y supuestos incluidos. Los datos en línea requieren el servidor local.','Используются встроенная история и допущения. Для онлайн-данных нужен сервер.','تُستخدم البيانات المضمنة والافتراضات. يحتاج الاتصال إلى الخادم المحلي.'],
+    clockChange:['This window crosses a local clock change. Choose another time.','此时段跨越当地时钟切换，请换一个时段。','Cette plage traverse un changement d’heure.','El intervalo cruza un cambio de hora.','Интервал пересекает перевод часов.','الفترة تعبر تغيير التوقيت.'],
+  };
   const letters=['a','b','c'];
   const dateField=$id('future-date');
   const form=$id('future-form');
   const panel=$id('future-panel');
   const selectEvent=$id('future-event');
-  const defaultRoute=CityFutureStreets.plan(CityTorontoStreets,{});
+  const citySelect=$id('future-city');
+  let cityId='toronto',site=CityFutureVenues.layout(cityId);
+  const isToronto=()=>cityId==='toronto';
+  const hasRideData=()=>isToronto()||cityId==='newyork';
   const empty={status:'unavailable'};
   const locale=()=>$id('language').value;
-  const t=key=>words[key]?.[Math.max(0,['en','zh','fr','es','ru','ar'].indexOf(locale()))]??key;
+  const t=key=>((cityId==='newyork'&&key==='rideAutomatic'&&words.nyRideAutomatic)||(!isToronto()&&localWords[key])||words[key])?.[Math.max(0,['en','zh','fr','es','ru','ar'].indexOf(locale()))]??key;
   const value=name=>$id('future-'+name).value;
   const n=value=>new Intl.NumberFormat(locale(),{maximumFractionDigits:1}).format(value);
-  const localDate=date=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto'}).format(date);
+  const localDate=date=>new Intl.DateTimeFormat('sv-SE',{timeZone:site.zone}).format(date);
   const time=minute=>new Intl.DateTimeFormat(locale(),{timeZone:'UTC',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
     .format(new Date(Date.UTC(2020,0,1,0,minute)));
   function departureClock(date,minute){
@@ -13149,14 +13379,14 @@ const CityFutureReplay=(()=>{
     return '\u2066'+nextDate+' '+time(minute)+'\u2069';
   }
   const replay=CityFutureReplay.create({t,n,clock:departureClock});
-  const stamp=source=>new Intl.DateTimeFormat(locale(),{timeZone:'America/Toronto',dateStyle:'short',timeStyle:'short'}).format(new Date(source));
+  const stamp=source=>new Intl.DateTimeFormat(locale(),{timeZone:site.zone,dateStyle:'short',timeStyle:'short'}).format(new Date(source));
   const list=(id,text)=>$id(id).replaceChildren(...text.map(line=>{
     const element=document.createElement('li');
     element.textContent=line;
     return element;
   }));
   let current=null, events=[],eventsLoaded=false,statusKey='',parseKey='',dirty=false,requestId=0;
-  let route=defaultRoute;
+  let route=CityFutureVenues.roadRoute(cityId,{},10);
   let data={rail:empty,roads:empty,weather:empty};
 
   function setStatus(key){
@@ -13172,10 +13402,38 @@ const CityFutureReplay=(()=>{
 
   function translate(){
     for(const node of document.querySelectorAll('[data-future]'))node.textContent=t(node.dataset.future);
+    citySelect.replaceChildren(...Object.keys(CityFutureVenues.local).map(id=>new Option(CityVenues.name(id,locale()),id)));
+    citySelect.value=cityId;
     for(const letter of letters){
-      translatedOptions($id('future-weather-'+letter),['dry','light','rain','snow','forecast'],'snow');
-      if(letter!=='a')translatedOptions($id('future-ttc-'+letter),['same','on','off'],'same');
+      translatedOptions($id('future-weather-'+letter),['dry','light','rain','snow','forecast','history'],isToronto()?'snow':'history');
+      if(letter!=='a'){
+        translatedOptions($id('future-ttc-'+letter),['same','on','off'],'same');
+        translatedOptions($id('future-station-'+letter),['same','on','off'],'same');
+      }
     }
+    const venueName=locale()==='zh'?site.venue.siteZh:site.venue.siteName;
+    $id('future-venue-heading').textContent=venueName+' · '+CityVenues.name(cityId,locale());
+    $id('future-rail-title').textContent=locale()==='zh'?(site.venue.railZh||site.venue.railName):site.venue.railName;
+    $id('future-rail-link').href=site.rail;
+    $id('future-rail-link').textContent=isToronto()?'Metrolinx GTFS · Access and Use Agreement':t('operatorSource');
+    $id('future-weather-title').textContent=isToronto()?'ECCC':'Open-Meteo';
+    $id('future-weather-link').href=isToronto()?'https://api.weather.gc.ca/collections/citypageweather-realtime':'https://open-meteo.com/en/docs';
+    $id('future-weather-link').textContent=isToronto()?'Environment and Climate Change Canada':'Open-Meteo';
+    $id('future-road-panel').hidden=!isToronto()&&cityId!=='london';
+    $id('future-road-title').textContent=isToronto()?'Toronto RoDARS':'TfL';
+    $id('future-road-link').href=isToronto()?'https://open.toronto.ca/dataset/road-restrictions/':'https://api.tfl.gov.uk/';
+    $id('future-road-link').textContent=isToronto()?'City of Toronto · Road Restrictions':'Transport for London · Road Disruptions';
+    $id('future-calendar-link').href=isToronto()?'https://www.explace.on.ca/upcoming-events/':site.venue.source;
+    $id('future-calendar-link').textContent=t(isToronto()?'calendar':'venueInfo');
+    for(const element of panel.querySelectorAll('[data-toronto-only]'))element.hidden=!isToronto();
+    for(const element of panel.querySelectorAll('[data-local-only],#future-local-estimates,#future-local-coverage'))element.hidden=isToronto();
+    for(const element of panel.querySelectorAll('[data-modeled-rides]'))element.hidden=hasRideData();
+    $id('future-ride-evidence').hidden=!hasRideData();
+    $id('future-ride-method').textContent=t(isToronto()?'rideMethod':'nyRideMethod');
+    $id('future-ride-link').href=isToronto()?'https://open.toronto.ca/dataset/private-transportation-companies-summary-and-trip-data/':'https://data.cityofnewyork.us/d/nt46-nv3c';
+    $id('future-ride-link').textContent=isToronto()?'Toronto Open Data · PTC trips':'NYC TLC · High-volume FHV trips';
+    $id('future-match-link').href=isToronto()?'https://www.toronto.ca/news/torontos-fifa-world-cup-2026-final-match-schedule-is-now-available/':'https://www.mlb.com/mets/schedule/2025-06';
+    $id('future-match-link').textContent=isToronto()?'2026 Toronto match schedule':'MLB · New York Mets schedule';
     updateCalendar();
     $id('future-parse-status').textContent=t(parseKey);
     setStatus(statusKey);
@@ -13191,14 +13449,14 @@ const CityFutureReplay=(()=>{
     selectEvent.replaceChildren(new Option(t('custom'),''),
       ...events.map((event,index)=>new Option(event.title+' · '+event.first+(event.last===event.first?'':' – '+event.last),String(index))));
     selectEvent.value=chosen;
-    $id('future-event-field').hidden=!events.length;
+    $id('future-event-field').hidden=!isToronto()||!events.length;
   }
 
   async function get(path){
     if(location.protocol==='file:')return null;
     try{
-      const response=await fetch(new URL('../api/toronto/'+path,document.baseURI),
-        {signal:AbortSignal.timeout(28000),headers:{Accept:'application/json'}});
+      const response=await fetch(new URL('../api/'+path,document.baseURI),
+        {signal:AbortSignal.timeout(cityId==='paris'?65000:30000),headers:{Accept:'application/json'}});
       if(response.status===400)return {clockChange:true};
       if(response.ok&&response.headers.get('Content-Type')?.includes('application/json'))return await response.json();
     }catch{/* The offline view still uses the bundled municipal data. */}
@@ -13212,9 +13470,9 @@ const CityFutureReplay=(()=>{
     panel.hidden=false;
     $id('future-title').focus({preventScroll:true});
     window.scrollTo(0,0);
-    if(!eventsLoaded){
+    if(isToronto()&&!eventsLoaded){
       eventsLoaded=true;
-      const source=await get('events');
+      const source=await get('toronto/events');
       if(source?.status==='ok'){
         events=source.items;
         updateCalendar();
@@ -13235,7 +13493,7 @@ const CityFutureReplay=(()=>{
     if(input.people!==undefined)$id('future-people').value=input.people;
     if(input.date){dateField.value=input.date;selectEvent.value='';}
     if(input.time)$id('future-time').value=input.time;
-    if(input.ttc!==undefined)$id('future-ttc').checked=input.ttc;
+    if(input.ttc!==undefined)$id(isToronto()?'future-ttc':'future-rail-open').checked=input.ttc;
     if(input.weather)for(const letter of letters)$id('future-weather-'+letter).value=input.weather;
     if(parseKey==='parsed')changed();
   }
@@ -13270,13 +13528,18 @@ const CityFutureReplay=(()=>{
       roadCapacity:'road-capacity',ttcWait:'ttc-wait'
     }).map(([key,field])=>[key,Number(value(field))]));
     const base={...road,railShare,ttcShare,shuttleShare,carShare,rideShare,eastbound,start:hour*60+minute,
+      railOpen:isToronto()||$id('future-rail-open').checked,
+      rideWait:Number(value('local-ride-wait')),ridePickups:Number(value('local-ride-rate')),
       horizon:240,date:dateField.value,ttc:$id('future-ttc').checked};
     return {
+      cityId,headway:Number(value('headway')),lastRail:value('last-rail'),roadMinutes:Number(value('road-minutes')),
       cases:[0,1].map(i=>({...base,people:people[i],release:release[i],goSeats:goSeats[1-i],
         shuttleSeats:shuttleSeats[1-i],gates:splits[i]})),
       plans:[1,0].map(i=>letters.map((letter,index)=>{
         const ttc=index===0?'same':value('ttc-'+letter);
+        const station=isToronto()||index===0?'same':value('station-'+letter);
         return {fleet:fleets[index][i],weather:value('weather-'+letter),ttc:ttc==='same'?base.ttc:ttc==='on',
+          railOpen:station==='same'?base.railOpen:station==='on',
           redirect:index===0?0:Number(value('redirect-'+letter))};
       }))
     };
@@ -13295,12 +13558,19 @@ const CityFutureReplay=(()=>{
     setStatus('loading');
     replay.reset();
     $id('future-results').hidden=true;
-    const result=await get('window?'+new URLSearchParams({date:base.date,start:String(base.start)}));
+    const result=await get('future/window?'+new URLSearchParams({city:input.cityId,date:base.date,start:String(base.start)}));
     if(revision!==requestId)return;
     button.disabled=false;
     if(result?.clockChange){current=null;setStatus('clockChange');return;}
     data=result||{rail:empty,roads:empty,weather:empty};
-    route=CityFutureStreets.plan(CityTorontoStreets,data.roads);
+    if(!isToronto()&&input.headway>0&&!['ok','regular','headway'].includes(data.rail.status)){
+      const [hour,minute]=input.lastRail.split(':').map(Number);
+      let last=hour*60+minute;
+      if(last<360&&base.start>=1080)last+=1440;
+      data.rail=CityFutureVenues.assumedRail(base.start,base.horizon,input.headway,last);
+    }
+    data.seasonal=CityFutureVenues.seasonalRain(cityId,base.date,base.start,base.horizon);
+    route=CityFutureVenues.roadRoute(cityId,data.roads,input.roadMinutes);
     drawMap();
     showSources();
     if(data.weather.status!=='ok'&&input.plans[0].some(plan=>plan.weather==='forecast')){
@@ -13308,12 +13578,17 @@ const CityFutureReplay=(()=>{
       setStatus('missingForecast');
       return;
     }
-    const rideHistory=CityFutureRideHistory.estimate(CityTorontoRideData,base);
+    if(!data.seasonal&&input.plans[0].some(plan=>plan.weather==='history')){
+      current=null;
+      setStatus('missingForecast');
+      return;
+    }
+    const rideHistory=hasRideData()?CityFutureRideHistory.estimate(isToronto()?CityTorontoRideData:CityNYCRideData,base):null;
     current={...input,rideHistory,results:input.cases.map((a,i)=>CityFutureToronto.compare(
-      {...a,rideProfile:rideHistory.cases[i]}, {...data,shuttle:route},input.plans[i]))};
+      {...a,rideProfile:rideHistory?.cases[i]}, {...data,shuttle:route,historyWeather:data.seasonal?.kinds[i]},input.plans[i]))};
     showResults();
     $id('future-results').hidden=false;
-    replay.install(current,route,data.rail.status);
+    replay.install(current,route,data.rail.status,site);
     setStatus(dirty?'stale':result?'ready':'static');
     if(!panel.hidden)$id('future-results-title').focus();
   }
@@ -13321,22 +13596,30 @@ const CityFutureReplay=(()=>{
   function showSources(){
     const {rail,roads,weather}=data;
     const span=(id,source,suffix='')=>{
-      $id(id).textContent=t(source.status)+(suffix?' · '+suffix:'')+(source.fetched?' · '+stamp(source.fetched):'');
+      $id(id).textContent=t(source.status==='headway'?'headwaySource':source.status)+(suffix?' · '+suffix:'')+(source.fetched?' · '+stamp(source.fetched):'');
     };
     span('future-rail-state',rail,rail.first?rail.first+' – '+rail.last:'');
     span('future-roads-state',roads);
     span('future-weather-state',weather,weather.issued?stamp(weather.issued):'');
-    $id('future-snapshot').textContent='Toronto Centreline · '+CityTorontoStreets.collected;
-    const trains=(rail.departures||[]).map(train=>departureClock(data.date,train.minute)+' · '+t(train.direction)+' · '+(train.headsign||'GO'));
+    $id('future-snapshot').textContent=isToronto()?'Toronto Centreline · '+CityTorontoStreets.collected:t('schematic');
+    $id('future-local-coverage').textContent=t(cityId==='london'?'londonSourceNote':cityId==='newyork'?'nyCoverage':'localSourceNote');
+    const trains=(rail.departures||[]).map(train=>departureClock(data.date,train.minute)+' · '+t(train.direction)+' · '+(train.headsign||$id('future-rail-title').textContent));
+    if(rail.kind==='regular')trains.unshift(t('regularNote'));
+    if(rail.kind==='headway')trains.unshift(t('headwayDataNote'));
+    if(rail.live?.length)trains.unshift(t('liveArrivals')+' · '+rail.live.map(train=>
+      departureClock(data.date,train.minute)+' '+train.headsign).join(' / '));
+    if(rail.kind==='live')trains.unshift(t('liveNote'));
     list('future-trains',trains.length?trains:rail.status==='ok'?[t('noTrains')]:[]);
     const report=(roads.items||[]).map(item=>[
-      item.description||item.name,t(item.closed?'closure':'restriction'),t(item.planned?'planned':'unplanned'),
+      item.description||item.name,t(item.closed?'closure':'restriction'),
+      ...(roads.kind==='context'?[]:[t(item.planned?'planned':'unplanned')]),
       item.intervals.map(([a,b])=>stamp(a)+' – '+stamp(b)).join(', ')
     ].join(' · '));
     if(route.status==='blocked')report.unshift(t('blocked'));
-    list('future-restrictions',report.length?report:roads.status==='ok'?[t('noRestrictions')]:[]);
-    const hours=(weather.hours||[]).map(hour=>stamp(hour.at)+' · '+(hour.condition[locale()]||hour.condition.en)+' · '+t(hour.kind));
+    list('future-restrictions',report.length?report:roads.status==='ok'?[t(roads.kind==='context'?'noTflRestrictions':'noRestrictions')]:[]);
+    const hours=(weather.hours||[]).map(hour=>stamp(hour.at)+' · '+(hour.condition?.[locale()]||hour.condition?.en||n(hour.rain)+' mm / '+n(hour.snow)+' cm')+' · '+t(hour.kind));
     if(weather.status==='ok')hours.unshift(t('forecastBasis'));
+    if(data.seasonal)hours.push(t('historyNote')+' · '+n(data.seasonal.sample)+' · '+data.seasonal.kinds.map(t).join(' / '));
     list('future-hours',hours);
     const speed=(route.samples||[]).map(sample=>[
       sample.name,sample.date,sample.speed===null?'—':n(sample.speed)+' km/h',
@@ -13351,10 +13634,10 @@ const CityFutureReplay=(()=>{
   function showResults(){
     const ride=current.rideHistory;
     const base=current.cases[0];
-    const hasHistory=ride.cases[0].length>0;
+    const hasHistory=ride?.cases[0].length>0;
     $id('future-ride-coverage').textContent=hasHistory?
       ride.from+' – '+ride.to+' · '+n(ride.events)+' '+t('rideMatches'):t('rideDataMissing');
-    list('future-ride-estimates',ride.cases[0].filter(row=>row.at<base.horizon).map((row,index)=>{
+    list('future-ride-estimates',(ride?.cases[0]||[]).filter(row=>row.at<base.horizon).map((row,index)=>{
       const constrained=ride.cases[1][index];
       const profile=[row,constrained].map((value,i)=>[t(i?'higher':'lower'),
         n(value.wait)+' '+t('minute'),n(value.rides)+' '+t('rideRateUnit')].join(' '));
@@ -13392,7 +13675,7 @@ const CityFutureReplay=(()=>{
 
   function drawMap(){
     const canvas=$id('future-map'),ctx=canvas.getContext('2d');
-    const project=CityFutureReplay.project;
+    const project=site.project;
     function line(path,color,width){
       if(!path?.length)return;
       ctx.beginPath();
@@ -13411,18 +13694,19 @@ const CityFutureReplay=(()=>{
     }
     ctx.fillStyle='#0e1925';ctx.fillRect(0,0,840,510);
     ctx.lineJoin='round';ctx.lineCap='round';
-    for(const [,,kind,,path] of CityTorontoStreets.roads){
+    for(const [,,kind,,path] of isToronto()?CityTorontoStreets.roads:[]){
       const style={
         'Major Arterial':['#476078',3],'Minor Arterial':['#395368',2.6],
         'Major Railway':['#617198',1.5],'Major Shoreline':['#3a7895',2.25]
       }[kind]||['#253a4c',1.3];
       line(path,...style);
     }
+    for(const path of site.roads||[])line(path,'#425a70',3);
     line(route.outgoing,'#71e1c5',4);
     for(const item of data.roads.items||[])line(item.points,item.closed?'#ff998c':'#f1b760',4);
-    marker(CityFutureStreets.field,'BMO Field','#f2fb94',4);
-    marker(CityFutureStreets.go,'Exhibition GO','#a9bcff',-8);
-    marker(CityFutureStreets.pickup,t('pickup'),'#71e1c5',18);
+    marker(site.field,locale()==='zh'?site.venue.siteZh:site.venue.siteName,'#f2fb94',4);
+    marker(site.railPoint,$id('future-rail-title').textContent,'#a9bcff',-8);
+    marker(site.pickup,t('pickup'),'#71e1c5',18);
   }
 
   let lastDescription='';
@@ -13438,7 +13722,8 @@ const CityFutureReplay=(()=>{
     $id('future-open').focus();
   });
   $id('future-example').addEventListener('click',()=>{
-    $id('future-scenario').value=t('example');
+    $id('future-scenario').value=isToronto()?t('example'):
+      (locale()==='zh'?site.venue.siteZh:site.venue.siteName)+' · '+t('genericExample');
     applyDescription();
   });
   $id('future-parse').addEventListener('click',applyDescription);
@@ -13453,7 +13738,7 @@ const CityFutureReplay=(()=>{
     for(const [i,letter] of letters.entries()){
       $id('future-weather-'+letter).value=['dry','light','rain'][i];
       $id('future-fleet-'+letter).value=fleet;
-      if(i){$id('future-ttc-'+letter).value='same';$id('future-redirect-'+letter).value=0;}
+      if(i){$id('future-ttc-'+letter).value='same';$id('future-station-'+letter).value='same';$id('future-redirect-'+letter).value=0;}
     }
     changed();
   });
@@ -13470,12 +13755,53 @@ const CityFutureReplay=(()=>{
   },true);
   form.addEventListener('submit',submit);
   $id('language').addEventListener('change',translate);
-  dateField.min=localDate(new Date());
-  let nextDate=new Date(Date.now()+86400000);
-  while(['Sat','Sun'].includes(new Intl.DateTimeFormat('en-US',{timeZone:'America/Toronto',weekday:'short'}).format(nextDate))){
-    nextDate=new Date(nextDate.getTime()+86400000);
+  function initializeDate(){
+    dateField.min=localDate(new Date());
+    let nextDate=new Date(Date.now()+86400000);
+    while(['Sat','Sun'].includes(new Intl.DateTimeFormat('en-US',{timeZone:site.zone,weekday:'short'}).format(nextDate))){
+      nextDate=new Date(nextDate.getTime()+86400000);
+    }
+    dateField.value=localDate(nextDate);
   }
-  dateField.value=localDate(nextDate);
+
+  citySelect.addEventListener('change',()=>{
+    cityId=citySelect.value;
+    site=CityFutureVenues.layout(cityId);
+    requestId++;
+    replay.reset();
+    current=null;
+    data={rail:empty,roads:empty,weather:empty};
+    route=CityFutureVenues.roadRoute(cityId,{},Number(value('road-minutes')));
+    $id('future-results').hidden=true;
+    $id('future-run').disabled=false;
+    $id('future-scenario').value='';
+    $id('future-rail-open').checked=true;
+    $id('future-ttc').checked=false;
+    for(const letter of letters){
+      $id('future-weather-'+letter).value=isToronto()?'snow':'history';
+      if(letter!=='a'){
+        $id('future-station-'+letter).value='same';
+        $id('future-ttc-'+letter).value='same';
+      }
+    }
+    $id('future-headway').value=0;
+    $id('future-last-rail').value='00:30';
+    $id('future-road-minutes').value=10;
+    $id('future-local-ride-wait').value=10;
+    $id('future-local-ride-rate').value=3;
+    lastDescription='';
+    parseKey='';
+    setStatus('');
+    initializeDate();
+    translate();
+    if(isToronto()&&!eventsLoaded){
+      get('toronto/events').then(result=>{
+        if(result?.status==='ok'){events=result.items;eventsLoaded=true;updateCalendar();}
+      });
+    }
+  });
+
+  initializeDate();
   translate();
 })();
 </script>

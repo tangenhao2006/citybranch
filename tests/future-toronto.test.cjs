@@ -135,3 +135,13 @@ test('historical hourly pickup rates admit fractional vehicles and keep waits ti
   assert.equal(run.timeline[16],2);
   assert.equal(run.clear,19);
 });
+
+test('a branch with the primary venue station closed reallocates passengers to the shuttle',()=>{
+  const a={people:100,release:1,gates:[100,0,0],railShare:100,eastbound:100,ttcShare:0,
+    weather:'dry',goSeats:100,shuttleSeats:100,start:1320,horizon:30};
+  const [open,closed]=compare(a,{rail:{departures:[{minute:1340,direction:'east'}]},
+    shuttle:{status:'ok',outbound:5,return:5}},[{fleet:1},{fleet:1,railOpen:false}]);
+  assert.equal(open.rail,100);
+  assert.equal(closed.frames[20].trains,0);
+  assert.equal(closed.shuttle,100);
+});

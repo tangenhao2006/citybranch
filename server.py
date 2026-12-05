@@ -10,6 +10,7 @@ from urllib import error, request
 from urllib.parse import parse_qs, urlsplit
 
 from future_toronto import get_events, get_window, protect
+from future_cities import CITIES, get_city_window
 
 STATIC = Path(__file__).resolve().parent / "dist"
 KEY = os.environ.get("OPENAI_API_KEY")
@@ -67,16 +68,17 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json({"llm": bool(KEY)})
         elif url.path == "/api/toronto/events":
             self.send_json(protect(get_events))
-        elif url.path == "/api/toronto/window":
+        elif url.path in ("/api/toronto/window", "/api/future/window"):
             params = parse_qs(url.query)
             try:
                 day = date.fromisoformat(params.get("date", [""])[0])
                 minute = int(params.get("start", [""])[0])
-                if not 0 <= minute < 1440:
+                city = "toronto" if url.path == "/api/toronto/window" else params.get("city", [""])[0]
+                if not 0 <= minute < 1440 or city not in {"toronto", *CITIES}:
                     raise ValueError
-                window = get_window(day, minute)
+                window = get_window(day, minute) if city == "toronto" else get_city_window(city, day, minute)
             except (ValueError, OverflowError):
-                return self.send_json({"error": "Invalid Toronto date, time, or clock-change window."}, 400)
+                return self.send_json({"error": "Invalid city, date, time, or local clock-change window."}, 400)
             self.send_json(window)
         else:
             super().do_GET()

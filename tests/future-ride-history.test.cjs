@@ -22,3 +22,11 @@ test('missing event calibration is visible and does not silently invent venue pi
   assert.equal(profile.events,0);
   assert.deepEqual(profile.cases,[[],[]]);
 });
+
+test('Citi Field uses its own TLC zone observations and Mets game windows',()=>{
+  const nyc=require('../dist/nyc-ride-data');
+  const p=estimate(nyc,{date:'2026-12-08',start:1320,horizon:240});
+  assert.equal(p.events,23);
+  assert.deepEqual(p.cases[0][0],{at:0,wait:14,rides:60});
+  assert.deepEqual(p.cases[1][0],{at:0,wait:17,rides:42});
+});

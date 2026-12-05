@@ -6,6 +6,7 @@ import re
 import subprocess
 import time
 import zipfile
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
@@ -66,14 +67,23 @@ def iso(value):
     return value.isoformat(timespec="minutes")
 
 
-def parse_gtfs(body, day, start, end):
+def parse_gtfs(body, day, start, end, station_names=("Exhibition GO",), route_types=("2",), stop_ids=()):
     def seconds(value):
         hour, minute, second = map(int, value.split(":"))
         return hour * 3600 + minute * 60 + second
 
+    def station_key(value):
+        return "".join(char for char in unicodedata.normalize("NFKD", value.casefold()) if char.isalnum())
+
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
-        info = next(rows(archive, "feed_info"))
-        first, last = (feed_date(info[k]) for k in ("feed_start_date", "feed_end_date"))
+        members = set(archive.namelist())
+        info = next(rows(archive, "feed_info"), {}) if "feed_info.txt" in members else {}
+        calendar = list(rows(archive, "calendar")) if "calendar.txt" in members else []
+        exceptions = list(rows(archive, "calendar_dates")) if "calendar_dates.txt" in members else []
+        begins = [r["start_date"] for r in calendar] + [r["date"] for r in exceptions if r["exception_type"] == "1"]
+        ends = [r["end_date"] for r in calendar] + [r["date"] for r in exceptions if r["exception_type"] == "1"]
+        first = feed_date(info.get("feed_start_date") or min(begins))
+        last = feed_date(info.get("feed_end_date") or max(ends))
         last_day = day + timedelta(days=(end - 1) // 1440)
         result = {"status": "outside", "first": first.isoformat(), "last": last.isoformat(),
                   "version": info.get("feed_version"), "departures": []}
@@ -83,14 +93,14 @@ def parse_gtfs(body, day, start, end):
         valid_days = [day + timedelta(days=i) for i in range(-1, (end - 1) // 1440 + 1)]
         dates = {value.strftime("%Y%m%d"): value for value in valid_days if first <= value <= last}
         active = {key: set() for key in dates}
-        if "calendar.txt" in archive.namelist():
+        if calendar:
             weekdays = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-            for row in rows(archive, "calendar"):
+            for row in calendar:
                 for key, value in dates.items():
                     if row["start_date"] <= key <= row["end_date"] and row[weekdays[value.weekday()]] == "1":
                         active[key].add(row["service_id"])
-        if "calendar_dates.txt" in archive.namelist():
-            for row in rows(archive, "calendar_dates"):
+        if exceptions:
+            for row in exceptions:
                 if row["date"] in active:
                     services = active[row["date"]]
                     if row["exception_type"] == "1":
@@ -101,13 +111,15 @@ def parse_gtfs(body, day, start, end):
         for key, services in active.items():
             for service in services:
                 offsets.setdefault(service, []).append((dates[key] - day).days * 86400)
-        rail = {row["route_id"] for row in rows(archive, "routes") if row["route_type"] == "2"}
+        rail = {row["route_id"]: row for row in rows(archive, "routes") if row["route_type"] in route_types}
         trips = {r["trip_id"]: r for r in rows(archive, "trips")
                  if r["service_id"] in offsets and r["route_id"] in rail}
         stops = {r["stop_id"]: r for r in rows(archive, "stops")}
-        stations = {key for key, r in stops.items() if r["stop_name"].strip().casefold() == "exhibition go"}
+        names = {station_key(name) for name in station_names}
+        stations = {key for key, r in stops.items()
+                    if key in stop_ids or (not stop_ids and station_key(r["stop_name"]) in names)}
         if not stations:
-            raise ValueError("Exhibition GO is missing from the feed")
+            raise ValueError("The selected station is missing from the feed")
         platforms = stations | {key for key, r in stops.items() if r.get("parent_station") in stations}
         times = {}
         for row in rows(archive, "stop_times"):
@@ -122,13 +134,17 @@ def parse_gtfs(body, day, start, end):
                 next_stop = next((entry["stop_id"] for entry in entries[index+1:] if entry["stop_id"] not in platforms), None)
                 if next_stop is None or not row["departure_time"]:
                     continue
-                direction = "east" if float(stops[next_stop]["stop_lon"]) > float(stops[stop]["stop_lon"]) else "west"
+                trip_info = trips[trip]
+                if station_names == ("Exhibition GO",) or trip_info.get("direction_id") not in ("0", "1"):
+                    direction = "east" if float(stops[next_stop]["stop_lon"]) > float(stops[stop]["stop_lon"]) else "west"
+                else:
+                    direction = "east" if trip_info["direction_id"] == "0" else "west"
                 for offset in offsets[trips[trip]["service_id"]]:
                     departure = offset + seconds(row["departure_time"])
                     if start * 60 <= departure < end * 60:
                         result["departures"].append({
                             "minute": departure // 60, "time": row["departure_time"],
-                            "direction": direction, "headsign": trips[trip].get("trip_headsign"),
+                            "direction": direction, "headsign": trip_info.get("trip_headsign") or stops[next_stop]["stop_name"],
                             "serviceDate": (day + timedelta(days=offset//86400)).isoformat(),
                         })
         result["departures"].sort(key=lambda item: item["minute"])

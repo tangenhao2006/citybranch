@@ -154,9 +154,28 @@ Change the storm timing, its duration, the number of buses moved, or when the tr
 
 In the default run, moving two buses cuts concert attendees' average combined shuttle-and-train queue wait from 9:15 to 6:20, while increasing attraction visitors' wait from 3:43 to 4:56. All 1,220 passengers eventually board. These are queue waits, not door-to-door trip times.
 
-## Toronto future-event dispersal
+## Future-event dispersal
 
-Run `python3 server.py` and open [the local CityBranch app](http://127.0.0.1:8765/). Choose **Toronto future events**. Enter an event description, including an ISO date or 24-hour time if known, or choose a date from the [Exhibition Place calendar](https://www.explace.on.ca/upcoming-events/). The calendar fills the date only. Use an organizer's dispersal time, attendance, gate split, fleet, and capacity when available. Numeric fields accept values such as `2000` and `1800–2200`. The comparison combines endpoints into two sensitivity cases. A, B, and C use the same source snapshot and passenger assignments for each case. B and C can change the shuttle fleet, weather, TTC availability, and the percentage of GO passengers assigned to shuttles.
+Open **Future events** and pick one of the nine modeled venue cities. The A/B/C comparison, mixed transport modes and shared playback controls work across all cities. Use a local date and time. In the eight cities outside Toronto, the default weather scenarios compare the median and wetter 2024 ERA5 rainfall patterns for the selected month and local hours. The optional [Open-Meteo forecast](https://open-meteo.com/en/docs) uses the venue's coordinates and municipality time zone when the whole four-hour forecast window is available. Toronto retains the ECCC and municipal sources described below.
+
+| Venue city | Station data used by the simulator |
+| --- | --- |
+| New York · Citi Field | [MTA static GTFS](https://api.mta.info/) at Mets–Willets Point |
+| Los Angeles · BMO Stadium | [LA Metro static GTFS](https://github.com/LACMTA/gtfs) at Expo Park / USC |
+| Paris · Stade de France | [Île-de-France Mobilités GTFS](https://transport.data.gouv.fr/datasets/reseau-urbain-et-interurbain-dile-de-france-mobilites) at Saint-Denis – Porte de Paris |
+| Tokyo · Japan National Stadium | [Toei timetable](https://www.kotsu.metro.tokyo.jp/subway/stations/kokuritsu-kyogijo.html) via ODPT public GTFS at Kokuritsu-Kyōgijō |
+| London · Wembley Stadium | [TfL](https://api.tfl.gov.uk/) regular weekly Jubilee and Metropolitan timetables at Wembley Park. Nearby TfL road reports provide context |
+| Hong Kong · Kai Tak Stadium | [MTR service hours and published headways](https://www.mtr.com.hk/en/customer/services/train_service_index.html) approximate departures at Sung Wong Toi, with [live arrivals](https://data.gov.hk/en-data/dataset/mtr-data2-nexttrain-data) where available |
+| Beijing · National Stadium | [Olympic Sports Center operator reference](https://www.bjsubway.com/station/xltcx/line8/2013-12-27/371.html?sk=1). Individual future departures are unavailable |
+| Shanghai · Shanghai Stadium | [Shanghai Metro operator reference](https://service.shmetro.com/). Individual future departures at Shanghai Indoor Stadium are unavailable |
+
+The event clock uses scheduled departures only within the feed's published dates, and identifies weekly timetables and headway scenarios when exact date-specific departures are unavailable. An optional **fallback train interval** creates an explicitly assumed schedule when no timetable is available. With the interval set to zero, unserved rail passengers remain in the modeled area. For cities outside Toronto the venue road layouts, road exit travel times and train spare capacity are scenario assumptions. Toronto and New York automatically estimate ride-hail waits and rates. Other cities expose local ride-hail inputs as assumptions. The local Python server is required for online weather, rail data and road reports.
+
+New York ride-hail estimates use [NYC TLC high-volume trip data](https://data.cityofnewyork.us/d/nt46-nv3c) for pickup Zone 93 in June and July 2025 and compare date-and-time matched reference windows with [Citi Field home games](https://www.mlb.com/mets/schedule/2025-06). Game egress is approximated as three hours after the scheduled start. The historical sample is from summer and the modeled rates use zone-level changes in completed trips. Regenerate the bundled NYC snapshot with `python3 scripts/build_nyc_ride_history.py`.
+
+### Toronto reference scenario
+
+Run `python3 server.py` and open [the local CityBranch app](http://127.0.0.1:8765/). Choose **Future events**, then **Toronto**. Enter an event description, including an ISO date or 24-hour time if known, or choose a date from the [Exhibition Place calendar](https://www.explace.on.ca/upcoming-events/). The calendar fills the date only. Use an organizer's dispersal time, attendance, gate split, fleet, and capacity when available. Numeric fields accept values such as `2000` and `1800–2200`. The comparison combines endpoints into two sensitivity cases. A, B, and C use the same source snapshot and passenger assignments for each case. B and C can change the shuttle fleet, weather, TTC availability, and the percentage of GO passengers assigned to shuttles.
 
 - [Metrolinx GTFS](https://www.gotransit.com/en/partner-with-us/software-developers) provides planned train departures with boarding at Exhibition GO by local service date and direction. The model keeps TTC service independent of those GO departures and asks for assumed remaining GO places per train. Coverage can end in the middle of a modeled night.
 - [Toronto RoDARS](https://open.toronto.ca/dataset/road-restrictions/) provides published planned and unplanned restrictions overlapping the four-hour window. The route treats an overlapping full closure conservatively as closed for the window and applies a modeled penalty to other matching restrictions. Feed absence does not confirm that a future road will be open.

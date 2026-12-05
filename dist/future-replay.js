@@ -5,7 +5,7 @@ const CityFutureReplay=(()=>{
   const goColor='#a9bcff', shuttleColor='#71e1c5', carColor='#ffc38d';
   const project=([lon,lat])=>[(lon+79.430)/.026*840,(43.643-lat)/.016*510];
 
-  function preparePath(points=[]){
+  function preparePath(project,points=[]){
     let distance=0;
     return points.map((point,index)=>{
       const xy=project(point);
@@ -45,7 +45,7 @@ const CityFutureReplay=(()=>{
     ].map(get);
     const rows=[...get('replay-queues').rows];
     const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-    let model=null,path=[],moments=[],minute=0,playhead=0,animation=0;
+    let model=null,layout=null,path=[],moments=[],minute=0,playhead=0,animation=0;
     let lastTick=0,lastDraw=0;
     const active=()=>model.results[Number(caseSelect.value)];
     const horizon=()=>model.cases[0].horizon;
@@ -57,7 +57,8 @@ const CityFutureReplay=(()=>{
       moments=runs[0].frames.flatMap((frame,index)=>{
         const shuttle=runs.some(run=>run.frames[index].leftShuttle>0);
         const cars=runs.some(run=>run.frames[index].leftCar+run.frames[index].leftRide>0);
-        return frame.trains||shuttle||cars?[{minute:index,go:frame.trains>0,shuttle,cars}]:[];
+        const go=runs.some(run=>run.frames[index].trains>0);
+        return go||shuttle||cars?[{minute:index,go,shuttle,cars}]:[];
       });
     }
 
@@ -160,8 +161,8 @@ const CityFutureReplay=(()=>{
         ctx.strokeStyle=color;ctx.lineWidth=(flash?3:1.5)*unit;
         ctx.beginPath();ctx.arc(x,y,(7+Math.min(6,Math.sqrt(count)/3))*unit,0,2*Math.PI);ctx.stroke();
       }
-      ring(project(CityFutureStreets.go),frame.waitingGO,goColor,frame.trains);
-      ring(project(CityFutureStreets.pickup),frame.waitingShuttle,shuttleColor,false);
+      ring(layout.project(layout.railPoint),frame.waitingGO,goColor,frame.trains);
+      ring(layout.project(layout.pickup),frame.waitingShuttle,shuttleColor,false);
       if(!path.length)return;
       const at=reducedMotion.matches?minute:playhead;
       ctx.fillStyle=shuttleColor;
@@ -204,7 +205,7 @@ const CityFutureReplay=(()=>{
       chart.setAttribute('aria-label',t('chart'));
       events.setAttribute('aria-label',t('replayEvents'));
       if(!model)return;
-      get('replay-coverage').textContent=model.coverage==='ok'?'':t(
+      get('replay-coverage').textContent=['ok','regular','headway','assumed'].includes(model.coverage)?'':t(
         model.coverage==='partial'?'replayPartial':'replayNoGO');
       showMinute();
     }
@@ -247,10 +248,11 @@ const CityFutureReplay=(()=>{
       get('map-home').append(figure);
     }
 
-    function install(result,route,coverage){
+    function install(result,route,coverage,site){
       pause();
       model={...result,coverage};
-      path=preparePath(route.outgoing);
+      layout=site;
+      path=preparePath(site.project,route.outgoing);
       slider.max=horizon();
       caseSelect.value='1';
       mapPlan.value='0';

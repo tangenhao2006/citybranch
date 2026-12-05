@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=future-ptc-1">
+<link rel="stylesheet" href="./style.css?v=future-cities-1">
 <script defer src="./venue.js?v=20261203-15"></script>
 <script defer src="./venues.js?v=homepage-1"></script>
 <script defer src="./rain.js?v=20261203-15"></script>
@@ -35,11 +35,13 @@
 <script defer src="./history-ui.js?v=homepage-1"></script>
 <script defer src="./toronto-streets.js?v=future-1"></script>
 <script defer src="./future-streets.js?v=future-1"></script>
-<script defer src="./toronto-ride-data.js?v=future-ptc-1"></script>
-<script defer src="./future-ride-history.js?v=future-ptc-1"></script>
-<script defer src="./future-toronto.js?v=future-ptc-1"></script>
-<script defer src="./future-replay.js?v=future-ptc-1"></script>
-<script defer src="./future-toronto-ui.js?v=future-ptc-1"></script>
+<script defer src="./toronto-ride-data.js?v=future-cities-1"></script>
+<script defer src="./nyc-ride-data.js?v=future-cities-1"></script>
+<script defer src="./future-ride-history.js?v=future-cities-1"></script>
+<script defer src="./future-toronto.js?v=future-cities-1"></script>
+<script defer src="./future-replay.js?v=future-cities-1"></script>
+<script defer src="./future-venues.js?v=future-cities-1"></script>
+<script defer src="./future-toronto-ui.js?v=future-cities-1"></script>
 </head>
 <body>
 <header class="top">
@@ -68,7 +70,7 @@
     <span class="demo-caption" id="demo-caption" data-copy="demoCaption"></span>
   </div>
   <div class="homepage-options">
-    <button type="button" id="future-open" class="ghost" data-future="launch">Toronto future events</button>
+    <button type="button" id="future-open" class="ghost" data-future="launch">Future events</button>
     <details class="launch-menu" id="more-demos">
       <summary data-copy="moreDemos"></summary>
       <div class="launch-options">
@@ -376,17 +378,18 @@
 </div>
 <section id="future-panel" hidden aria-labelledby="future-title">
   <header class="future-hero">
-    <div><p>Exhibition Place · Toronto</p><h1 id="future-title" tabindex="-1" data-future="title"></h1></div>
+    <div><p id="future-venue-heading"></p><h1 id="future-title" tabindex="-1" data-future="title"></h1></div>
     <button type="button" id="future-back" class="ghost" data-future="back"></button>
   </header>
   <div class="future-workspace">
     <form id="future-form" class="future-form">
       <div class="future-fields">
+        <label class="future-full"><span data-future="cityField"></span><select id="future-city"></select></label>
         <label class="future-full"><span data-future="scenario"></span><textarea id="future-scenario" dir="auto" rows="2" maxlength="240"></textarea></label>
         <div class="future-full future-actions">
           <button id="future-example" class="ghost" type="button" data-future="exampleButton"></button>
           <button id="future-parse" class="ghost" type="button" data-future="parse"></button>
-          <a href="https://www.explace.on.ca/upcoming-events/" target="_blank" rel="noopener" data-future="calendar"></a>
+          <a id="future-calendar-link" href="https://www.explace.on.ca/upcoming-events/" target="_blank" rel="noopener"></a>
         </div>
         <p id="future-parse-status" class="future-full future-note" role="status"></p>
         <label class="future-full" id="future-event-field" hidden><span data-future="chooseEvent"></span><select id="future-event"></select></label>
@@ -410,7 +413,19 @@
         <button id="future-mixed" type="button" class="ghost future-full" data-future="mixed"></button>
         <label><span data-future="railSeats"></span><input id="future-go-seats" dir="ltr" value="120–200" required maxlength="17"></label>
         <label><span data-future="busSeats"></span><input id="future-seats" dir="ltr" value="40–50" required maxlength="17"></label>
+        <label class="future-check future-full" data-local-only hidden><input id="future-rail-open" type="checkbox" checked><span data-future="primaryOperating"></span></label>
         <label class="future-check future-full"><input id="future-ttc" type="checkbox"><span data-future="ttc"></span></label>
+        <details class="future-full future-mode-settings" id="future-local-estimates" hidden>
+          <summary data-future="localEstimates"></summary>
+          <p class="future-note" data-future="localEstimateNote"></p>
+          <div class="future-fields">
+            <label><span data-future="headway"></span><input id="future-headway" type="number" min="0" max="120" value="0" required></label>
+            <label><span data-future="lastRail"></span><input id="future-last-rail" type="time" value="00:30" required></label>
+            <label><span data-future="roadMinutes"></span><input id="future-road-minutes" type="number" min="1" max="120" value="10" required></label>
+            <label data-modeled-rides><span data-future="localRideWait"></span><input id="future-local-ride-wait" type="number" min="0" max="120" value="10" required></label>
+            <label data-modeled-rides><span data-future="localRideRate"></span><input id="future-local-ride-rate" type="number" min="0" max="120" value="3" required></label>
+          </div>
+        </details>
         <details class="future-full future-mode-settings">
           <summary data-future="modeSettings"></summary>
           <p class="future-note" data-future="modeNote"></p>
@@ -434,12 +449,14 @@
           <label><span data-future="fleet"></span><input id="future-fleet-b" dir="ltr" value="8–9" required maxlength="17"></label>
           <label><span data-future="weather"></span><select id="future-weather-b"></select></label>
           <label class="future-ttc-override"><span data-future="ttcChanged"></span><select id="future-ttc-b"></select></label>
+          <label class="future-ttc-override" data-local-only hidden><span data-future="primaryPlan"></span><select id="future-station-b"></select></label>
           <label class="future-ttc-override"><span data-future="redirect"></span><input id="future-redirect-b" type="number" min="0" max="100" value="0" required></label>
         </div>
         <div class="future-fields"><strong>C</strong>
           <label><span data-future="fleet"></span><input id="future-fleet-c" dir="ltr" value="12–13" required maxlength="17"></label>
           <label><span data-future="weather"></span><select id="future-weather-c"></select></label>
           <label class="future-ttc-override"><span data-future="ttcChanged"></span><select id="future-ttc-c"></select></label>
+          <label class="future-ttc-override" data-local-only hidden><span data-future="primaryPlan"></span><select id="future-station-c"></select></label>
           <label class="future-ttc-override"><span data-future="redirect"></span><input id="future-redirect-c" type="number" min="0" max="100" value="15" required></label>
         </div>
       </fieldset>
@@ -470,7 +487,7 @@
           <summary data-future="modeTotals"></summary>
           <div class="future-table">
             <table>
-              <thead><tr><th scope="col" data-future="plan"></th><th scope="col">GO</th><th scope="col">TTC</th>
+              <thead><tr><th scope="col" data-future="plan"></th><th scope="col" data-future="railMode"></th><th scope="col" data-future="otherMode"></th>
                 <th scope="col" data-future="shuttleMode"></th><th scope="col" data-future="carMode"></th>
                 <th scope="col" data-future="rideMode"></th><th scope="col" data-future="walkMode"></th></tr></thead>
               <tbody id="future-mode-rows"></tbody>
@@ -538,24 +555,25 @@
       <section class="future-sources" aria-labelledby="future-sources-title">
         <h2 id="future-sources-title" data-future="sources"></h2>
         <p class="future-note" id="future-snapshot"></p>
-        <p class="future-note" lang="en">Data used in this product or service is provided with the permission of Metrolinx. Metrolinx makes no representations or warranties of any kind, express or implied, with respect to the Data and assumes no responsibility for the accuracy or currency of the data used in this product or service.</p>
-        <details open><summary>Exhibition GO <span id="future-rail-state"></span></summary><ul id="future-trains"></ul><a href="https://www.gotransit.com/en/partner-with-us/software-developers" target="_blank" rel="noopener">Metrolinx GTFS · Access and Use Agreement</a></details>
-        <details><summary>Toronto RoDARS <span id="future-roads-state"></span></summary><ul id="future-restrictions"></ul><a href="https://open.toronto.ca/dataset/road-restrictions/" target="_blank" rel="noopener">City of Toronto · Road Restrictions</a></details>
-        <details><summary>ECCC <span id="future-weather-state"></span></summary><ul id="future-hours"></ul><a href="https://api.weather.gc.ca/collections/citypageweather-realtime" target="_blank" rel="noopener">Environment and Climate Change Canada</a></details>
-        <details open>
+        <p class="future-note" lang="en" data-toronto-only>Data used in this product or service is provided with the permission of Metrolinx. Metrolinx makes no representations or warranties of any kind, express or implied, with respect to the Data and assumes no responsibility for the accuracy or currency of the data used in this product or service.</p>
+        <details open><summary><b id="future-rail-title"></b> <span id="future-rail-state"></span></summary><ul id="future-trains"></ul><a id="future-rail-link" href="https://www.gotransit.com/en/partner-with-us/software-developers" target="_blank" rel="noopener"></a></details>
+        <details id="future-road-panel"><summary><b id="future-road-title"></b> <span id="future-roads-state"></span></summary><ul id="future-restrictions"></ul><a id="future-road-link" href="https://open.toronto.ca/dataset/road-restrictions/" target="_blank" rel="noopener"></a></details>
+        <details><summary><b id="future-weather-title"></b> <span id="future-weather-state"></span></summary><ul id="future-hours"></ul><a id="future-weather-link" href="https://api.weather.gc.ca/collections/citypageweather-realtime" target="_blank" rel="noopener"></a></details>
+        <details open id="future-ride-evidence">
           <summary data-future="rideEvidence"></summary>
           <p class="future-note" id="future-ride-coverage"></p>
-          <p class="future-note" data-future="rideMethod"></p>
+          <p class="future-note" id="future-ride-method"></p>
           <ul id="future-ride-estimates"></ul>
-          <a href="https://open.toronto.ca/dataset/private-transportation-companies-summary-and-trip-data/" target="_blank" rel="noopener">Toronto Open Data · PTC trips</a> ·
-          <a href="https://www.toronto.ca/news/torontos-fifa-world-cup-2026-final-match-schedule-is-now-available/" target="_blank" rel="noopener">2026 Toronto match schedule</a>
+          <a id="future-ride-link" href="https://open.toronto.ca/dataset/private-transportation-companies-summary-and-trip-data/" target="_blank" rel="noopener">Toronto Open Data · PTC trips</a> ·
+          <a id="future-match-link" href="https://www.toronto.ca/news/torontos-fifa-world-cup-2026-final-match-schedule-is-now-available/" target="_blank" rel="noopener">2026 Toronto match schedule</a>
         </details>
-        <details><summary data-future="counts"></summary><ul id="future-counts"></ul>
+        <details data-toronto-only><summary data-future="counts"></summary><ul id="future-counts"></ul>
           <a href="https://open.toronto.ca/dataset/toronto-centreline-tcl/" target="_blank" rel="noopener">Toronto Centreline</a> ·
           <a href="https://open.toronto.ca/dataset/traffic-volumes-midblock-vehicle-speed-volume-and-classification-counts/" target="_blank" rel="noopener">Midblock counts</a> ·
           <a href="https://open.toronto.ca/dataset/traffic-volumes-at-intersections-for-all-modes/" target="_blank" rel="noopener">Intersection counts</a>
         </details>
-        <p class="future-note" data-future="license"></p>
+        <p class="future-note" data-toronto-only data-future="license"></p>
+        <p class="future-note" id="future-local-coverage" hidden></p>
       </section>
     </div>
   </div>

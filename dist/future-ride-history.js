@@ -15,7 +15,7 @@ const CityFutureRideHistory=(()=>{
     return sorted[low]+(sorted[Math.ceil(index)]-sorted[low])*(index-low);
   }
 
-  function eventSamples({days,matches}){
+  function eventSamples({days,matches},excluded){
     const samples=[];
     for(const [day,startHour] of matches){
       let rides=0,wait=0,weight=0;
@@ -28,7 +28,7 @@ const CityFutureRideHistory=(()=>{
         for(let week=-8;week<=8;week++){
           const date=asDay(observedDay+week*7*dayMs);
           const row=days[date]?.[hour];
-          if(!isTournament(date)&&row?.[1]!=null)controls.push(row);
+          if(!excluded(date,hour)&&row?.[1]!=null)controls.push(row);
         }
         if(observed?.[1]==null||controls.length<4)break;
         rides+=observed[0]-quantile(controls.map(row=>row[0]),.5);
@@ -41,20 +41,23 @@ const CityFutureRideHistory=(()=>{
   }
 
   function estimate(data,{date,start,horizon}){
-    const samples=eventSamples(data);
+    const matchDays=new Set(data.matches.map(([day])=>day));
+    const excluded=(day,hour)=>data.excludeMatches?
+      matchDays.has(day)||(hour<3&&matchDays.has(asDay(parse(day)-dayMs))):isTournament(day);
+    const samples=eventSamples(data,excluded);
     const dates=Object.keys(data.days).sort();
     const result={events:samples.length,from:dates[0],to:dates.at(-1),cases:[[],[]]};
     if(samples.length<3)return result;
 
     const rideRates=[.5,.25].map(q=>Math.max(0,Math.round(quantile(samples.map(x=>x.rides),q))));
     const waitAdjustments=[.5,.75].map(q=>Math.max(0,quantile(samples.map(x=>x.wait),q)));
-    const ordinary=dates.filter(day=>!isTournament(day));
+    const ordinary=dates;
     for(let at=0;at<=horizon;){
       const local=start+at;
       const hour=Math.floor(local/60)%24;
       const day=asDay(parse(date)+Math.floor(local/1440)*dayMs);
       const targetWeekday=weekday(day), targetSeason=season(day);
-      const candidates=ordinary.filter(day=>weekday(day)===targetWeekday&&data.days[day][hour][1]!=null);
+      const candidates=ordinary.filter(day=>weekday(day)===targetWeekday&&!excluded(day,hour)&&data.days[day][hour][1]!=null);
       function distance(candidate){
         const difference=Math.abs(season(candidate)-targetSeason);
         return Math.min(difference,366-difference);

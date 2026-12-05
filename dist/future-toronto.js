@@ -44,7 +44,8 @@ const CityFutureToronto = (() => {
     const a={...base,...plan};
     const {people,horizon,start}=a;
     const sourceWeather=sources.weather?.kind;
-    const weather=a.weather==='forecast'?sourceWeather||'dry':a.weather;
+    const weather=a.weather==='forecast'?sourceWeather||'dry':
+      a.weather==='history'?sources.historyWeather||'dry':a.weather;
     const [walkFactor,driveFactor]=weatherFactors[weather];
     const walk={
       east:[6,5,9], west:[6,5,9], shuttle:[6,4,8], direct:[14,12,10],
@@ -56,7 +57,7 @@ const CityFutureToronto = (() => {
     const carEnd=shuttleEnd+a.carShare;
     const rideEnd=carEnd+a.rideShare;
     const trains=Array.from({length:horizon+1},()=>[]);
-    for(const train of sources.rail?.departures||[]){
+    for(const train of a.railOpen===false?[]:sources.rail?.departures||[]){
       const minute=train.minute-start;
       if(minute>=0&&minute<=horizon)trains[minute].push(train.direction);
     }
@@ -65,7 +66,7 @@ const CityFutureToronto = (() => {
       const intent=sample(i,113);
       let channel='direct';
       if(intent<a.railShare){
-        channel=sample(i,911)<(a.redirect??0)?'shuttle':sample(i,353)<a.eastbound?'east':'west';
+        channel=a.railOpen===false||sample(i,911)<(a.redirect??0)?'shuttle':sample(i,353)<a.eastbound?'east':'west';
       }else if(intent<ttcEnd)channel=a.ttc?'ttc':'shuttle';
       else if(intent<shuttleEnd)channel='shuttle';
       else if(intent<carEnd)channel='car';
