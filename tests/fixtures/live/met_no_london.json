@@ -1,0 +1,136 @@
+{
+ "type": "Feature",
+ "geometry": {
+  "type": "Point",
+  "coordinates": [
+   -0.2795,
+   51.556,
+   40
+  ]
+ },
+ "properties": {
+  "meta": {
+   "updated_at": "2026-12-08T19:41:12Z"
+  },
+  "timeseries": [
+   {
+    "time": "2026-12-08T19:00:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "air_temperature": 4.1
+      }
+     },
+     "next_1_hours": {
+      "summary": {
+       "symbol_code": "cloudy"
+      },
+      "details": {
+       "precipitation_amount": 0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-12-08T20:00:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "air_temperature": 4.1
+      }
+     },
+     "next_1_hours": {
+      "summary": {
+       "symbol_code": "cloudy"
+      },
+      "details": {
+       "precipitation_amount": 0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-12-08T21:00:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "air_temperature": 4.1
+      }
+     },
+     "next_1_hours": {
+      "summary": {
+       "symbol_code": "lightrain"
+      },
+      "details": {
+       "precipitation_amount": 0.4
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-12-08T22:00:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "air_temperature": 4.1
+      }
+     },
+     "next_1_hours": {
+      "summary": {
+       "symbol_code": "heavyrain"
+      },
+      "details": {
+       "precipitation_amount": 6.1
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-12-08T23:00:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "air_temperature": 4.1
+      }
+     },
+     "next_1_hours": {
+      "summary": {
+       "symbol_code": "lightsleet"
+      },
+      "details": {
+       "precipitation_amount": 0.2
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-12-09T00:00:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "air_temperature": 4.1
+      }
+     },
+     "next_1_hours": {
+      "summary": {
+       "symbol_code": "cloudy"
+      },
+      "details": {
+       "precipitation_amount": 0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-12-15T00:00:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "air_temperature": 4.1
+      }
+     }
+    }
+   }
+  ]
+ }
+}

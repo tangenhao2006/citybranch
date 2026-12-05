@@ -1,0 +1,35 @@
+{
+ "latitude": 51.56,
+ "longitude": -0.28,
+ "timezone": "UTC",
+ "hourly": {
+  "time": [
+   "2026-12-08T20:00",
+   "2026-12-08T21:00",
+   "2026-12-08T22:00",
+   "2026-12-08T23:00",
+   "2026-12-09T00:00"
+  ],
+  "rain": [
+   0.0,
+   0.0,
+   null,
+   null,
+   null
+  ],
+  "snowfall": [
+   0.0,
+   0.0,
+   null,
+   null,
+   null
+  ],
+  "weather_code": [
+   3,
+   3,
+   null,
+   null,
+   null
+  ]
+ }
+}

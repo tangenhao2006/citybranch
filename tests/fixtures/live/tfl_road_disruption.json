@@ -1,0 +1,86 @@
+[
+ {
+  "$type": "Tfl.Api.Presentation.Entities.RoadDisruption",
+  "id": "TIMS-1",
+  "location": "[A406] North Circular Road (NW10) (Brent)",
+  "comments": "Lane closed for resurfacing.",
+  "geography": {
+   "type": "Point",
+   "coordinates": [
+    -0.27,
+    51.552
+   ]
+  },
+  "startDateTime": "2026-12-08T19:00:00Z",
+  "endDateTime": "2026-12-09T05:00:00Z"
+ },
+ {
+  "id": "TIMS-2",
+  "location": "Far away",
+  "comments": "Outside the venue radius.",
+  "geography": {
+   "type": "Point",
+   "coordinates": [
+    -0.1,
+    51.5
+   ]
+  },
+  "startDateTime": "2026-12-01T00:00:00Z",
+  "endDateTime": "2026-12-31T00:00:00Z"
+ },
+ {
+  "id": "TIMS-3",
+  "location": "Engineers Way",
+  "comments": "No geography.",
+  "geography": null,
+  "startDateTime": "2026-12-01T00:00:00Z",
+  "endDateTime": "2026-12-31T00:00:00Z"
+ },
+ {
+  "id": "TIMS-4",
+  "location": "Olympic Way",
+  "comments": "Line geometry is skipped.",
+  "geography": {
+   "type": "LineString",
+   "coordinates": [
+    [
+     -0.28,
+     51.55
+    ],
+    [
+     -0.27,
+     51.56
+    ]
+   ]
+  },
+  "startDateTime": "2026-12-01T00:00:00Z",
+  "endDateTime": "2026-12-31T00:00:00Z"
+ },
+ {
+  "id": "TIMS-5",
+  "location": "Fulton Road",
+  "comments": "Ends before the window.",
+  "geography": {
+   "type": "Point",
+   "coordinates": [
+    -0.281,
+    51.558
+   ]
+  },
+  "startDateTime": "2026-12-08T08:00:00Z",
+  "endDateTime": "2026-12-08T18:00:00Z"
+ },
+ {
+  "id": "TIMS-6",
+  "location": "Empire Way",
+  "comments": "No end time.",
+  "geography": {
+   "type": "Point",
+   "coordinates": [
+    -0.281,
+    51.558
+   ]
+  },
+  "startDateTime": "2026-12-08T08:00:00Z"
+ }
+]

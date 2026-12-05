@@ -1,0 +1,75 @@
+{
+ "Closure": [
+  {
+   "id": "active-inside",
+   "road": "Lake Shore Blvd W",
+   "name": "Lane closure for event load-out",
+   "longitude": "-79.418",
+   "latitude": "43.634",
+   "geoPolyline": "[-79.420,43.634],[-79.415,43.635]",
+   "startTime": "1796101200000",
+   "endTime": "1797742800000",
+   "type": "ROAD_CLOSED",
+   "planned": "1",
+   "scheduleEveryday": ""
+  },
+  {
+   "id": "outside-bounds",
+   "road": "Yonge St",
+   "name": "Watermain",
+   "longitude": "-79.38",
+   "latitude": "43.67",
+   "geoPolyline": "",
+   "startTime": "1796101200000",
+   "endTime": "1797742800000",
+   "type": "LANE_CLOSED",
+   "planned": "1"
+  },
+  {
+   "id": "expired",
+   "road": "Strachan Ave",
+   "name": "Paving",
+   "longitude": "-79.411",
+   "latitude": "43.637",
+   "geoPolyline": "",
+   "startTime": "1793509200000",
+   "endTime": "1793595600000",
+   "type": "ROAD_CLOSED",
+   "planned": "1"
+  },
+  {
+   "id": "bad-polyline",
+   "road": "Princes' Blvd",
+   "name": "Broken geometry",
+   "longitude": "-79.416",
+   "latitude": "43.633",
+   "geoPolyline": "[-79.4,",
+   "startTime": "1796101200000",
+   "endTime": "1797742800000",
+   "type": "ROAD_CLOSED",
+   "planned": "1"
+  },
+  {
+   "id": "missing-time",
+   "road": "Manitoba Dr",
+   "name": "No times",
+   "longitude": "-79.42",
+   "latitude": "43.632",
+   "geoPolyline": "",
+   "type": "ROAD_CLOSED"
+  },
+  {
+   "id": "daytime-only",
+   "road": "Dufferin St",
+   "name": "Daytime lane closure",
+   "longitude": "-79.429",
+   "latitude": "43.636",
+   "geoPolyline": "",
+   "startTime": "1796101200000",
+   "endTime": "1797742800000",
+   "type": "LANE_CLOSED",
+   "planned": "0",
+   "scheduleTuesday": "07:00-17:00"
+  }
+ ]
+}

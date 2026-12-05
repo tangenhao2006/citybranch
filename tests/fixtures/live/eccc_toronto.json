@@ -1,0 +1,60 @@
+{
+ "type": "Feature",
+ "id": "on-143",
+ "properties": {
+  "name": {
+   "en": "Toronto",
+   "fr": "Toronto"
+  },
+  "hourlyForecastGroup": {
+   "timestamp": {
+    "en": "2026-12-08T20:00:00Z",
+    "fr": "2026-12-08T20:00:00Z"
+   },
+   "hourlyForecasts": [
+    {
+     "timestamp": "2026-12-08T23:00:00Z",
+     "condition": {
+      "en": "Cloudy",
+      "fr": "Nuageux"
+     }
+    },
+    {
+     "timestamp": "2026-12-09T00:00:00Z",
+     "condition": {
+      "en": "Cloudy",
+      "fr": "Nuageux"
+     }
+    },
+    {
+     "timestamp": "2026-12-09T01:00:00Z",
+     "condition": {
+      "en": "Chance of showers",
+      "fr": "Possibilité d'averses"
+     }
+    },
+    {
+     "timestamp": "2026-12-09T02:00:00Z",
+     "condition": {
+      "en": "Rain",
+      "fr": "Pluie"
+     }
+    },
+    {
+     "timestamp": "2026-12-09T03:00:00Z",
+     "condition": {
+      "en": "Periods of snow",
+      "fr": "Neige intermittente"
+     }
+    },
+    {
+     "timestamp": "2026-12-09T04:00:00Z",
+     "condition": {
+      "en": "Heavy snow",
+      "fr": "Neige forte"
+     }
+    }
+   ]
+  }
+ }
+}
