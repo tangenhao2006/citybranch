@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=future-maps-1">
+<link rel="stylesheet" href="./style.css?v=ui-p0-1">
 <script defer src="./place-names.js?v=names-1"></script>
 <script defer src="./venue.js?v=20261203-15"></script>
 <script defer src="./venues.js?v=homepage-1"></script>
@@ -21,12 +21,13 @@
 <script defer src="./branch.js?v=20261203-15"></script>
 <script defer src="./advisor.js?v=20261203-15"></script>
 <script defer src="./stress.js?v=homepage-1"></script>
-<script defer src="./i18n.js?v=natural-1"></script>
+<script defer src="./i18n.js?v=ui-p0-1"></script>
 <script defer src="./locale-input.js?v=20261203-15"></script>
-<script defer src="./map.js?v=rtl-fix-1"></script>
-<script defer src="./map3d.js?v=rtl-fix-1"></script>
+<script defer src="./pin-layout.js?v=ui-p0-1"></script>
+<script defer src="./map.js?v=ui-p0-1"></script>
+<script defer src="./map3d.js?v=ui-p0-1"></script>
 <script defer src="./natural-input.js?v=natural-1"></script>
-<script defer src="./app.js?v=natural-1"></script>
+<script defer src="./app.js?v=ui-p0-1"></script>
 <script defer src="./rain-behavior.js?v=20261203-15"></script>
 <script defer src="./weather-data.js?v=20261203-15"></script>
 <script defer src="./history-transit.js?v=20261203-15"></script>
@@ -37,11 +38,11 @@
 <script defer src="./toronto-ride-data.js?v=future-cities-1"></script>
 <script defer src="./nyc-ride-data.js?v=future-cities-1"></script>
 <script defer src="./future-ride-history.js?v=future-cities-1"></script>
-<script defer src="./future-toronto.js?v=future-cities-1"></script>
+<script defer src="./future-toronto.js?v=ui-p0-1"></script>
 <script defer src="./future-replay.js?v=future-cities-1"></script>
 <script defer src="./future-map-data.js?v=future-maps-1"></script>
 <script defer src="./future-venues.js?v=future-coverage-1"></script>
-<script defer src="./future-toronto-ui.js?v=future-coverage-1"></script>
+<script defer src="./future-toronto-ui.js?v=ui-p0-1"></script>
 </head>
 <body>
 <header class="top">
@@ -184,12 +185,13 @@
 <p id="feedback" role="status" aria-live="polite"></p>
 <section id="demo-story" class="demo-story" aria-labelledby="demo-title" hidden>
   <div class="demo-story-main">
-    <span class="demo-kicker" data-copy="demoTitle" id="demo-title"></span>
+    <span class="demo-kicker" id="demo-title"></span>
     <span class="demo-setup" id="demo-setup"></span>
     <strong id="demo-summary"></strong>
+    <span class="demo-detail" id="demo-detail" hidden></span>
   </div>
   <div class="demo-story-metric">
-    <span data-copy="last"></span>
+    <span id="demo-metric-label"></span>
     <b dir="ltr" id="demo-times"></b>
   </div>
 </section>
@@ -445,6 +447,7 @@
       </div>
       <section id="future-results" hidden aria-labelledby="future-results-title">
         <h2 id="future-results-title" tabindex="-1" data-future="results"></h2>
+        <div id="future-insight" class="future-insight" role="status"></div>
         <p class="future-note" data-future="modelNote"></p>
         <p class="future-note" data-future="caseNote"></p>
         <div class="future-table">

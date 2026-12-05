@@ -166,6 +166,20 @@ const CityFutureToronto = (() => {
     return plans.map(plan=>run({shuttleShare:100,carShare:0,rideShare:0,ttcWait:0,rideWait:10,
       carRelease:8,ridePickups:5,carOccupancy:2,rideOccupancy:2,roadCapacity:Infinity,...base},sources,plan));
   }
-  return {compare,readScenario,normalizeNumbers};
+  // Which travel modes still had people waiting or leaving in the latest minute of a run.
+  // These are the groups that set the clearance time, so they explain why a plan does not finish sooner.
+  function limitingModes(result){
+    const last={rail:-1,shuttle:-1,car:-1,ride:-1};
+    for(const [minute,frame] of (result?.frames||[]).entries()){
+      if(frame.waitingGO>0||frame.boardedGO>0)last.rail=minute;
+      if(frame.waitingShuttle>0||frame.leftShuttle>0)last.shuttle=minute;
+      if(frame.waitingCar>0||frame.leftCar>0)last.car=minute;
+      if(frame.waitingRide>0||frame.leftRide>0)last.ride=minute;
+    }
+    const latest=Math.max(...Object.values(last));
+    return latest<0?[]:Object.keys(last).filter(mode=>last[mode]===latest);
+  }
+
+  return {compare,readScenario,normalizeNumbers,limitingModes};
 })();
 if(typeof module!=='undefined')module.exports=CityFutureToronto;

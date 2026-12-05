@@ -168,8 +168,20 @@
     blocked:['No shuttle route through the modeled road network','模拟路网中已无可通行的接驳路线','Pas de trajet navette sur le réseau modélisé','No hay ruta de lanzadera en la red modelada','На моделируемой сети нет маршрута','لا يوجد مسار حافلات في الشبكة النموذجية'],
     vehicles:['vehicles','辆车','véhicules','vehículos','авто','مركبة'],
     pedestrians:['pedestrians','位行人','piétons','peatones','пешеходов','مشاة'],
+    insightSame:['{case}: A, B and C clear at the same time.','{case}：A、B、C 同时全部离场。','{case} : A, B et C se vident à la même heure.','{case}: A, B y C desalojan a la misma hora.','{case}: A, B и C освобождают район одновременно.','{case}: تنتهي A وB وC من المغادرة في الوقت نفسه.'],
+    insightSooner:['{case}: plan {plan} clears {n} min sooner than A.','{case}：方案 {plan} 比 A 早 {n} 分钟全部离场。','{case} : le plan {plan} se vide {n} min plus tôt que A.','{case}: el plan {plan} desaloja {n} min antes que A.','{case}: план {plan} освобождает район на {n} мин раньше A.','{case}: الخطة {plan} تنتهي قبل A بـ {n} دقيقة.'],
+    insightFinishes:['{case}: plan {plan} clears everyone within 4 h; A does not.','{case}：方案 {plan} 能在 4 小时内全部离场，A 不能。','{case} : le plan {plan} vide le secteur en 4 h, pas A.','{case}: el plan {plan} desaloja a todos en 4 h; A no.','{case}: план {plan} выводит всех за 4 ч, A — нет.','{case}: الخطة {plan} تُخلي الجميع خلال 4 ساعات، بخلاف A.'],
+    insightNoBetter:['{case}: no plan clears sooner than A.','{case}：没有方案比 A 更早全部离场。','{case} : aucun plan ne se vide avant A.','{case}: ningún plan desaloja antes que A.','{case}: ни один план не освобождает район раньше A.','{case}: لا توجد خطة تنتهي قبل A.'],
+    insightUnfinished:['{case}: no plan clears everyone within 4 h.','{case}：所有方案都无法在 4 小时内全部离场。','{case} : aucun plan ne vide le secteur en 4 h.','{case}: ningún plan desaloja a todos en 4 h.','{case}: ни один план не выводит всех за 4 ч.','{case}: لا توجد خطة تُخلي الجميع خلال 4 ساعات.'],
+    lastToLeave:['Last to leave: {modes}.','最后离场的是：{modes}。','Derniers à partir : {modes}.','Últimos en salir: {modes}.','Последними уходят: {modes}.','آخر المغادرين: {modes}.'],
+    shuttleNoHelp:['More shuttles alone will not shorten this.','单靠增加接驳车无法缩短这个时间。','Ajouter des navettes ne suffira pas à raccourcir ce délai.','Añadir lanzaderas por sí solo no acortará este tiempo.','Одни дополнительные шаттлы это время не сократят.','زيادة الحافلات وحدها لن تقصّر هذا الوقت.'],
+    limitRail:['GO train riders','GO 列车乘客','voyageurs GO','viajeros de GO','пассажиры GO','ركاب قطار GO'],
+    limitShuttle:['shuttle riders','接驳车乘客','passagers des navettes','pasajeros de lanzadera','пассажиры шаттлов','ركاب الحافلات'],
+    limitCar:['drivers leaving parking','从停车场驶出的自驾车','automobilistes quittant les parkings','conductores que salen del estacionamiento','водители с парковок','السائقون الخارجون من المواقف'],
+    limitRide:['ride-hail riders','网约车乘客','clients VTC','pasajeros de VTC','пассажиры такси по приложению','ركاب سيارات الأجرة عبر التطبيقات'],
   };
   const localWords={
+    limitRail:['train riders','列车乘客','voyageurs du train','viajeros de tren','пассажиры поездов','ركاب القطار'],
     parsed:['Review the filled fields before comparing. The model covers the area around the selected venue.','已填入识别到的条件，请在比较前核对。模型覆盖所选场馆周边。','Vérifiez les champs remplis avant de comparer. Le modèle couvre les environs du site choisi.','Revisa los campos completados antes de comparar. El modelo cubre los alrededores del recinto elegido.','Проверьте заполненные поля перед сравнением. Модель охватывает район выбранной площадки.','راجع الحقول المعبأة قبل المقارنة. يغطي النموذج محيط المكان المختار.'],
     exampleButton:['Use venue example','填入场馆示例','Exemple du site','Ejemplo del recinto','Пример площадки','مثال المكان'],
     forecast:['Hourly forecast','逐小时天气预报','Prévision horaire','Pronóstico por hora','Почасовой прогноз','التوقع الساعي'],
@@ -527,6 +539,33 @@
         for(const count of [...counts,walking])modeRow.insertCell().textContent=n(count);
       }
     }
+    $id('future-insight').replaceChildren(...current.results.map((results,caseIndex)=>{
+      const line=document.createElement('p');
+      line.textContent=resultInsight(results,t(caseIndex?'higher':'lower'));
+      return line;
+    }));
+  }
+
+  // One plain-language line per case: which plan finishes first, and which group sets the finish time.
+  function resultInsight(results,label){
+    const fill=(key,values)=>t(key).replace(/\{(\w+)\}/gu,(match,name)=>values[name]??match);
+    const finish=result=>result.clear===null?Infinity:result.clear;
+    const base=results[0];
+    let best=0;
+    results.forEach((result,i)=>{if(finish(result)<finish(results[best]))best=i;});
+    const plan=letters[best].toUpperCase();
+    let summary;
+    if(results.every(result=>result.clear===null))summary=fill('insightUnfinished',{case:label});
+    else if(results.every(result=>result.clear===base.clear))summary=fill('insightSame',{case:label});
+    else if(best&&base.clear===null)summary=fill('insightFinishes',{case:label,plan});
+    else if(best)summary=fill('insightSooner',{case:label,plan,n:n(base.clear-results[best].clear)});
+    else summary=fill('insightNoBetter',{case:label});
+    const modes=CityFutureToronto.limitingModes(results[best]);
+    if(!modes.length)return summary;
+    const names=modes.map(mode=>t('limit'+mode[0].toUpperCase()+mode.slice(1))).join(' / ');
+    const parts=[summary,fill('lastToLeave',{modes:names})];
+    if(base.clear!==null&&results.every(result=>result.clear===base.clear)&&!modes.includes('shuttle'))parts.push(t('shuttleNoHelp'));
+    return parts.join(' ');
   }
 
   function drawMap(){

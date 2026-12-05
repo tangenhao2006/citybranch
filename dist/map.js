@@ -27,10 +27,7 @@ class CityMap {
     this.bg=this.background.getContext('2d');
     this.bg.setTransform(ratio,0,0,ratio,0,0);
     this.drawLandscape();
-    this.pins.forEach((pin,i)=>{
-      const [x,y]=this.project(...this.venue.stopPoints[i],10);
-      pin.style.setProperty('--pin-x',x+'px'); pin.style.top=y+'px';
-    });
+    this.anchors=this.pins.map((pin,i)=>this.project(...this.venue.stopPoints[i],10));
     return true;
   }
   polygon(ctx,points,fill,stroke) {
@@ -129,6 +126,7 @@ class CityMap {
     ctx.font='600 '+size+'px system-ui';
     ctx.strokeStyle='#0d1b2c';ctx.lineWidth=2.5;ctx.lineJoin='round';
     ctx.strokeText(text,x,y);ctx.fillText(text,x,y);
+    return {x,y:y+3,w:ctx.measureText(text).width+6,h:size+5};
   }
   drawLandmark(ctx,{center:[x,y],size:[w,d],height:h,kind}){
     if(kind==='park'){
@@ -183,13 +181,16 @@ class CityMap {
       this.line(ctx,this.venue.shuttles[selected].points,CityMap.colors[selected]+'a8',2);
     }
     const railOpen=CityEngine.railOpen(run.config,time);
+    // Stop labels move off the station label, which says whether rail is closed.
+    const obstacles=[];
     if(this.railLandmark){
       const text=railOpen ? CityPlaceNames.rail(this.venue,this.language) : '× '+metroClosed;
-      this.label(ctx,this.railLandmark.label,text,railOpen?'#ccdcea':'#f59a97',this.width>=510?11:9);
+      obstacles.push(this.label(ctx,this.railLandmark.label,text,railOpen?'#ccdcea':'#f59a97',this.width>=510?11:9));
     } else if(!railOpen){
       const [x,y]=this.project(...this.venue.stopPoints[3],4);
       ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y+13);
     }
+    CityPinLayout.apply(this.pins,this.anchors,this.width,this.height,obstacles);
     if(run.incidentMark && CityIncident.active(run.config.incident,time)){
       ctx.setLineDash([3,4]);
       for(const bus of run.buses){

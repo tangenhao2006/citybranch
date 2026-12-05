@@ -478,14 +478,12 @@ void main() {
         const at=project(point,cam);
         const hide=!at||at[0]<pad||at[0]>width-pad||at[1]<25||at[1]>height-8;
         if(element.hidden!==hide) element.hidden=hide;
-        if(!hide){
-          if(element.classList.contains('map-pin')) element.style.setProperty('--pin-x',at[0]+'px');
-          else element.style.left=at[0]+'px';
-          element.style.top=at[1]+'px';
-        }
+        return hide?null:at;
       };
-      this.pins.forEach((pin,i)=>place(pin,[...this.venue.stopPoints[i],21],32));
-      this.labels.forEach(({element,point})=>place(element,point,43));
+      const anchors=[
+        ...this.pins.map((pin,i)=>place(pin,[...this.venue.stopPoints[i],21],32)),
+        ...this.labels.map(({element,point})=>place(element,point,43))
+      ];
       const railIndex=this.labels.findIndex(({element})=>element.dataset.rail==='true');
       if(railIndex>=0){
         const rail=this.labels[railIndex].element;
@@ -496,6 +494,7 @@ void main() {
         }
         rail.classList.toggle('rail-closed',!CityEngine.railOpen(run.config,time));
       }
+      CityPinLayout.apply([...this.pins,...this.labels.map(({element})=>element)],anchors,width,height);
       this.canvas.dataset.rendered='3d';
       this.canvas.dataset.renderer=this.raster?'canvas':'webgl';
     }

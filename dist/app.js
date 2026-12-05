@@ -60,7 +60,7 @@ let feedback={prefix:variant?'B':'A'};
 let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
 let stressSelection=null, stressReport=null, stressMessage=null;
 let demoActive=false,commandBusy=false;
-let pendingCommand=null, appliedCommand=null;
+let pendingCommand=null, appliedCommand=null, resultStory=false;
 let numbers = new Intl.NumberFormat(language);
 const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
 let percentages=percentFormat(language);
@@ -442,11 +442,66 @@ async function recommendShuttles(request) {
 function renderDemoStory() {
   const card=$('demo-story');
   const candidate=advisorReport?.ranked[advisorReport.applied];
-  card.hidden=!demoActive||!candidate;
+  const demo=demoActive&&candidate;
+  card.hidden=!demo&&!resultStory;
+  card.classList.toggle('result-story',!demo);
+  $('demo-metric-label').textContent=msg(baseline.config.profile==='commute'?'profileLast':'last');
   if(card.hidden) return;
-  $('demo-setup').textContent=msg('demoSetup',{n:numbers.format(config.people)});
-  $('demo-summary').textContent=candidateDistribution(candidate)+' · '+advisorMargin(baseline,candidate,'last');
-  $('demo-times').textContent=clock(config.start+baseline.lastBoard)+'  →  '+clock(config.start+candidate.last);
+  if(demo){
+    $('demo-title').textContent=msg('demoTitle');
+    $('demo-setup').textContent=msg('demoSetup',{n:numbers.format(config.people)});
+    $('demo-summary').textContent=candidateDistribution(candidate)+' · '+advisorMargin(baseline,candidate,'last');
+    const detail=variant?resultSummary().detail:'';
+    $('demo-detail').textContent=detail;
+    $('demo-detail').hidden=!detail;
+    $('demo-times').textContent=clock(config.start+baseline.lastBoard)+'  →  '+clock(config.start+candidate.last);
+    return;
+  }
+  const story=resultSummary();
+  $('demo-title').textContent=story.title;
+  $('demo-setup').textContent=story.setup;
+  $('demo-summary').textContent=story.summary;
+  $('demo-detail').textContent=story.detail;
+  $('demo-detail').hidden=!story.detail;
+  $('demo-times').textContent=story.times;
+}
+// Plain-language result for the current A (and B) runs: how much sooner, which stop holds up the finish, and the peak queue.
+function resultSummary() {
+  const finish=run=>run.lastBoard===null?msg(run.remaining?'incomplete':'noPassengers'):clock(run.config.start+run.lastBoard);
+  const lastStop=run=>{
+    const point=CityReplay.bottleneck(run);
+    return point?msg(CityEngine.stations[point.stop].id):null;
+  };
+  const n=numbers.format(baseline.config.people);
+  if(!variant){
+    const peak=CityReplay.peak(baseline), stop=lastStop(baseline);
+    return {
+      title:msg('storyRun'),setup:msg('storyPeople',{n}),
+      summary:baseline.lastBoard===null||baseline.remaining?msg('storyIncomplete'):msg('storySingle',{time:finish(baseline)}),
+      detail:[stop&&msg('storyLastStop',{stops:stop}),
+        msg('storyPeak',{value:countLabel(peak.total)+' · '+clock(config.start+peak.time)})].filter(Boolean).join(' · '),
+      times:finish(baseline)
+    };
+  }
+  const complete=[baseline,variant].every(run=>run.lastBoard!==null&&!run.remaining);
+  const diff=complete?baseline.lastBoard-variant.lastBoard:null;
+  const summary=diff===null?msg('storyIncomplete'):diff===0?msg('storySameTime'):
+    msg(diff>0?'storyEarlier':'storyLater',{time:duration(Math.abs(diff))});
+  const stops=[[baseline,0],[variant,1]].map(([run,index])=>{
+    const stop=lastStop(run);
+    return stop?isolate(side(index))+' '+stop:null;
+  }).filter(Boolean);
+  return {
+    title:msg('storyCompare'),setup:msg('storySameCrowd',{n}),summary,
+    detail:[stops.length&&msg('storyLastStop',{stops:stops.join(' · ')}),
+      msg('storyPeak',{value:countLabel(baseline.peakTotal)+' → '+countLabel(variant.peakTotal)})].filter(Boolean).join(' · '),
+    times:finish(baseline)+'  →  '+finish(variant)
+  };
+}
+function showResultStory() {
+  resultStory=true;
+  renderDemoStory();
+  $('feedback').scrollIntoView({block:'start',behavior:'auto'});
 }
 function exitDemo() {
   if(!demoActive)return;
@@ -486,6 +541,7 @@ async function startLondonDemo() {
     setPlaying(false);
     exitDemo();clearAdvisor();clearPendingCommand();
     const previous=venue;
+    resultStory=false;
     demoActive=true;city='london';venue=CityVenues.all[city];
     mapMode='3d';mapFallback=false;Object.assign(camera,CityMap3D.viewDefault);
     rainOverride=null;scenarioSource=CityEngine.defaults;config=scenarioSource;
@@ -774,6 +830,7 @@ function rebuild() {
   renderBranch();
   renderCommandReview();
   renderAppliedCommand();
+  renderDemoStory();
   render();
 }
 function endTime() {
@@ -893,13 +950,13 @@ function render() {
       });
       if(card.visitors.textContent!==label) card.visitors.textContent=label;
     }
-    card.map.draw(card.run,time,msg('metroClosed'),selected);
     frame.queues.forEach((count,i)=>{
       for(const button of [card.queueButtons[i],card.pins[i]]){
         button.lastElementChild.textContent=countLabel(count);
         button.setAttribute('aria-pressed',String(selected===i));
       }
     });
+    card.map.draw(card.run,time,msg('metroClosed'),selected);
     card.inspector.hidden=selected===null;
     if(selected!==null) card.inspector.textContent=inspect(card.run,selected,Math.min(t,card.run.duration),frame);
   }
@@ -952,12 +1009,17 @@ function renderMetrics() {
         item.textContent=side(index)+' · '+formatFork[label](entry);
         value.append(item);
       }
+    } else if (variant && label==='first' && a===b) {
+      value.textContent=a;
+      delta=msg('sameStop');
     } else if (variant) {
       const left=document.createElement('bdi'),right=document.createElement('bdi');
-      left.textContent=a;right.textContent=b;
+      // Keep "317 → 269 people" on one line: the unit is shown once, after B.
+      left.textContent=label==='peak'?numbers.format(baseline.peakTotal):a;right.textContent=b;
       value.className='metric-times';
       value.append(left,' → ',right);
     } else value.textContent=a;
+    if(label==='first') value.classList.add('metric-text');
     note.textContent=language==='ar' && (variant || fork) ? (fork?msg('branchMetric'):delta) :
       fork?msg('branchMetric'):delta || msg(variant?'pairNote':'baseNote');
     card.append(title,value,note);
@@ -1121,7 +1183,7 @@ async function executeCommand(kind,input,approved=null){
     if(request!==null){
       if(isScenario)throw new CityEngine.InputError('advisorUseB');
       clearPendingCommand();exitDemo();
-      await recommendShuttles(request);
+      if(await recommendShuttles(request)) showResultStory();
       return;
     }
     let base=scenarioSource;
@@ -1169,6 +1231,7 @@ async function executeCommand(kind,input,approved=null){
     setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     feedback={prefix:isScenario?'A':'B'};
     renderFeedback();
+    showResultStory();
   }catch(error){
     const type=error.code==='advisorMixed'?'advisorUnsupported':error.code;
     const code=error instanceof CityEngine.InputError||['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type)?type:'parseFailed';
@@ -1317,6 +1380,7 @@ $('city').addEventListener('change',event=>{
   invalidateShare();replayFocus=0;
   exitDemo();
   clearAdvisor(true);
+  resultStory=false;
   city=event.target.value;
   venue=siteFor(config.profile,city);
   clearFork();
