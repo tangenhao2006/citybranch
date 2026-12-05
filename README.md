@@ -23,6 +23,10 @@ A missing time, as in `晚一点恢复地铁`, asks only for that time and keeps
 
 Browser acceptance: install Python Playwright, install its Chromium browser, then run `python3 tests/browser_natural_input.py`. You can set `CHROMIUM_PATH` to use an existing compatible Chromium binary.
 
+## Public hosting with online data
+
+Deploy this repository as a [Render Blueprint](https://render.com/docs/infrastructure-as-code) using `render.yaml`. Open the web service URL to run the app with its data APIs on the same origin. The status endpoint is `/api/status`. Check **Data used** after running a nearby event date to confirm each source's coverage. For the local equivalent, run `python3 server.py` and open [CityBranch on localhost](http://127.0.0.1:8765/).
+
 ## Crowd-flow scenarios
 
 Choose a city and then choose **Scenario type**. The 5-minute histogram shows when people enter the simulation, not when they board. The arrival window is editable (5–90 minutes); A and B share the same seeded people and initial demand schedule. You can also name a scenario in the original prompt or edit the preset's text.

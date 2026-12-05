@@ -1,4 +1,4 @@
-"""Local CityBranch server for official Toronto data and optional scenario parsing."""
+"""Serve CityBranch and its venue data APIs."""
 
 import argparse
 import json
@@ -126,8 +126,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=os.environ.get("PORT", "8765"))
     args = parser.parse_args()
-    print(f"CityBranch: http://127.0.0.1:{args.port} · LLM {'on' if KEY else 'off'}", flush=True)
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+    with ThreadingHTTPServer((args.host, args.port), Handler) as server:
+        print(f"CityBranch: http://{args.host}:{server.server_port} · LLM {'on' if KEY else 'off'}", flush=True)
         server.serve_forever()
