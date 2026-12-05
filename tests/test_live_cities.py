@@ -124,6 +124,33 @@ class LondonTransitTests(unittest.TestCase):
         self.assertEqual(result["status"], "partial")
         self.assertEqual(len(result["departures"]), 6)
 
+    def test_destination_names_listed_under_stops_are_used(self):
+        # Live TfL responses (Dec 2026) put Jubilee destinations under "stops", not "stations".
+        data = json.loads(fixture(self.TIMETABLE))
+        data["stops"], data["stations"] = data.pop("stations"), []
+        install(self, {"jubilee": json.dumps(data).encode(), "metropolitan": self.TIMETABLE})
+        result = fc.get_london(date(2026, 12, 8), 20 * 60, 24 * 60)
+        self.assertNotIn("Jubilee", {d["headsign"] for d in result["departures"]})
+        self.assertIn("Stratford Underground Station", {d["headsign"] for d in result["departures"]})
+
+    def test_line_without_a_schedule_for_the_event_day_is_partial(self):
+        # Live TfL Metropolitan timetables (Dec 2026) only carry "Saturdays and Public Holidays".
+        data = json.loads(fixture(self.TIMETABLE))
+        for route in data["timetable"]["routes"]:
+            route["schedules"] = [dict(route["schedules"][-1], name="Saturdays and Public Holidays")]
+        install(self, {"jubilee": self.TIMETABLE, "metropolitan": json.dumps(data).encode()})
+        tuesday = fc.get_london(date(2026, 12, 8), 20 * 60, 24 * 60)
+        self.assertEqual(tuesday["status"], "partial")
+        self.assertEqual(len(tuesday["departures"]), 6)
+        self.assertEqual(fc.get_london(date(2026, 12, 12), 20 * 60, 21 * 60)["status"], "regular")
+
+    def test_schedule_names_map_to_weekdays(self):
+        self.assertEqual(fc.schedule_days("Monday - Thursday"), {0, 1, 2, 3})
+        self.assertEqual(fc.schedule_days("Monday - Friday"), {0, 1, 2, 3, 4})
+        self.assertEqual(fc.schedule_days("Saturday (also Good Friday)"), {5})
+        self.assertEqual(fc.schedule_days("Saturdays and Public Holidays"), {5})
+        self.assertEqual(fc.schedule_days("Sunday"), {6})
+
     def test_all_lines_down_is_unavailable(self):
         install(self, {"jubilee": timeout, "metropolitan": b"{}"})
         self.assertEqual(fc.get_london(date(2026, 12, 8), 1200, 1440), {"status": "unavailable", "departures": []})
