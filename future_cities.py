@@ -6,6 +6,7 @@ from functools import lru_cache
 from io import TextIOWrapper
 from os import fstat
 import math
+import re
 import time
 import json
 import logging
@@ -215,47 +216,68 @@ def get_gtfs(city, day, start, end):
         return {**schedule, "fetched": iso(datetime.fromtimestamp(stamp, timezone.utc))}
     return station_window(city, day, start, end, bucket)
 
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+def schedule_days(name):
+    """Weekdays (0 = Monday) a TfL schedule name covers, e.g. "Monday - Thursday",
+    "Saturdays and Public Holidays" or "Saturday (also Good Friday)"."""
+    text = name.split("(")[0].lower()
+    found = list(re.finditer("|".join(WEEKDAYS), text))
+    days = [WEEKDAYS.index(match.group()) for match in found]
+    if len(found) == 2 and re.search(r"-|–|\bto\b", text[found[0].end():found[1].start()]):
+        return set(range(days[0], days[1] + 1))
+    return set(days)
+
+
 def get_london(day, start, end):
     departures = []
     fetched_at = []
-    expected = ["Monday - Thursday"] * 4 + ["Friday", "Saturday", "Sunday"]
 
     def line_timetable(line, direction):
         url = f"https://api.tfl.gov.uk/Line/{line}/Timetable/940GZZLUWYP?direction={direction}"
         fetched, body = source(url, 3600)
         data = json.loads(body)
-        names = {station["id"]: station["name"] for station in data.get("stations", [])}
+        # TfL lists stop names under "stations" or "stops" depending on the line.
+        names = {stop["id"]: stop["name"] for key in ("stops", "stations") for stop in data.get(key, [])}
         seen = {}
+        covered = set()
         for route in data["timetable"]["routes"]:
             destinations = {item["id"]: names.get(item["intervals"][-1]["stopId"], line.title())
                             for item in route["stationIntervals"] if item["intervals"]}
             for day_offset in range(-1, (end - 1) // 1440 + 1):
-                wanted = expected[(day.weekday() + day_offset) % 7]
-                for schedule in route["schedules"]:
-                    if not schedule["name"].startswith(wanted):
-                        continue
-                    for item in schedule["knownJourneys"]:
-                        minute = day_offset * 1440 + int(item["hour"]) * 60 + int(item["minute"])
-                        if start <= minute < end:
-                            # TfL sends stationIntervals ids as strings and intervalId as a number.
-                            interval = str(item["intervalId"])
-                            seen[(minute, interval)] = {"minute": minute, "direction": "east" if direction == "outbound" else "west",
-                                                        "headsign": destinations.get(interval, line.title())}
-        return fetched, list(seen.values())
+                weekday = (day.weekday() + day_offset) % 7
+                schedule = next((s for s in route["schedules"] if weekday in schedule_days(s["name"])), None)
+                if schedule is None:
+                    continue
+                covered.add(day_offset)
+                for item in schedule["knownJourneys"]:
+                    minute = day_offset * 1440 + int(item["hour"]) * 60 + int(item["minute"])
+                    if start <= minute < end:
+                        # TfL sends stationIntervals ids as strings and intervalId as a number.
+                        interval = str(item["intervalId"])
+                        seen[(minute, interval)] = {"minute": minute, "direction": "east" if direction == "outbound" else "west",
+                                                    "headsign": destinations.get(interval, line.title())}
+        # A timetable without a schedule for the event day (TfL sometimes
+        # publishes only the weekend one) does not count as a loaded line.
+        complete = all(offset in covered for offset in range(start // 1440, (end - 1) // 1440 + 1))
+        return fetched, list(seen.values()), complete
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         calls = [pool.submit(line_timetable, line, direction)
                  for line in ("jubilee", "metropolitan") for direction in ("inbound", "outbound")]
+        complete = 0
         for future in calls:
             try:
-                fetched, trains = future.result()
+                fetched, trains, whole = future.result()
             except (OSError, ValueError, KeyError, TypeError, SubprocessError):
                 continue
             fetched_at.append(fetched)
             departures.extend(trains)
-    if not fetched_at:
+            complete += whole
+    if not departures and not complete:
         return {"status": "unavailable", "departures": []}
-    return {"status": "regular" if len(fetched_at) == 4 else "partial",
+    return {"status": "regular" if complete == 4 else "partial",
             "kind": "regular", "fetched": min(fetched_at),
             "departures": sorted(departures, key=lambda item: item["minute"])}
 
