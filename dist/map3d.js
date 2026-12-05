@@ -340,7 +340,7 @@ void main() {
       this.labels=venue.landmarks.filter(p=>p.kind==='stadium'||p.kind==='rail'||p.kind==='gate').slice(0,5)
         .map(p=>{
           const element=document.createElement('span');
-          element.className='landmark-3d';element.textContent=p.name;element.dir='auto';
+          element.className='landmark-3d';element.textContent=CityPlaceNames.local(p.name,CityPlaceNames.current());element.dir='auto';
           element.setAttribute('aria-hidden','true');
           if(p.kind==='rail') element.dataset.rail='true';
           canvas.parentElement.append(element);
@@ -489,7 +489,7 @@ void main() {
       const railIndex=this.labels.findIndex(({element})=>element.dataset.rail==='true');
       if(railIndex>=0){
         const rail=this.labels[railIndex].element;
-        const label=CityEngine.railOpen(run.config,time) ? this.venue.railName : '× '+metroClosed;
+        const label=CityEngine.railOpen(run.config,time) ? CityPlaceNames.rail(this.venue,CityPlaceNames.current()) : '× '+metroClosed;
         if(rail.textContent!==label){
           rail.dir=CityEngine.railOpen(run.config,time)?'auto':document.documentElement.dir;
           rail.textContent=label;

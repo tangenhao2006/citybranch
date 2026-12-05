@@ -67,8 +67,8 @@ let numbers = new Intl.NumberFormat(language);
 const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
 let percentages=percentFormat(language);
 const context=site=>({
-  site:language==='zh' ? site.siteZh || site.siteName : site.siteName,
-  rail:language==='zh' ? site.railZh || site.railName : site.railName
+  site:CityPlaceNames.site(site,language),
+  rail:CityPlaceNames.rail(site,language)
 });
 const msg = (key, values) => CityI18n.display(language,key,{...context(venue),...values});
 const commandText = key => CityI18n.message(language,key,context(venue));
@@ -78,15 +78,14 @@ const joinNames = names => new Intl.ListFormat(language).format(names);
 
 function sample(kind,lang,site) {
   const key=kind==='intervention' && site.id!=='toronto' ? 'cityInterventionSample' : kind+'Sample';
-  return CityI18n.message(lang,key,{site:lang==='zh' ? site.siteZh || site.siteName : site.siteName,
-    rail:lang==='zh' ? site.railZh || site.railName : site.railName});
+  return CityI18n.message(lang,key,{site:CityPlaceNames.site(site,lang),rail:CityPlaceNames.rail(site,lang)});
 }
 
 const profileKey=id=>id ? 'profile'+id[0].toUpperCase()+id.slice(1) : 'profileQuick';
 function profileSample(id,lang,site,params){
   const values={
-    site:lang==='zh'?site.siteZh||site.siteName:site.siteName,
-    rail:lang==='zh'?site.railZh||site.railName:site.railName,
+    site:CityPlaceNames.site(site,lang),
+    rail:CityPlaceNames.rail(site,lang),
     n:new Intl.NumberFormat(lang,{useGrouping:false}).format(params.people),
     time:clock(params.start).slice(0,5),event:CityI18n.message(lang,profileKey(id))
   };

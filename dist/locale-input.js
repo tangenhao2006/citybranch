@@ -2,6 +2,7 @@
 
 // Rewrite common local phrases into the engine's existing command grammar.
 const CityLocaleInput = (() => {
+  const places=typeof module==='undefined'?CityPlaceNames:require('./place-names.js');
   const words = {
     fr: ['zéro','un|une','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze'],
     es: ['cero','un|uno|una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'],
@@ -100,7 +101,7 @@ const CityLocaleInput = (() => {
     return result.replace(/،|؛|。/g,';');
   }
   function replaceRailName(text,venue) {
-    const aliases=[venue.railName,venue.railZh].filter(Boolean).sort((a,b)=>b.length-a.length);
+    const aliases=places.railAliases(venue).sort((a,b)=>b.length-a.length);
     let result=text.normalize('NFKC');
     for(const alias of aliases){
       const escaped=alias.normalize('NFKC').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');

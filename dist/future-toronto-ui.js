@@ -257,7 +257,7 @@
     }
     const venueName=CityFutureVenues.displayName(site.venue,locale());
     $id('future-venue-heading').textContent=venueName+' · '+CityVenues.name(cityId,locale());
-    $id('future-rail-title').textContent=locale()==='zh'?(site.venue.railZh||site.venue.railName):site.venue.railName;
+    $id('future-rail-title').textContent=CityPlaceNames.rail(site.venue,locale());
     $id('future-rail-link').href=site.rail;
     $id('future-rail-link').textContent=isToronto()?'Metrolinx GTFS · Access and Use Agreement':t('operatorSource');
     $id('future-road-panel').hidden=!isToronto()&&cityId!=='london';

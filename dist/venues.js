@@ -182,7 +182,7 @@ const CityVenues = (() => {
     return {
       ...site,id:site.id+'-attraction',synthetic:true,
       siteName:'Modeled visitor district near '+site.siteName,
-      siteZh:site.siteZh+'周边景区（模拟）',
+      siteZh:site.siteZh+'周边景区（模拟）',visitorOf:site.siteName,
       attractionEntrance:entrance,attractionApproaches:approaches,
       attractionDwell:approaches.map(point=>mix(site.stage,point,.65)),
       landmarks:[...site.landmarks,

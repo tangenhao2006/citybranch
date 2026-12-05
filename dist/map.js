@@ -7,6 +7,8 @@ class CityMap {
     this.ctx=canvas.getContext('2d');
     this.pins=pins;
     this.venue=venue;
+    this.language=CityPlaceNames.current();
+    this.railLandmark=venue.landmarks.find(place=>place.kind==='rail'&&place.label)||null;
     this.background=document.createElement('canvas');
   }
   project(x,y,z=0) {
@@ -106,12 +108,15 @@ class CityMap {
       ...this.venue.stopPoints.slice(0,3).map(([x,y],i)=>({depth:this.project(x,y)[1],draw:()=>this.shelter(ctx,x,y,i)}))
     ];
     objects.sort((a,b)=>a.depth-b.depth).forEach(object=>object.draw());
+    const name=text=>CityPlaceNames.local(text,this.language);
     if(this.width>=510){
-      this.venue.roads.filter(road=>road.label).forEach(road=>this.label(ctx,road.label,road.name,'#8fa7b8',10));
+      this.venue.roads.filter(road=>road.label).forEach(road=>this.label(ctx,road.label,name(road.name),'#8fa7b8',10));
     }
-    this.venue.landmarks.filter(place=>place.label).forEach(place=>this.label(ctx,place.label,place.name,'#ccdcea',this.width>=510?11:9));
-    if(isToronto) this.label(ctx,[585,425],'Lake Ontario','#8cbece',12);
-    else if(this.venue.water) this.label(ctx,this.venue.water.label,this.venue.water.name,'#8cbece',11);
+    // The station label is drawn with each frame so it can switch to its closed state in place.
+    this.venue.landmarks.filter(place=>place.label&&place!==this.railLandmark)
+      .forEach(place=>this.label(ctx,place.label,name(place.name),'#ccdcea',this.width>=510?11:9));
+    if(isToronto) this.label(ctx,[585,425],name('Lake Ontario'),'#8cbece',12);
+    else if(this.venue.water) this.label(ctx,this.venue.water.label,name(this.venue.water.name),'#8cbece',11);
     if(!isToronto) return;
     const [sx,sy]=[this.width-27,this.height-23];
     ctx.fillStyle='#9db3c5';ctx.font='10px system-ui';ctx.textAlign='center';ctx.direction='ltr';
@@ -120,7 +125,7 @@ class CityMap {
   }
   label(ctx,point,text,color,size){
     const [x,y]=this.project(...point);
-    ctx.fillStyle=color;ctx.direction='ltr';ctx.textAlign='center';
+    ctx.fillStyle=color;ctx.direction=this.language==='ar'?'rtl':'ltr';ctx.textAlign='center';
     ctx.font='600 '+size+'px system-ui';
     ctx.strokeStyle='#0d1b2c';ctx.lineWidth=2.5;ctx.lineJoin='round';
     ctx.strokeText(text,x,y);ctx.fillText(text,x,y);
@@ -177,7 +182,11 @@ class CityMap {
       ctx.setLineDash([]);
       this.line(ctx,this.venue.shuttles[selected].points,CityMap.colors[selected]+'a8',2);
     }
-    if(!CityEngine.railOpen(run.config,time)){
+    const railOpen=CityEngine.railOpen(run.config,time);
+    if(this.railLandmark){
+      const text=railOpen ? CityPlaceNames.rail(this.venue,this.language) : '× '+metroClosed;
+      this.label(ctx,this.railLandmark.label,text,railOpen?'#ccdcea':'#f59a97',this.width>=510?11:9);
+    } else if(!railOpen){
       const [x,y]=this.project(...this.venue.stopPoints[3],4);
       ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y+13);
     }

@@ -2,6 +2,7 @@
 
 const CityFutureVenues=(()=>{
   const venues=typeof module==='undefined'?CityVenues:require('./venues.js');
+  const places=typeof module==='undefined'?CityPlaceNames:require('./place-names.js');
   const maps=typeof module==='undefined'?CityFutureMapData:require('./future-map-data.js');
   const local={
     toronto:{zone:'America/Toronto',rail:'https://www.gotransit.com/en/partner-with-us/software-developers'},
@@ -28,8 +29,8 @@ const CityFutureVenues=(()=>{
   }
 
   function displayName(venue,language){
-    if(venue.id==='toronto')return language==='zh'?'BMO 球场':'BMO Field';
-    return (language==='zh'&&venue.siteZh)||venue.siteName;
+    if(venue.id==='toronto')return places.local('BMO Field',language);
+    return places.site(venue,language);
   }
 
   function googleMapsURL(site){
