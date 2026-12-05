@@ -1,6 +1,7 @@
 'use strict';
 
 const CBBranch=(()=>{
+  const phrases=typeof module==='undefined'?CityPhraseInput:require('./phrase-input.js');
   const limit=7200;
   const enWords={
     zero:0,a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,
@@ -83,7 +84,7 @@ const CBBranch=(()=>{
   function parse(text,{runs,labels,now=0,defaultSource}={}) {
     if(typeof text!=='string' || !text.trim())return bad('branchSyntax');
     if(!Number.isInteger(now)||now<0||now>=limit)return bad('branchTime');
-    let rest=text.normalize('NFKC').replace(/[٠-٩۰-۹]/gu,ch=>String(ch.charCodeAt(0)&15));
+    let rest=phrases.branch(text.normalize('NFKC').replace(/[٠-٩۰-۹]/gu,ch=>String(ch.charCodeAt(0)&15)));
     const runA=runs?.A??runs?.[0], runB=runs?.B??runs?.[1];
     const candidates=matchAll(rest,sourcePattern);
     const initial=rest.match(openingSource);

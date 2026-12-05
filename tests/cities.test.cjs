@@ -4,6 +4,7 @@ const E=require('../dist/engine.js');
 const I=require('../dist/i18n.js');
 const L=require('../dist/locale-input.js');
 const {all,name}=require('../dist/venues.js');
+const P=require('../dist/place-names.js');
 
 const parse=(input,language,kind,base,venue)=>
   E.parse(L.normalize(L.replaceRailName(input,venue),language),kind,base);
@@ -47,10 +48,7 @@ test('all six languages can load, parse and compare in every venue',()=>{
   for(const v of Object.values(all)){
     for(const language of Object.keys(I.names)){
       assert.ok(name(v.id,language));
-      const ctx={
-        site:language==='zh' ? v.siteZh || v.siteName : v.siteName,
-        rail:language==='zh' ? v.railZh || v.railName : v.railName,
-      };
+      const ctx={site:P.site(v,language),rail:P.rail(v,language)};
       const sample=I.message(language,'scenarioSample',ctx);
       if(v.id!=='toronto') assert.doesNotMatch(sample,/Toronto|多伦多/);
       assert.match(sample,new RegExp(ctx.rail.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));

@@ -1071,6 +1071,136 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 <script>
 'use strict';
 
+// Display names for the real places and fictional model features drawn on the
+// venue maps. Keys are the English names stored in the venue data; each entry
+// lists [zh, fr, es, ru, ar]. Unknown names fall back to the English name.
+const CityPlaceNames = (() => {
+  const languages=['zh','fr','es','ru','ar'];
+  const names={
+    // Toronto · Exhibition Place
+    'Exhibition Place':['展览广场','Exhibition Place','Exhibition Place','Эксибишн-Плейс','إكزيبيشن بليس'],
+    'Exhibition GO':['展览馆 GO','Exhibition GO','Exhibition GO','Эксибишн GO','إكزيبيشن GO'],
+    'BMO Field':['BMO 球场','BMO Field','BMO Field','BMO Филд','ملعب BMO'],
+    'Bandshell Park':['音乐台公园','Parc Bandshell','Parque Bandshell','Парк Бэндшелл','حديقة باندشل'],
+    'Enercare Centre':['Enercare 中心','Centre Enercare','Centro Enercare','Энеркэр-центр','مركز إنركير'],
+    'Princes’ Gates':['王子门','Princes’ Gates','Princes’ Gates','Ворота Принцев','بوابة الأمراء'],
+    'Better Living Centre':['美好生活中心','Centre Better Living','Centro Better Living','Беттер-Ливинг-центр','مركز بيتر ليفينغ'],
+    'Coca-Cola Coliseum':['可口可乐体育馆','Coca-Cola Coliseum','Coca-Cola Coliseum','Кока-Кола Колизей','كوكا كولا كوليسيوم'],
+    'Hotel X':['X 酒店','Hôtel X','Hotel X','Отель X','فندق X'],
+    'Princes’ Boulevard':['王子大道','Boulevard Princes’','Bulevar Princes’','Бульвар Принсес','شارع برينسز'],
+    'Manitoba Drive':['马尼托巴路','Promenade Manitoba','Calle Manitoba','Манитоба-драйв','طريق مانيتوبا'],
+    'Lake Shore Boulevard W':['湖滨大道西','Boulevard Lake Shore Ouest','Bulevar Lake Shore Oeste','Бульвар Лейк-Шор (запад)','شارع ليك شور الغربي'],
+    'Ontario Drive':['安大略路','Promenade Ontario','Calle Ontario','Онтарио-драйв','طريق أونتاريو'],
+    'Newfoundland Drive':['纽芬兰路','Promenade Newfoundland','Calle Newfoundland','Ньюфаундленд-драйв','طريق نيوفاوندلاند'],
+    'Canada Boulevard':['加拿大大道','Boulevard Canada','Bulevar Canadá','Бульвар Канада','شارع كندا'],
+    'Strachan Avenue':['斯特拉恩大道','Avenue Strachan','Avenida Strachan','Страхан-авеню','جادة ستراكان'],
+    'Nova Scotia Avenue':['新斯科舍大道','Avenue Nova Scotia','Avenida Nueva Escocia','Нова-Скотия-авеню','جادة نوفا سكوتيا'],
+    'West access':['西侧通道','Accès ouest','Acceso oeste','Западный подъезд','المدخل الغربي'],
+    'Service lane':['服务车道','Voie de service','Carril de servicio','Служебный проезд','مسار الخدمة'],
+    'Designated east service route':['东侧指定服务路线','Itinéraire de service est désigné','Ruta de servicio este designada','Восточный служебный маршрут','مسار الخدمة الشرقي المخصص'],
+    'Central shuttle road':['中央接驳道路','Route centrale des navettes','Vía central de lanzaderas','Центральная дорога автобусов','طريق الحافلات المركزي'],
+    'Approach to Marina Loop':['码头环路引道','Accès à la boucle de la marina','Acceso al circuito del puerto deportivo','Подъезд к кольцу у марины','مدخل حلقة المرسى'],
+    'Tuen Ma Line':['屯马线','Ligne Tuen Ma','Línea Tuen Ma','Линия Тхюньма','خط تون ما'],
+    'Lake Ontario':['安大略湖','Lac Ontario','Lago Ontario','Озеро Онтарио','بحيرة أونتاريو'],
+    // Toronto · fictional waterfront attraction
+    'Lakefront Discovery District (fictional)':['湖畔探索景区（虚构）','Quartier Découverte du lac (fictif)','Distrito Descubrimiento del Lago (ficticio)','Озёрный квартал открытий (вымышленный)','حي اكتشاف الواجهة البحرية (خيالي)'],
+    'Waterfront Station (model)':['湖畔站（模型）','Gare du front de lac (modèle)','Estación del Frente Lacustre (modelo)','Набережная (модель)','محطة الواجهة البحرية (نموذج)'],
+    'Ticket Pavilion':['售票亭','Pavillon billetterie','Pabellón de taquillas','Кассовый павильон','جناح التذاكر'],
+    'Lakefront Gallery':['湖畔画廊','Galerie du lac','Galería del Lago','Озёрная галерея','معرض البحيرة'],
+    'Waterfront Garden':['湖畔花园','Jardin du front de lac','Jardín del Frente Lacustre','Сад на набережной','حديقة الواجهة البحرية'],
+    'Marina Boardwalk':['码头栈道','Promenade de la marina','Paseo del puerto deportivo','Променад у марины','ممشى المرسى'],
+    'North Service Road':['北侧服务路','Route de service nord','Vía de servicio norte','Северный служебный проезд','طريق الخدمة الشمالي'],
+    'Garden Street':['花园街','Rue du Jardin','Calle del Jardín','Садовая улица','شارع الحديقة'],
+    'Marina Loop':['码头环路','Boucle de la marina','Circuito del puerto deportivo','Кольцо у марины','حلقة المرسى'],
+    'Modeled harbour':['港湾（模型）','Port (modèle)','Puerto (modelo)','Гавань (модель)','الميناء (نموذج)'],
+    'Visitor entrance (model)':['景区入口（模型）','Entrée visiteurs (modèle)','Entrada de visitantes (modelo)','Вход для посетителей (модель)','مدخل الزوار (نموذج)'],
+    // Beijing
+    'National Stadium (Bird’s Nest)':['国家体育场（鸟巢）','Stade national (Nid d’oiseau)','Estadio Nacional (Nido de Pájaro)','Национальный стадион («Птичье гнездо»)','الاستاد الوطني (عش الطائر)'],
+    'Olympic Sports Center':['奥体中心','Centre sportif olympique','Centro Deportivo Olímpico','Олимпийский спортивный центр','المركز الرياضي الأولمبي'],
+    'Water Cube':['水立方','Cube d’eau','Cubo de Agua','Водный куб','المكعب المائي'],
+    'Olympic Green':['奥林匹克公园','Parc olympique','Parque Olímpico','Олимпийский парк','الحديقة الأولمبية'],
+    // Shanghai
+    'Shanghai Stadium':['上海体育场','Stade de Shanghai','Estadio de Shanghái','Шанхайский стадион','استاد شنغهاي'],
+    'Shanghai Indoor Stadium Station':['上海体育馆站','Palais des sports de Shanghai','Pabellón de Shanghái','Шанхайский крытый стадион','صالة شنغهاي الرياضية'],
+    'Shanghai Indoor Stadium':['上海体育馆','Palais des sports de Shanghai','Pabellón de Shanghái','Шанхайский крытый стадион','صالة شنغهاي الرياضية'],
+    'Xujiahui Sports Park':['徐家汇体育公园','Parc sportif de Xujiahui','Parque Deportivo Xujiahui','Спортивный парк Сюйцзяхуэй','منتزه شوجياهوي الرياضي'],
+    'Lingling Road':['零陵路','Rue Lingling','Calle Lingling','Улица Линлин','طريق لينغلينغ'],
+    'North Caoxi Road':['漕溪北路','Rue Caoxi Nord','Calle Caoxi Norte','Улица Цаоси Северная','طريق تساوشي الشمالي'],
+    // New York
+    'Citi Field':['花旗球场','Citi Field','Citi Field','Сити-Филд','سيتي فيلد'],
+    'Mets–Willets Point':['大都会–威利茨角','Mets–Willets Point','Mets–Willets Point','Метс — Уиллетс-Пойнт','ميتس – ويليتس بوينت'],
+    'Flushing Meadows Corona Park':['法拉盛草原可乐娜公园','Parc Flushing Meadows–Corona','Parque Flushing Meadows–Corona','Парк Флашинг-Медоус — Корона','حديقة فلاشينغ ميدوز كورونا'],
+    'Jackie Robinson Rotunda':['杰基·罗宾森圆厅','Rotonde Jackie Robinson','Rotonda Jackie Robinson','Ротонда Джеки Робинсона','قاعة جاكي روبنسون'],
+    'Roosevelt Avenue':['罗斯福大道','Avenue Roosevelt','Avenida Roosevelt','Рузвельт-авеню','جادة روزفلت'],
+    // Tokyo
+    'Japan National Stadium':['日本国立竞技场','Stade national du Japon','Estadio Nacional de Japón','Национальный стадион Японии','الاستاد الوطني الياباني'],
+    'Kokuritsu-Kyogijo':['国立竞技场站','Kokuritsu-Kyōgijō','Kokuritsu-Kyōgijō','Кокурицу-Кёгидзё','كوكوريتسو كيوغيجو'],
+    'Tokyo Metropolitan Gymnasium':['东京体育馆','Gymnase métropolitain de Tokyo','Gimnasio Metropolitano de Tokio','Токийский столичный гимнастический зал','صالة طوكيو الرياضية'],
+    'Meiji Jingu Gaien':['明治神宫外苑','Meiji Jingū Gaien','Meiji Jingū Gaien','Мэйдзи Дзингу Гайэн','حديقة ميجي جينغو غاين'],
+    'Gaien Nishi-dori':['外苑西通','Gaien Nishi-dōri','Gaien Nishi-dōri','Гайэн-Ниси-дори','شارع غاين نيشي'],
+    // Paris
+    'Stade de France':['法兰西体育场','Stade de France','Stade de France','Стад де Франс','ستاد دو فرانس'],
+    'Saint-Denis – Porte de Paris':['圣但尼·巴黎门站','Saint-Denis – Porte de Paris','Saint-Denis – Porte de Paris','Сен-Дени — Порт-де-Пари','سان دوني – بورت دو باري'],
+    'Canal Saint-Denis':['圣但尼运河','Canal Saint-Denis','Canal de Saint-Denis','Канал Сен-Дени','قناة سان دوني'],
+    // London
+    'Wembley Stadium':['温布利球场','Stade de Wembley','Estadio de Wembley','Стадион «Уэмбли»','ملعب ويمبلي'],
+    'Wembley Park':['温布利公园站','Wembley Park','Wembley Park','Уэмбли-Парк','ويمبلي بارك'],
+    'OVO Arena Wembley':['温布利 OVO 体育馆','OVO Arena Wembley','OVO Arena Wembley','OVO Арена Уэмбли','أوفو أرينا ويمبلي'],
+    'Olympic Way':['奥林匹克大道','Olympic Way','Olympic Way','Олимпик-Уэй','طريق أولمبيك'],
+    // Hong Kong
+    'Kai Tak Stadium':['启德主场馆','Stade de Kai Tak','Estadio Kai Tak','Стадион Кайтак','استاد كاي تاك'],
+    'Sung Wong Toi':['宋皇臺','Sung Wong Toi','Sung Wong Toi','Сун Вон Той','سونغ وونغ توي'],
+    'Kai Tak Arena':['启德体艺馆','Kai Tak Arena','Kai Tak Arena','Арена Кайтак','صالة كاي تاك'],
+    'Kai Tak Sports Ground':['启德公众运动场','Terrain de sport de Kai Tak','Campo deportivo Kai Tak','Спортплощадка Кайтак','ملعب كاي تاك العام'],
+    'Shing Kai Road':['承启道','Shing Kai Road','Shing Kai Road','Шинг-Кай-роуд','طريق شينغ كاي'],
+    'Kowloon Bay':['九龙湾','Baie de Kowloon','Bahía de Kowloon','Залив Коулун','خليج كولون'],
+    // Los Angeles
+    'BMO Stadium':['BMO 体育场','Stade BMO','Estadio BMO','Стадион BMO','استاد BMO'],
+    'Expo Park / USC':['博览公园／南加大站','Expo Park / USC','Expo Park / USC','Экспо-Парк / USC','إكسبو بارك / USC'],
+    'Memorial Coliseum':['纪念体育场','Memorial Coliseum','Memorial Coliseum','Мемориал Колизеум','ميموريال كوليسيوم'],
+    'Exposition Park Rose Garden':['博览公园玫瑰园','Roseraie d’Exposition Park','Rosaleda de Exposition Park','Розарий Экспозишн-парка','حديقة الورود في إكسبوزيشن بارك'],
+    'Exposition Boulevard':['博览大道','Boulevard Exposition','Bulevar Exposition','Бульвар Экспозишн','شارع إكسبوزيشن'],
+    'Figueroa Street':['菲格罗亚街','Rue Figueroa','Calle Figueroa','Фигероа-стрит','شارع فيغيروا'],
+    'MLK Jr. Boulevard':['马丁·路德·金大道','Boulevard MLK Jr.','Bulevar MLK Jr.','Бульвар Мартина Лютера Кинга','شارع مارتن لوثر كينغ']
+  };
+  // Synthetic visitor districts reuse the stadium's name.
+  const visitorDistrict={
+    en:'Modeled visitor district near {site}',zh:'{site}周边景区（模拟）',
+    fr:'Quartier touristique modélisé près de {site}',es:'Distrito turístico modelado cerca de {site}',
+    ru:'Модельный туристический район у объекта «{site}»',ar:'حي زوار نموذجي قرب {site}'
+  };
+
+  function local(name,language){
+    const index=languages.indexOf(language);
+    return (index>=0&&names[name]?.[index])||name;
+  }
+  function site(venue,language){
+    if(venue.visitorOf){
+      const template=visitorDistrict[language]||visitorDistrict.en;
+      return template.replace('{site}',local(venue.visitorOf,language));
+    }
+    return (language==='zh'&&venue.siteZh)||local(venue.siteName,language);
+  }
+  function rail(venue,language){
+    return (language==='zh'&&venue.railZh)||local(venue.railName,language);
+  }
+  // Every spelling of the venue's station that the natural-language parser should accept.
+  function railAliases(venue){
+    return [...new Set([venue.railName,venue.railZh,...(names[venue.railName]||[])].filter(Boolean))];
+  }
+  // The language of the page, for renderers that are rebuilt when it changes.
+  function current(){
+    if(typeof document==='undefined')return 'en';
+    const lang=(document.documentElement.lang||'en').slice(0,2);
+    return lang;
+  }
+  return {names,languages,local,site,rail,railAliases,current};
+})();
+if (typeof module !== 'undefined') module.exports=CityPlaceNames;
+</script>
+<script>
+'use strict';
+
 // Approximate local metres east and south of BMO Field. See README for map sources.
 // The proposed event exits, shuttle stops, and service loops are simulation inputs.
 function makeVenue({nodes,roads,pedestrianLinks,stops,stage,exits,rail,landmarks,...metadata}) {
@@ -1384,7 +1514,7 @@ const CityVenues = (() => {
     return {
       ...site,id:site.id+'-attraction',synthetic:true,
       siteName:'Modeled visitor district near '+site.siteName,
-      siteZh:site.siteZh+'周边景区（模拟）',
+      siteZh:site.siteZh+'周边景区（模拟）',visitorOf:site.siteName,
       attractionEntrance:entrance,attractionApproaches:approaches,
       attractionDwell:approaches.map(point=>mix(site.stage,point,.65)),
       landmarks:[...site.landmarks,
@@ -2211,6 +2341,8 @@ const CityEngine = (() => {
         }
       }
     }
+    // Attendance is shared by both branches; say so instead of a generic error.
+    if (!matched && kind === 'intervention' && people) throw new InputError('sameOrigin');
     if (!matched && !(kind === 'scenario' && /散场|音乐节|演唱会|festival|concert/.test(text))) {
       throw new InputError(kind === 'scenario' ? 'badScenario' : 'badIntervention');
     }
@@ -2617,7 +2749,107 @@ if(typeof module!=='undefined') module.exports=CityShare;
 <script>
 'use strict';
 
+// Rewrite French, Spanish, Russian and Arabic timed-branch and advisor
+// commands into the English grammar that the branch and advisor parsers read.
+// Text that does not match a known phrase is left unchanged, so the parsers
+// still reject anything they do not understand.
+const CityPhraseInput=(()=>{
+  const numberWords={
+    fr:['zéro','un|une','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze'],
+    es:['cero','un|uno|una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'],
+    ru:['ноль','один|одна|одну|одного','два|две|двух','три|трёх|трех','четыре|четырёх|четырех','пять|пяти','шесть|шести','семь|семи','восемь|восьми','девять|девяти','десять|десяти','одиннадцать','двенадцать'],
+    ar:['صفر','واحد|واحدة','اثنان|اثنتان|اثنين|اثنتين','ثلاث|ثلاثة','أربع|أربعة','خمس|خمسة','ست|ستة','سبع|سبعة','ثمان|ثمانية','تسع|تسعة','عشر|عشرة']
+  };
+  const allWords=Object.values(numberWords).flatMap(list=>list.flatMap(item=>item.split('|')));
+  const NUM='(\\d+|'+allWords.sort((a,b)=>b.length-a.length).join('|')+')';
+  const L='(?<!\\p{L})', R='(?!\\p{L})';
+  function number(raw){
+    if(/^\d+$/u.test(raw))return raw;
+    for(const list of Object.values(numberWords)){
+      const index=list.findIndex(item=>item.split('|').includes(raw.toLowerCase()));
+      if(index>=0)return String(index);
+    }
+    return raw;
+  }
+  // Stop names in each language, mapped to the English names both parsers know.
+  const stops=[
+    ['east gate',String.raw`porte\s+est|puerta\s+este|восточн\p{L}*\s+ворот\p{L}*|(?:ال|لل)?بوابة\s+(?:ال)?شرقية`],
+    ['north gate',String.raw`porte\s+nord|puerta\s+norte|северн\p{L}*\s+ворот\p{L}*|(?:ال|لل)?بوابة\s+(?:ال)?شمالية`],
+    ['central hub',String.raw`pôle\s+central|arrêt\s+central|station\s+centrale|parada\s+central|estación\s+central|центральн\p{L}*\s+(?:остановк|узл|станци)\p{L}*|(?:ال|لل)?محطة\s+(?:(?:ال)?نقل\s+)?(?:ال)?مركزية`]
+  ];
+  const STOP='(?:'+stops.map(([,pattern])=>pattern).join('|')+')';
+  const stopName=text=>stops.find(([,pattern])=>new RegExp('^(?:'+pattern+')$','iu').test(text.trim()))?.[0]??text;
+  const prepositions=String.raw`(?:(?:à|vers|pour)\s+(?:la\s+|le\s+|l['’])?|au\s+|aux\s+|(?:a|hacia|en|para)\s+(?:la\s+|el\s+)?|al\s+|(?:к|на|в|у|для)\s+|(?:إلى|الى|عند|في)\s+)`;
+
+  const unitMinutes=String.raw`minutes?|min|minutos?|минут\p{L}*|мин|دقيقة|دقائق|دقيقتين`;
+  const unitHours=String.raw`heures?|horas?|час\p{L}*|ساعة|ساعات|ساعتين`;
+  const unit=(raw)=>new RegExp('^(?:'+unitHours+')$','iu').test(raw)?'hours':'minutes';
+  const branchRules=[
+    // Arabic duals: "two buses", "two minutes", "two hours".
+    [new RegExp(L+'(أضف|اضف|أرسل|ارسل|إضافة|إرسال)\\s+حافلتين'+R,'giu'),()=>'add 2 shuttles'],
+    [new RegExp(L+'(أضف|اضف|أرسل|ارسل|إضافة|إرسال)\\s+حافلة(?:\\s+واحدة)?'+R,'giu'),()=>'add 1 shuttles'],
+    [new RegExp(L+'بعد\\s+دقيقتين'+R,'giu'),()=>'after 2 minutes'],
+    [new RegExp(L+'بعد\\s+ساعتين'+R,'giu'),()=>'after 2 hours'],
+    // Source run.
+    [new RegExp(L+'(?:depuis|à\\s+partir\\s+de|a\\s+partir\\s+de|desde|из|от|на\\s+основе|انطلاق[اًا]*\\s+من|بناء[ًا]*\\s+على|من)\\s+(?:(?:le\\s+|el\\s+)?(?:scénario|scenario|escenario|сценария|السيناريو)\\s+)?([abc])'+R,'giu'),m=>'from '+m[1]],
+    // Rain stops.
+    [new RegExp(String.raw`(?:après\s+l['’]arrêt\s+de\s+la\s+pluie|(?:quand|lorsque|dès\s+que)\s+la\s+pluie\s+s['’]arrête|une\s+fois\s+la\s+pluie\s+arrêtée|après\s+la\s+pluie|cuando\s+(?:pare|termine|cese)\s+la\s+lluvia|cuando\s+deje\s+de\s+llover|después\s+de\s+que\s+(?:pare|termine)\s+la\s+lluvia|(?:después\s+de|tras)\s+la\s+lluvia|после\s+(?:окончания\s+)?дождя|когда\s+(?:закончится|прекратится|кончится)\s+дождь|когда\s+дождь\s+(?:закончится|прекратится|кончится)|(?:بعد|عند)\s+(?:توقف|انتهاء)\s+المطر|عندما\s+يتوقف\s+المطر)`,'giu'),()=>'after the rain stops'],
+    // Immediately.
+    [new RegExp(L+'(?:maintenant|immédiatement|tout\\s+de\\s+suite|ahora\\s+mismo|ahora|inmediatamente|сейчас|немедленно|сразу|الآن|فور[اًا]*)'+R,'giu'),()=>'now'],
+    // Absolute minute: "at minute 15".
+    [new RegExp(L+'(?:à\\s+la\\s+minute|en\\s+el\\s+minuto|(?:عند|في)\\s+الدقيقة)\\s+'+NUM+R,'giu'),m=>'at minute '+number(m[1])],
+    [new RegExp(L+'на\\s+'+NUM+'(?:-?(?:й|ой|ей))?\\s+минуте'+R,'giu'),m=>'at minute '+number(m[1])],
+    // Relative time: "in 10 minutes".
+    [new RegExp(L+'(?:dans|après|au\\s+bout\\s+de|en|dentro\\s+de|después\\s+de|tras|через|بعد)\\s+'+NUM+'\\s+('+unitMinutes+'|'+unitHours+')'+R,'giu'),m=>'in '+number(m[1])+' '+unit(m[2])],
+    // Add buses.
+    [new RegExp(L+'(?:ajouter|ajoutez|ajoute|envoyer|envoyez|envoie|añadir|añade|añada|agregar|agrega|enviar|envía|envia|добавить|добавь|добавьте|отправить|отправь|отправьте|أضف|اضف|إضافة|أرسل|ارسل|إرسال)\\s+'+NUM+'\\s+(?:(?:navettes?|bus|autobus|véhicules?)(?:\\s+supplémentaires?)?|(?:lanzaderas?|autobuses|autobús|buses|vehículos?)(?:\\s+(?:extra|adicionales?|más))?|(?:дополнительн\\p{L}*\\s+)?(?:автобус\\p{L}*|шаттл\\p{L}*|машин\\p{L}*)|حافل\\p{L}*(?:\\s+إضافي\\p{L}*)?)'+R,'giu'),m=>'add '+number(m[1])+' shuttles'],
+    // Destination stop.
+    [new RegExp(L+'('+prepositions+')?('+STOP+')'+R,'giu'),m=>(m[1]||/^لل/u.test(m[2])?'to ':'')+stopName(m[2])]
+  ];
+  function branch(text){
+    let result=String(text).normalize('NFKC').replace(/،/gu,',');
+    for(const [pattern,replace] of branchRules)result=result.replace(pattern,(...args)=>replace(args));
+    return result;
+  }
+
+  // One advisor clause (already lowercased) to its English form, or null.
+  const bound={
+    min:String.raw`au\s+moins|au\s+minimum|al\s+menos|como\s+m[ií]nimo|не\s+менее|минимум|хотя\s+бы|как\s+минимум|على\s+الأقل|ما\s+لا\s+يقل\s+عن`,
+    max:String.raw`au\s+plus|au\s+maximum|pas\s+plus\s+de|como\s+m[aá]ximo|no\s+m[aá]s\s+de|не\s+более|максимум|не\s+больше|على\s+الأكثر|بحد\s+أقصى|ما\s+لا\s+يزيد\s+عن`
+  };
+  const bus=String.raw`(?:navettes?|bus|autobus|autobuses|autobús|lanzaderas?|buses|автобус\p{L}*|حافل\p{L}*)`;
+  const extra=String.raw`(?:\s+(?:supplémentaires?|extra|adicionales?|إضافية))?`;
+  const queueWord=String.raw`(?:(?:la\s+)?file(?:\s+d['’]attente)?|(?:la\s+)?cola|очередь|(?:ال)?طابور)`;
+  const people=String.raw`(?:\s+(?:personnes|personas|человек|شخص|أشخاص))?`;
+  const advisorRules=[
+    [new RegExp('^(?:aucune?|pas\\s+de|zéro|ningún|ningun|ninguna|sin|cero|ни\\s+одного|никаких|нет|без|لا|بدون|دون)\\s+(?:'+bus+extra+'\\s*)?'+prepositions+'?('+STOP+')$','iu'),m=>'no buses at '+stopName(m[1])],
+    [new RegExp('^('+bound.min+'|'+bound.max+')\\s+'+NUM+'\\s+'+bus+extra+'\\s+'+prepositions+'?('+STOP+')$','iu'),
+      m=>(new RegExp('^(?:'+bound.min+')$','iu').test(m[1])?'at least ':'at most ')+number(m[2])+' buses at '+stopName(m[3])],
+    [new RegExp('^(?:garder|limiter|maintenir|mantener|limitar|держать|ограничить|أبق|ابق|إبقاء|ابقاء)?\\s*'+queueWord+'\\s+(?:(?:de|du|à|au|en|de\\s+la|en\\s+la|на|у|в)\\s+(?:la\\s+|le\\s+)?)?('+STOP+')\\s+(?:à|sous|en\\s+dessous\\s+de|en|por\\s+debajo\\s+de|bajo|a|не\\s+более|до|максимум|не\\s+больше|عند|تحت|دون|أقل\\s+من)\\s+'+NUM+people+'$','iu'),
+      m=>'keep the '+stopName(m[1])+' queue at most '+number(m[2])],
+    [new RegExp('^(?:garder|limiter|maintenir|mantener|limitar|держать|ограничить|أبق|ابق|إبقاء|ابقاء)?\\s*(?:'+queueWord+'\\s+(?:totale|globale|total|общ\\p{L}*|الإجمالي)|общ\\p{L}*\\s+очеред\\p{L}*|الطابور\\s+الإجمالي)\\s+(?:à|sous|en|por\\s+debajo\\s+de|bajo|a|не\\s+более|до|максимум|عند|تحت|دون|أقل\\s+من)\\s+'+NUM+people+'$','iu'),
+      m=>'keep the total queue at most '+number(m[1])],
+    [/^(?:minimiser|réduire|minimizar|reducir|минимизировать|сократить|уменьшить|تقليل|خفض|قلل|قلّل)\s+(?:le\s+pic\s+de\s+(?:la\s+)?file|la\s+file\s+(?:maximale|la\s+plus\s+longue)|(?:el\s+)?pico\s+de\s+(?:la\s+)?cola|la\s+cola\s+m[aá]xima|пиков\p{L}*\s+очеред\p{L}*|максимальн\p{L}*\s+очеред\p{L}*|ذروة\s+(?:ال)?طابور|أطول\s+طابور)$/iu,()=>'minimize the peak queue'],
+    [/^(?:minimiser|réduire|minimizar|reducir|минимизировать|сократить|уменьшить|تقليل|خفض|قلل|قلّل)\s+(?:l['’]attente\s+(?:individuelle\s+)?maximale|la\s+espera\s+(?:individual\s+)?m[aá]xima|максимальн\p{L}*\s+(?:время\s+)?ожидани\p{L}*|(?:أطول|أقصى)\s+(?:مدة\s+)?انتظار)$/iu,()=>'minimize the maximum wait'],
+    [/^(?:terminer|finir)\s+l['’]embarquement\s+(?:au\s+plus\s+tôt|le\s+plus\s+tôt\s+possible)$|^(?:terminar|acabar)\s+(?:de\s+)?embarcar\s+(?:lo\s+antes\s+posible|antes)$|^(?:как\s+)?(?:быстрее|скорее)\s+завершить\s+посадку$|^إنهاء\s+صعود\s+الركاب\s+(?:أسرع|في\s+أسرع\s+وقت)$/iu,()=>'finish boarding as early as possible']
+  ];
+  function advisorClause(clause){
+    const text=String(clause).normalize('NFKC').trim();
+    for(const [pattern,replace] of advisorRules){
+      const m=text.match(pattern);
+      if(m)return replace(m);
+    }
+    return null;
+  }
+  return {branch,advisorClause};
+})();
+if(typeof module!=='undefined')module.exports=CityPhraseInput;
+</script>
+<script>
+'use strict';
+
 const CBBranch=(()=>{
+  const phrases=typeof module==='undefined'?CityPhraseInput:require('./phrase-input.js');
   const limit=7200;
   const enWords={
     zero:0,a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,
@@ -2700,7 +2932,7 @@ const CBBranch=(()=>{
   function parse(text,{runs,labels,now=0,defaultSource}={}) {
     if(typeof text!=='string' || !text.trim())return bad('branchSyntax');
     if(!Number.isInteger(now)||now<0||now>=limit)return bad('branchTime');
-    let rest=text.normalize('NFKC').replace(/[٠-٩۰-۹]/gu,ch=>String(ch.charCodeAt(0)&15));
+    let rest=phrases.branch(text.normalize('NFKC').replace(/[٠-٩۰-۹]/gu,ch=>String(ch.charCodeAt(0)&15)));
     const runA=runs?.A??runs?.[0], runB=runs?.B??runs?.[1];
     const candidates=matchAll(rest,sourcePattern);
     const initial=rest.match(openingSource);
@@ -2830,6 +3062,7 @@ if(typeof module!=='undefined') module.exports=CityAttractionDemo;
 
 const CityAdvisor=(()=>{
   const engine=typeof module==='undefined'?CityEngine:require('./engine.js');
+  const phrases=typeof module==='undefined'?CityPhraseInput:require('./phrase-input.js');
   const cap=6;
   const zh=new Map(Object.entries({零:0,〇:0,一:1,两:2,兩:2,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10}));
   const words={
@@ -2960,9 +3193,11 @@ const CityAdvisor=(()=>{
     for(const raw of clauses){
       const clause=clean(raw);
       if(!clause) continue;
-      const rule=ruleFor(clause,lang);
+      // French, Spanish, Russian and Arabic clauses are read through their English form.
+      const english=['fr','es','ru','ar'].includes(lang)?phrases.advisorClause(clause):null;
+      const rule=ruleFor(clause,lang)??(english&&ruleFor(english,'en'));
       if(rule){rules.push(rule);continue;}
-      const next=goal(clause,lang);
+      const next=goal(clause,lang)??(english&&goal(english,'en'));
       if(!next||(objective&&objective!==next)) throw bad('advisorMixed');
       objective=next;
     }
@@ -3148,7 +3383,7 @@ const CityI18n = (() => {
       stressReference:"Reference", stressDemand:"20% more people", stressStorm:"Storm starts at +5 min",
       stressRail:"Rail reopens at +30 min", stressDemandStorm:"20% more people and early storm", stressCombined:"20% more people, early storm and late rail",
       tourLaunch:"Play the attraction demo", tourKicker:"GUIDED DEMO · A / B / C", tourTitle:"What if a storm hits before closing?", tourReplay:"Replay from opening", tourCompare:"Jump to comparison", tourChapters:"Demo chapters", tourOpen:"Opening", tourDispatch:"Extra shuttles", tourStorm:"Storm starts", tourClose:"Closing", tourPeak:"Peak comparison", tourMetric:"At this moment", tourA:"Normal", tourB:"Storm", tourC:"Storm + buses", tourEntry:"Entry queue", tourInside:"Inside the site", tourShuttle:"Shuttle queue", tourAt:"Same moment in all runs: {time}", tourSetup:"{n} visitors follow the same visit schedule. B adds heavy rain at {storm}; C keeps the storm and dispatches {buses} extra buses at {dispatch}.", tourCommand:"C command: “From B, at minute {minute}, add two shuttles to the central hub.”", tourIntro:"Visitors arrive gradually. The entry queue, people inside, and shuttle queues measure different things.", tourDeploy:"The extra shuttles begin their first circuits before closing. Nobody boards them retroactively.", tourDownpour:"Rain makes walking and shuttle trips slower. This demo does not change who visits or when they leave the attraction.", tourClosing:"A wave of visitors leaves at closing. The entrance and transport queues are counted separately.", tourResult:"At B’s peak ({time}), A has {a} waiting, B has {b}, and C has {c}. The extra shuttles cut the queue by {saved} at that moment. Entry and visitor counts are unchanged.",
-      branchTitle:'Fork a third timeline', branchHint:'Preview one timed shuttle change in English or Chinese. C keeps its source settings and runs on the same clock.', branchTry:'Try the rain-stop example', branchExample:'From B, add two shuttles after the rain stops', branchSetup:'B now starts with rain that stops after 5 minutes. Preview C below.', branchPreview:'Preview command', branchApply:'Create C', branchRemove:'Remove C', branchJump:'Jump to dispatch', branchEmpty:'Enter a command, or try the rain-stop example.', branchSyntax:'Try “From A, add 2 shuttles after 10 minutes” or “From B, add 2 shuttles after the rain stops”.', branchSource:'Run B first, or choose A as the source.', branchRain:'This source has no scheduled change from rain to dry. Schedule one first, or give a time in minutes.', branchRange:'Choose a positive bus count that keeps the total fleet at 30 or fewer.', branchStop:'Choose the central hub, East Gate or North Gate.', branchTime:'Choose a whole minute from 0 to 119.', branchPlan:'Source {source} → C · {time} (+{elapsed}{trigger}) · dispatch {n} extra shuttles to {stop}. All other settings are unchanged.', branchTrigger:'; rain stops', branchSaved:'C is running from {source}. {time} · {stop} +{n} shuttles.', branchFrom:'Fork from {source}', branchPending:'{stop} +{n} scheduled at {time}', branchActive:'{stop} +{n} dispatched', branchReset:'A/B or starting rain changed. Preview C again from the updated source.', branchMetric:'A, B and C use the same simulated clock.', branchShareCopied:'Link copied. It contains scenario settings, not your typed instructions.', branchShareRestored:'Shared scenario settings restored.',
+      branchTitle:'Fork a third timeline', branchHint:"Preview one timed shuttle change in any of the six languages. C keeps its source settings and runs on the same clock.", branchTry:'Try the rain-stop example', branchExample:'From B, add two shuttles after the rain stops', branchSetup:'B now starts with rain that stops after 5 minutes. Preview C below.', branchPreview:'Preview command', branchApply:'Create C', branchRemove:'Remove C', branchJump:'Jump to dispatch', branchEmpty:'Enter a command, or try the rain-stop example.', branchSyntax:'Try “From A, add 2 shuttles after 10 minutes” or “From B, add 2 shuttles after the rain stops”.', branchSource:'Run B first, or choose A as the source.', branchRain:'This source has no scheduled change from rain to dry. Schedule one first, or give a time in minutes.', branchRange:'Choose a positive bus count that keeps the total fleet at 30 or fewer.', branchStop:'Choose the central hub, East Gate or North Gate.', branchTime:'Choose a whole minute from 0 to 119.', branchPlan:'Source {source} → C · {time} (+{elapsed}{trigger}) · dispatch {n} extra shuttles to {stop}. All other settings are unchanged.', branchTrigger:'; rain stops', branchSaved:'C is running from {source}. {time} · {stop} +{n} shuttles.', branchFrom:'Fork from {source}', branchPending:'{stop} +{n} scheduled at {time}', branchActive:'{stop} +{n} dispatched', branchReset:'A/B or starting rain changed. Preview C again from the updated source.', branchMetric:'A, B and C use the same simulated clock.', branchShareCopied:'Link copied. It contains scenario settings, not your typed instructions.', branchShareRestored:'Shared scenario settings restored.',
       profileAttraction:'Tourist attraction', profileAttractionNote:"A modeled attraction with staggered arrivals, limited entry and a departure wave at closing.", attractionCityHint:"The attraction preset models a visitor district in the selected city.", attractionVisitors:'Visitors', attractionInput:'Simulated arrivals at the attraction entrance', attractionChartHint:'Each bar covers 5 minutes of arrivals, not admissions or departures.', attractionScenario:'{site} opens at {time}. {n} visitors arrive gradually.', attractionLive:'{arrived} arrived · {inside} visiting · {waiting} in entry queue · {departed} left · {rejected} turned away · closes at {time}', attractionStats:'{admitted} admitted · {peak} peak visitors inside · {closing} departed in the closing wave · {rejected} turned away',
       incidentPanel:"Traffic incidents", incidentPanelHint:"Time a crash, road closure or exit closure", incidentKind:"Type", incidentCrash:"Crash", incidentRoad:"Road closed", incidentExit:"Venue exit closed", incidentNone:"Clear incident", incidentTarget:"Nearest stop or exit", incidentStart:"Starts after (min)", incidentLength:"Duration (min; 0 = to end)", incidentApply:"Apply to B", incidentNoneNote:"Remove the incident from B without changing other settings.", incidentExitNote:"Newly departing people at that exit use another modeled exit. People already outside keep their routes.", incidentLocalLink:"Modeled road segment near {stop}", incidentRoadNote:"Blocked segment: {road}. Shuttles may detour or wait until reopening; pedestrian paths remain open.", incidentWindow:"{start} to {end}", incidentUntilEnd:"end of run", incidentRerouted:"{n} people rerouted", incidentDetours:"{n} shuttle circuits detoured", incidentInvalid:"Use whole minutes within the two-hour simulation.", incidentEventOnly:"Venue exits only apply to event scenarios. Try a road closure during rush hour.", replayTitle:"Congestion replay", replayHint:"Jump to either peak to compare both runs at the same moment.", replayPeak:"{side} peak: {n} at {time}", replayClear:"{time}: no shuttle queue", replayQueue:"{time}: {total} waiting · busiest: {stop}, {queue} · {next}", replayLastStop:"{side} last boarding: {stop} at {time}", shareLabel:"Share this run", shareCopyManually:"Copy this link", shareCopied:"Link copied. It contains A/B settings, not your typed instructions.", shareReady:"Copy the link below.", shareInvalid:"This link does not contain a valid simulation.", shareRestored:"A/B settings restored from the link.",
       profileApply:"Apply", profilePassengers:"Passengers", profileLast:"Last shuttle boarding",
@@ -3208,7 +3443,7 @@ const CityI18n = (() => {
       stressReference:"参考条件", stressDemand:"人数 +20%", stressStorm:"第 5 分钟开始下暴雨",
       stressRail:"轨道交通第 30 分钟恢复", stressDemandStorm:"人数 +20% 且暴雨提前", stressCombined:"人数 +20%、暴雨提前且轨道交通延迟恢复",
       tourLaunch:"一键演示：景点 A/B/C", tourKicker:"引导演示 · A / B / C", tourTitle:"景点闭馆前遇到暴雨，会怎样？", tourReplay:"从开场重播", tourCompare:"直接看对比", tourChapters:"演示章节", tourOpen:"开场", tourDispatch:"增派接驳车", tourStorm:"暴雨开始", tourClose:"闭馆", tourPeak:"峰值对比", tourMetric:"此刻人数", tourA:"正常运营", tourB:"暴雨", tourC:"暴雨＋加车", tourEntry:"入口排队", tourInside:"景区内", tourShuttle:"接驳排队", tourAt:"三条时间线同步：{time}", tourSetup:"三条时间线共用同一批 {n} 名游客。B 在 {storm} 开始下暴雨；C 保留暴雨，但在 {dispatch} 提前增派 {buses} 辆接驳车。", tourCommand:"C 的指令：「从 B 出发，第 {minute} 分钟向中央接驳站加派两辆接驳车。」", tourIntro:"游客陆续到场。入口排队、园内游览和接驳站排队，是三组不同的人数。", tourDeploy:"加派的接驳车在闭馆前开始跑车，不会提前计入上车人数。", tourDownpour:"暴雨拖慢步行和接驳车；这版演示不改变游客的入场和离场安排。", tourClosing:"到闭馆时，剩余游客开始集中离场。景点入口和接驳站仍然分开计数。", tourResult:"B 在 {time} 达到排队峰值。此时 A 有 {a} 人等车，B 有 {b} 人，C 有 {c} 人。加车让这一刻的队伍少了 {saved} 人，入口与园内人数不变。",
-      branchTitle:'创建第三条时间线', branchHint:'用中文或英文写一句定时增派接驳车。先确认系统的理解，再让 C 保留来源设定并跟 A、B 同步播放。', branchTry:'试试「雨停后加车」', branchExample:'从 B 出发，雨停后加两辆接驳车', branchSetup:'B 已设为开场下雨，5 分钟后雨停。现在可以预览 C。', branchPreview:'预览指令', branchApply:'创建 C', branchRemove:'移除 C', branchJump:'跳到加车时刻', branchEmpty:'输入一句指令，或试试「雨停后加车」。', branchSyntax:'试试「从 A 出发，10 分钟后加两辆接驳车」或「从 B 出发，雨停后加两辆接驳车」。', branchSource:'先运行 B，或改为从 A 出发。', branchRain:'这条时间线没有安排雨停。先设定从下雨到无雨的变化，或直接指定几分钟后加车。', branchRange:'请填写正整数，且总车数不能超过 30 辆。', branchStop:'请选择中央接驳站、东门或北门。', branchTime:'请输入 0 至 119 之间的整分钟。', branchPlan:'来源 {source} → C · {time}（开始后 {elapsed}{trigger}）· 向{stop}加派 {n} 辆接驳车。其他设定不变。', branchTrigger:'，此时雨停', branchSaved:'C 从 {source} 分支。{time} 向{stop}加派 {n} 辆接驳车。', branchFrom:'从 {source} 分支', branchPending:'{stop}将在 {time} 增派 {n} 辆', branchActive:'{stop}已增派 {n} 辆', branchReset:'A、B 或起始雨势已变化。请从新设定重新预览 C。', branchMetric:'A、B、C 使用同一模拟时钟。', branchShareCopied:'已复制链接。链接包含场景设定，不含你输入的原文。', branchShareRestored:'已恢复分享链接里的场景设定。',
+      branchTitle:'创建第三条时间线', branchHint:"用六种界面语言中的任意一种写一句定时增派接驳车。先确认系统的理解，再让 C 保留来源设定并跟 A、B 同步播放。", branchTry:'试试「雨停后加车」', branchExample:'从 B 出发，雨停后加两辆接驳车', branchSetup:'B 已设为开场下雨，5 分钟后雨停。现在可以预览 C。', branchPreview:'预览指令', branchApply:'创建 C', branchRemove:'移除 C', branchJump:'跳到加车时刻', branchEmpty:'输入一句指令，或试试「雨停后加车」。', branchSyntax:'试试「从 A 出发，10 分钟后加两辆接驳车」或「从 B 出发，雨停后加两辆接驳车」。', branchSource:'先运行 B，或改为从 A 出发。', branchRain:'这条时间线没有安排雨停。先设定从下雨到无雨的变化，或直接指定几分钟后加车。', branchRange:'请填写正整数，且总车数不能超过 30 辆。', branchStop:'请选择中央接驳站、东门或北门。', branchTime:'请输入 0 至 119 之间的整分钟。', branchPlan:'来源 {source} → C · {time}（开始后 {elapsed}{trigger}）· 向{stop}加派 {n} 辆接驳车。其他设定不变。', branchTrigger:'，此时雨停', branchSaved:'C 从 {source} 分支。{time} 向{stop}加派 {n} 辆接驳车。', branchFrom:'从 {source} 分支', branchPending:'{stop}将在 {time} 增派 {n} 辆', branchActive:'{stop}已增派 {n} 辆', branchReset:'A、B 或起始雨势已变化。请从新设定重新预览 C。', branchMetric:'A、B、C 使用同一模拟时钟。', branchShareCopied:'已复制链接。链接包含场景设定，不含你输入的原文。', branchShareRestored:'已恢复分享链接里的场景设定。',
       profileAttraction:'旅游景区／景点', profileAttractionNote:"模拟景点。游客分批到达，入口限量放行，闭馆时出现集中离场。", attractionCityHint:"景区场景使用当前城市的模拟游客区。", attractionVisitors:'游客', attractionInput:'景点入口模拟到达量', attractionChartHint:'每柱代表 5 分钟内到达的游客，不等于入场或离场人数。', attractionScenario:'{site}在 {time} 开放，{n} 名游客陆续到达。', attractionLive:'已到 {arrived} · 在场 {inside} · 入场排队 {waiting} · 已离场 {departed} · 未能入场 {rejected} · {time} 闭馆', attractionStats:'入场 {admitted} · 在场峰值 {peak} · 闭馆一波离场 {closing} · 未能入场 {rejected}',
       incidentPanel:"意外事故与封路", incidentPanelHint:"定时设置车祸、封路或出口关闭", incidentKind:"事故类型", incidentCrash:"车祸", incidentRoad:"道路封闭", incidentExit:"场馆出口关闭", incidentNone:"清除事故", incidentTarget:"附近站点／出口", incidentStart:"开始于第几分钟", incidentLength:"持续多久（分钟，0 表示到结束）", incidentApply:"应用到 B", incidentNoneNote:"只移除 B 的事故，保留其他条件。", incidentExitNote:"原本要从这里离开、但还没出场的人会改走其他出口；已经出场的人保持原路线。", incidentLocalLink:"{stop}附近的模拟路段", incidentRoadNote:"受影响路段：{road}。接驳车会绕行或等到恢复，步行通道保持开放。", incidentWindow:"{start} 至 {end}", incidentUntilEnd:"模拟结束", incidentRerouted:"{n} 人改走其他出口", incidentDetours:"{n} 次接驳车绕行", incidentInvalid:"请用两小时模拟范围内的整数分钟设置事故。", incidentEventOnly:"只有活动场景才有场馆出口；晚高峰可用道路封闭。", replayTitle:"拥堵复盘", replayHint:"点任一峰值，跳到那一刻对比 A 和 B。", replayPeak:"{side} 峰值：{n} · {time}", replayClear:"{time} 没有接驳排队", replayQueue:"{time}：共 {total}等候 · 最拥堵是{stop}（{queue}）· {next}", replayLastStop:"{side} 最后一位上车：{stop} · {time}", shareLabel:"分享本次模拟", shareCopyManually:"复制这个链接", shareCopied:"已复制链接。链接只包含 A/B 设置，不包含你输入的原文。", shareReady:"请复制下方链接。", shareInvalid:"这个链接没有有效的模拟参数。", shareRestored:"已从链接恢复 A/B 设置。",
       profileApply:"应用", profilePassengers:"乘客", profileLast:"最后一位接驳乘客上车",
@@ -3254,6 +3489,7 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
+      branchTitle:"Créer une troisième chronologie", branchHint:"Prévisualisez un ajout de navettes programmé, dans n’importe laquelle des six langues. C garde les réglages de sa source et suit la même horloge.", branchTry:"Essayer l’exemple de fin de pluie", branchExample:"Depuis B, ajouter deux navettes après l’arrêt de la pluie", branchSetup:"B commence maintenant avec une pluie qui s’arrête après 5 minutes. Prévisualisez C ci-dessous.", branchPreview:"Prévisualiser la commande", branchApply:"Créer C", branchRemove:"Retirer C", branchJump:"Aller à l’envoi", branchEmpty:"Saisissez une commande ou essayez l’exemple de fin de pluie.", branchSyntax:"Essayez « Depuis A, ajouter 2 navettes dans 10 minutes » ou « Depuis B, ajouter 2 navettes après l’arrêt de la pluie ».", branchSource:"Lancez d’abord B, ou choisissez A comme source.", branchRain:"Cette source ne prévoit pas de passage de la pluie au temps sec. Programmez-en un, ou indiquez une heure en minutes.", branchRange:"Choisissez un nombre de bus positif qui garde la flotte à 30 ou moins.", branchStop:"Choisissez le pôle central, la porte est ou la porte nord.", branchTime:"Choisissez une minute entière entre 0 et 119.", branchPlan:"Source {source} → C · {time} (+{elapsed}{trigger}) · envoi de {n} navettes supplémentaires à {stop}. Tous les autres réglages restent identiques.", branchTrigger:" ; fin de la pluie", branchSaved:"C part de {source}. {time} · {stop} +{n} navettes.", branchFrom:"Dérivé de {source}", branchPending:"{stop} +{n} prévu à {time}", branchActive:"{stop} +{n} envoyées", branchReset:"A/B ou la pluie initiale ont changé. Prévisualisez à nouveau C depuis la source mise à jour.", branchMetric:"A, B et C suivent la même horloge simulée.", branchShareCopied:"Lien copié. Il contient les réglages du scénario, pas vos instructions saisies.", branchShareRestored:"Réglages du scénario partagé restaurés.",
       commandAnswer:"Heure", commandContinue:"Continuer", commandPartial:"Exécuter les changements pris en charge", commandEdit:"Modifier l’instruction", commandUnsupported:"Conditions non prises en charge", commandKept:"Aucun changement n’a été appliqué. Modifiez l’instruction ou exécutez uniquement les changements pris en charge.", commandNothing:"Aucun changement n’a été appliqué. Modifiez l’instruction.", commandAnswerInvalid:"Indiquez une heure ou un délai, par exemple 20 minutes ou 22:20.", commandApplied:"Appliqué à {side} : {changes}", commandFleet:"{stop} : {delta} navettes", commandWeatherAt:"{phase} à {time}", commandRainNow:"Météo au départ : {phase}", commandSeats:"{n} places par navette", commandStart:"Départ à {time}", commandNoChange:"Aucun changement par rapport au scénario initial", railWhen:"Quand le métro doit-il rouvrir ?", rainWhen:"Quand la pluie doit-elle changer ?", relativeTo:"À partir de quel moment faut-il compter ?",
       moreDemos:"Autres démos", advancedTools:"Outils avancés", commandHeading:"Configurer un scénario", scenarioSettings:"Paramètres du scénario", timedWeather:"Météo programmée", weatherExample:"Insérer un exemple", weatherApply:"Appliquer à B", weatherHint:"Programmez la pluie sur le temps de simulation sans modifier les autres paramètres de B.", weatherApplied:"Météo programmée appliquée à B.", liveConditions:"Conditions en cours", railResumes:"Le métro rouvre à {time}", railResumed:"Le métro a rouvert à {time}", incidentStarts:"{kind} à {stop} dès {time}", weatherNext:"{phase} à partir de {time}",
       stressSetup:"Les six cas partent du scénario choisi. Les deux plans de chaque groupe partagent les mêmes voyageurs. Le test retarde l’ouverture du métro si elle est prévue; sinon il réduit le nombre de places par navette.", stressInvalid:"Ces plans ne peuvent pas être évalués avec les réglages actuels.", stressDemandCap:"Plafond de 2 500 personnes", stressHeavyStart:"Forte pluie dès le départ", stressSeatReduction:"Places réduites par navette", stressLaterRail:"Métro ouvert 10 min plus tard", stressDemandHeavy:"20 % de personnes en plus et forte pluie au départ", stressCombinedSeats:"Plus de monde, pluie forte et moins de places", stressCombinedRail:"Plus de monde, pluie forte et métro retardé", stressSeatsDetail:"Places par navette : {n}", stressRailDetail:"Métro ouvert à {time}", stressRailClosed:"Métro fermé pendant toute la simulation",
@@ -3266,13 +3502,13 @@ const CityI18n = (() => {
       stressWinner:"Victoire de {side}", stressNoGap:"Heures de fin non comparables", stressGap:"{side} plus tard de {time}",
       stressReference:"Référence", stressDemand:"20 % de personnes en plus", stressStorm:"Forte pluie à +5 min",
       stressRail:"Réouverture du métro à +30 min", stressDemandStorm:"20 % de personnes en plus et pluie avancée", stressCombined:"20 % de personnes en plus, pluie avancée et métro retardé",
-      tourLaunch:"Lancer la démo touristique", tourKicker:"DÉMO GUIDÉE · A / B / C", tourTitle:"Que se passe-t-il si un orage éclate avant la fermeture ?", tourReplay:"Rejouer depuis l’ouverture", tourCompare:"Voir la comparaison", tourChapters:"Étapes de la démo", tourOpen:"Ouverture", tourDispatch:"Navettes en plus", tourStorm:"Début de l’orage", tourClose:"Fermeture", tourPeak:"Pic d’attente", tourMetric:"À cet instant", tourA:"Normale", tourB:"Orage", tourC:"Orage + navettes", tourEntry:"File d’entrée", tourInside:"Dans le site", tourShuttle:"File des navettes", tourAt:"Même instant : {time}", tourSetup:"Les {n} visiteurs suivent le même programme. Dans B, il pleut fort à {storm} ; C conserve la pluie et ajoute {buses} navettes à {dispatch}.", tourCommand:"Commande C (anglais) : « From B, at minute {minute}, add two shuttles to the central hub. »", tourIntro:"Les visiteurs arrivent progressivement. Les trois compteurs mesurent des groupes différents.", tourDeploy:"Les navettes supplémentaires commencent leur circuit avant la fermeture.", tourDownpour:"La pluie ralentit les trajets sans modifier les visites de cette démo.", tourClosing:"Les derniers visiteurs partent en vague après la fermeture.", tourResult:"Au pic de B ({time}), {a} personnes attendent dans A, {b} dans B et {c} dans C. Les navettes en plus réduisent la file de {saved} personnes à cet instant, sans modifier les visites.",
+      tourLaunch:"Lancer la démo touristique", tourKicker:"DÉMO GUIDÉE · A / B / C", tourTitle:"Que se passe-t-il si un orage éclate avant la fermeture ?", tourReplay:"Rejouer depuis l’ouverture", tourCompare:"Voir la comparaison", tourChapters:"Étapes de la démo", tourOpen:"Ouverture", tourDispatch:"Navettes en plus", tourStorm:"Début de l’orage", tourClose:"Fermeture", tourPeak:"Pic d’attente", tourMetric:"À cet instant", tourA:"Normale", tourB:"Orage", tourC:"Orage + navettes", tourEntry:"File d’entrée", tourInside:"Dans le site", tourShuttle:"File des navettes", tourAt:"Même instant : {time}", tourSetup:"Les {n} visiteurs suivent le même programme. Dans B, il pleut fort à {storm} ; C conserve la pluie et ajoute {buses} navettes à {dispatch}.", tourCommand:"Commande C : « Depuis B, à la minute {minute}, ajouter deux navettes au pôle central. »", tourIntro:"Les visiteurs arrivent progressivement. Les trois compteurs mesurent des groupes différents.", tourDeploy:"Les navettes supplémentaires commencent leur circuit avant la fermeture.", tourDownpour:"La pluie ralentit les trajets sans modifier les visites de cette démo.", tourClosing:"Les derniers visiteurs partent en vague après la fermeture.", tourResult:"Au pic de B ({time}), {a} personnes attendent dans A, {b} dans B et {c} dans C. Les navettes en plus réduisent la file de {saved} personnes à cet instant, sans modifier les visites.",
       profileAttraction:'Site touristique', profileAttractionNote:"Un site simulé avec des arrivées progressives, des entrées limitées et des départs groupés à la fermeture.", attractionCityHint:"Le scénario touristique modélise un site dans la ville choisie.", attractionVisitors:'Visiteurs', attractionInput:'Arrivées simulées à l’entrée du site', attractionChartHint:'Chaque barre couvre cinq minutes d’arrivées, pas les entrées ni les départs.', attractionScenario:'{site} ouvre à {time}. {n} visiteurs arrivent progressivement.', attractionLive:'{arrived} arrivés · {inside} en visite · {waiting} en file · {departed} partis · {rejected} refusés · ferme à {time}', attractionStats:'{admitted} entrées · pic de {peak} visiteurs · {closing} départs à la fermeture · {rejected} refusés',
       incidentPanel:"Incidents routiers", incidentPanelHint:"Programmer un accident, une fermeture de route ou de sortie", incidentKind:"Type", incidentCrash:"Accident", incidentRoad:"Route fermée", incidentExit:"Sortie fermée", incidentNone:"Retirer l’incident", incidentTarget:"Arrêt ou sortie proche", incidentStart:"Début après (min)", incidentLength:"Durée (min, 0 = jusqu’à la fin)", incidentApply:"Appliquer à B", incidentNoneNote:"Retire seulement l’incident dans B.", incidentExitNote:"Les futurs sortants changent de sortie ; ceux déjà dehors gardent leur trajet.", incidentLocalLink:"Segment simulé près de {stop}", incidentRoadNote:"Segment fermé : {road}. Les navettes dévient ou attendent ; les voies piétonnes restent ouvertes.", incidentWindow:"{start} à {end}", incidentUntilEnd:"fin", incidentRerouted:"{n} personnes redirigées", incidentDetours:"{n} circuits déviés", incidentInvalid:"Utilisez des minutes entières dans les deux heures.", incidentEventOnly:"Les sorties concernent les événements. En heure de pointe, utilisez une fermeture de route.", replayTitle:"Relecture de la congestion", replayHint:"Allez à un pic pour comparer les deux scénarios au même instant.", replayPeak:"Pic {side} : {n} à {time}", replayClear:"{time} : pas de file", replayQueue:"{time} : {total} en attente · {stop}, {queue} · {next}", replayLastStop:"Dernier embarquement {side} : {stop} à {time}", shareLabel:"Partager la simulation", shareCopyManually:"Copier le lien", shareCopied:"Lien copié. Il contient les paramètres A/B, pas vos phrases.", shareReady:"Copiez le lien ci-dessous.", shareInvalid:"Ce lien ne contient pas de simulation valide.", shareRestored:"Paramètres A/B restaurés.",
       profileApply:"Appliquer", profilePassengers:"Voyageurs", profileLast:"Dernier embarquement en navette",
       profileRailRiders:"Voyageurs en train",
       profileLabel:"Type de scénario", profileQuick:"Démo rapide originale", profileFestival:"Festival de musique", profileConcert:"Concert", profileGala:"Gala ou spectacle", profileSports:"Match", profileOther:"Autre événement", profileCommute:"Fermeture ferroviaire en heure de pointe", profileQuickNote:"La démo initiale garde des départs concentrés.", profileFestivalNote:"Le public sort en plusieurs vagues par des sorties différentes.", profileConcertNote:"Une grande vague après le final, puis des départs plus lents.", profileGalaNote:"Les invités restent sur place avant de partir progressivement.", profileSportsNote:"Un pic de départs suit le coup de sifflet final.", profileOtherNote:"Un flux plutôt régulier, sans heure de fin commune.", profileCommuteNote:"Un groupe attend déjà sur place, puis d’autres voyageurs arrivent par vagues. Seuls les nouveaux arrivants admissibles peuvent reprendre le train après la réouverture.", profileWindow:"Fenêtre des arrivées (minutes)", profileChartCommute:"Arrivées simulées près de la gare", profileChartEvent:"Départs simulés des sorties", profileChartHint:"Chaque barre représente cinq minutes de demande, pas des embarquements. Il s’agit d’hypothèses.", profileAxis:"{n} min", profileBin:"Minutes {from}–{to} : {n} personnes", profileCases:"Comparaisons rapides", caseReopen:"Métro ouvert après 20 min", caseReopenInput:"Dans 20 minutes, rouvrir le métro", caseCapacity:"36 places par navette", caseCapacityInput:"36 places", caseRecommend:"Optimiser avec deux navettes", caseRain:"Orage après 5 min", caseRainInput:"Dans 5 minutes, fortes pluies pendant 10 minutes, puis pluie légère", profileRailAt:"Réouverture de {rail} à {time}", profileRange:"Choisissez un nombre entier de 5 à 90 minutes.", railTimingError:"Choisissez une réouverture dans les deux heures.", profileScenarioEvent:"{event} à {site}, {time}. {n} personnes ont besoin de transport.", profileScenarioTransit:"Fermeture à {rail} en heure de pointe, {time}. {n} personnes ont besoin de transport.",
-      demoRun:"Démo en un clic", demoCaption:"Londres en 3D · deux navettes supplémentaires · environ 25 s", demoTitle:"DÉMO LONDRES · WEMBLEY", demoSetup:"{n} personnes · pluie · gare fermée", advisorTryRule:"Tester une contrainte (anglais)", advisorRuleExample:"Add up to two buses, no buses to the east gate, minimize the peak queue", advisorGoalLast:"dernier embarquement au plus tôt", advisorGoalPeak:"file maximale la plus petite", advisorGoalWait:"attente maximale la plus courte", advisorUnderstood:"Compris : {objective} · au plus {n} nouvelles navettes", advisorWholeQueue:"Tous les arrêts", advisorRuleMin:"{stop} : au moins {n} de plus", advisorRuleMax:"{stop} : au plus {n} de plus", advisorRuleQueue:"{stop} : file maximale ≤ {n}", advisorFeasible:"{n} respectent les contraintes.", advisorConflict:"Aucune répartition : {stop} exige au moins {min} et au plus {max} navettes supplémentaires.", advisorBudgetConflict:"Aucune répartition : il faut au moins {n} navettes, mais la limite est de {max}.", advisorObserved:"{stop} : minimum simulé {n}, limite {max}", advisorQueueFailure:"Aucun plan ne respecte les limites des files. {evidence}.", advisorJointFailure:"Chaque limite est possible seule, mais aucun plan testé ne les respecte toutes.", advisorPeakGain:"Le meilleur plan réduit la file maximale de {n} personnes.", advisorWaitGain:"Le meilleur plan réduit l’attente maximale de {time}.", advisorWorstWait:"Attente maximale : {time}", advisorPartial:"Aucun plan admissible ne transporte tout le monde : {n} personnes restent en attente.", advisorUnsupported:"Une contrainte n’a pas été reconnue. Essayez un exemple en anglais.",
+      demoRun:"Démo en un clic", demoCaption:"Londres en 3D · deux navettes supplémentaires · environ 25 s", demoTitle:"DÉMO LONDRES · WEMBLEY", demoSetup:"{n} personnes · pluie · gare fermée", advisorTryRule:"Tester une contrainte", advisorRuleExample:"Jusqu’à deux navettes, aucune navette à la porte est, minimiser la file maximale", advisorGoalLast:"dernier embarquement au plus tôt", advisorGoalPeak:"file maximale la plus petite", advisorGoalWait:"attente maximale la plus courte", advisorUnderstood:"Compris : {objective} · au plus {n} nouvelles navettes", advisorWholeQueue:"Tous les arrêts", advisorRuleMin:"{stop} : au moins {n} de plus", advisorRuleMax:"{stop} : au plus {n} de plus", advisorRuleQueue:"{stop} : file maximale ≤ {n}", advisorFeasible:"{n} respectent les contraintes.", advisorConflict:"Aucune répartition : {stop} exige au moins {min} et au plus {max} navettes supplémentaires.", advisorBudgetConflict:"Aucune répartition : il faut au moins {n} navettes, mais la limite est de {max}.", advisorObserved:"{stop} : minimum simulé {n}, limite {max}", advisorQueueFailure:"Aucun plan ne respecte les limites des files. {evidence}.", advisorJointFailure:"Chaque limite est possible seule, mais aucun plan testé ne les respecte toutes.", advisorPeakGain:"Le meilleur plan réduit la file maximale de {n} personnes.", advisorWaitGain:"Le meilleur plan réduit l’attente maximale de {time}.", advisorWorstWait:"Attente maximale : {time}", advisorPartial:"Aucun plan admissible ne transporte tout le monde : {n} personnes restent en attente.", advisorUnsupported:"Une contrainte n’a pas été reconnue. Indiquez un minimum ou un maximum de navettes par arrêt, ou un plafond de file.",
       advisorTitle:"Conseil navettes", advisorGoal:"Terminer le plus tôt possible", advisorHint:"Saisissez un budget dans B puis comparez. Jusqu’à 6 navettes peuvent être ajoutées, sans modifier la foule, la météo ni le train du scénario A.", advisorTry:"Essayer le conseil", advisorExample:"Jusqu’à deux navettes, comment terminer l’embarquement le plus tôt possible ?", advisorRunning:"Test de {n} / {total} répartitions…", advisorChecked:"{n} répartitions testées, avec au plus {budget} navettes supplémentaires.", advisorFaster:"Le meilleur plan termine {time} plus tôt que A.", advisorMoreServed:"Le meilleur plan transporte {n} personnes de plus que A.", advisorNoGain:"Aucun plan plus rapide ou plus complet dans ce budget.", advisorBest:"Recommandé", advisorAlternative:"Autre option {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Conserver la flotte initiale", advisorUnserved:"{n} personnes encore en attente", advisorBoard:"Dernier embarquement : {time}", advisorStale:"Le scénario a changé. Relancez le conseil.", advisorRange:"Saisissez un nombre entier de 0 à 6 navettes.", advisorUseB:"Saisissez le budget de navettes dans B.", advisorMixed:"Le conseil répartit uniquement les nouvelles navettes. Réglez les autres paramètres dans A.",
       viewMode:"Vue de la carte", cameraTools:"Caméra 3D", cameraLeft:"Tourner à gauche", cameraRight:"Tourner à droite", cameraIn:"Zoom avant", cameraOut:"Zoom arrière", cameraReset:"Réinitialiser la caméra", cameraGuide:"Faites glisser pour tourner, pincez ou utilisez la molette pour zoomer. Les deux cartes partagent la caméra.", cameraFallback:"La 3D est indisponible ici. La simulation continue en 2,5D.", canvas3D:"Carte 3D pivotante pour {name}",
       rainIntensity:"Pluie au départ", rainDry:"Pas de pluie", rainHeavy:"Fortes pluies", rainLight:"Pluie légère", rainRegular:"Pluie", rainHint:"Glissez pour régler la pluie initiale dans les deux scénarios. Les changements programmés sont conservés.", rainTry:"Essayer une commande", rainFromText:"Suivre le texte", rainExample:"Dans 30 minutes, fortes pluies pendant 10 minutes, puis pluie légère", weatherSchedule:"Essayez « Dans 30 minutes, fortes pluies pendant 10 minutes, puis pluie légère ». Limitez les changements aux deux premières heures.", rainOffset:"+{time}",
@@ -3312,6 +3548,7 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
+      branchTitle:"Crear una tercera línea temporal", branchHint:"Previsualiza un cambio de lanzaderas programado en cualquiera de los seis idiomas. C conserva los ajustes de su origen y usa el mismo reloj.", branchTry:"Probar el ejemplo de fin de lluvia", branchExample:"Desde B, añadir dos lanzaderas cuando pare la lluvia", branchSetup:"B empieza ahora con lluvia que para a los 5 minutos. Previsualiza C abajo.", branchPreview:"Previsualizar orden", branchApply:"Crear C", branchRemove:"Quitar C", branchJump:"Ir al envío", branchEmpty:"Escribe una orden o prueba el ejemplo de fin de lluvia.", branchSyntax:"Prueba «Desde A, añadir 2 lanzaderas en 10 minutos» o «Desde B, añadir 2 lanzaderas cuando pare la lluvia».", branchSource:"Ejecuta B primero o elige A como origen.", branchRain:"Este origen no tiene un paso programado de lluvia a seco. Programa uno o indica un tiempo en minutos.", branchRange:"Elige un número positivo de autobuses que mantenga la flota en 30 o menos.", branchStop:"Elige la parada central, la puerta este o la puerta norte.", branchTime:"Elige un minuto entero entre 0 y 119.", branchPlan:"Origen {source} → C · {time} (+{elapsed}{trigger}) · enviar {n} lanzaderas extra a {stop}. El resto de ajustes no cambia.", branchTrigger:"; para la lluvia", branchSaved:"C parte de {source}. {time} · {stop} +{n} lanzaderas.", branchFrom:"Derivado de {source}", branchPending:"{stop} +{n} previsto a las {time}", branchActive:"{stop} +{n} enviadas", branchReset:"Cambiaron A/B o la lluvia inicial. Previsualiza C de nuevo desde el origen actualizado.", branchMetric:"A, B y C usan el mismo reloj simulado.", branchShareCopied:"Enlace copiado. Contiene los ajustes del escenario, no tus instrucciones escritas.", branchShareRestored:"Ajustes del escenario compartido restaurados.",
       commandAnswer:"Hora", commandContinue:"Continuar", commandPartial:"Ejecutar los cambios compatibles", commandEdit:"Editar instrucción", commandUnsupported:"Condiciones no compatibles", commandKept:"No se ha aplicado ningún cambio. Edita la instrucción o ejecuta solo los cambios compatibles.", commandNothing:"No se ha aplicado ningún cambio. Edita la instrucción.", commandAnswerInvalid:"Introduce una hora o un plazo, por ejemplo 20 minutos o 22:20.", commandApplied:"Aplicado a {side}: {changes}", commandFleet:"{stop}: {delta} autobuses", commandWeatherAt:"{phase} a las {time}", commandRainNow:"Clima inicial: {phase}", commandSeats:"{n} asientos por autobús", commandStart:"Inicio a las {time}", commandNoChange:"Sin cambios respecto al escenario inicial", railWhen:"¿Cuándo debe reabrir el metro?", rainWhen:"¿Cuándo debe cambiar la lluvia?", relativeTo:"¿A partir de qué momento debe contar el plazo?",
       moreDemos:"Más demos", advancedTools:"Herramientas avanzadas", commandHeading:"Configurar un escenario", scenarioSettings:"Ajustes del escenario", timedWeather:"Clima programado", weatherExample:"Usar ejemplo", weatherApply:"Aplicar a B", weatherHint:"Programa los cambios de lluvia sin modificar los demás ajustes de B.", weatherApplied:"Clima programado aplicado a B.", liveConditions:"Condiciones actuales", railResumes:"El metro reabre a las {time}", railResumed:"El metro reabrió a las {time}", incidentStarts:"{kind} en {stop} desde las {time}", weatherNext:"{phase} desde las {time}",
       stressSetup:"Los seis casos parten del escenario elegido. Ambos planes de cada par comparten los mismos viajeros. La prueba retrasa la apertura del metro si procede; de lo contrario reduce las plazas por autobús.", stressInvalid:"No se pudieron evaluar estos planes con la configuración actual.", stressDemandCap:"Límite de 2500 personas", stressHeavyStart:"Lluvia fuerte desde el inicio", stressSeatReduction:"Menos plazas por autobús", stressLaterRail:"Metro abre 10 min más tarde", stressDemandHeavy:"20 % más de personas y lluvia fuerte al comienzo", stressCombinedSeats:"Más gente, lluvia fuerte y menos plazas", stressCombinedRail:"Más gente, lluvia fuerte y metro retrasado", stressSeatsDetail:"Plazas por autobús: {n}", stressRailDetail:"El metro abre a las {time}", stressRailClosed:"El metro sigue cerrado durante toda la simulación",
@@ -3324,13 +3561,13 @@ const CityI18n = (() => {
       stressWinner:"Gana {side}", stressNoGap:"Sin horas de fin comparables", stressGap:"{side} tarda {time} más",
       stressReference:"Referencia", stressDemand:"20 % más de personas", stressStorm:"Lluvia fuerte a los 5 min",
       stressRail:"Metro reabre a los 30 min", stressDemandStorm:"20 % más de personas y lluvia anticipada", stressCombined:"20 % más de personas, lluvia anticipada y metro demorado",
-      tourLaunch:"Iniciar la demo turística", tourKicker:"DEMO GUIADA · A / B / C", tourTitle:"¿Y si empieza una tormenta antes del cierre?", tourReplay:"Repetir desde la apertura", tourCompare:"Ver la comparación", tourChapters:"Etapas de la demo", tourOpen:"Apertura", tourDispatch:"Vehículos extra", tourStorm:"Empieza la tormenta", tourClose:"Cierre", tourPeak:"Pico de la cola", tourMetric:"En este momento", tourA:"Normal", tourB:"Tormenta", tourC:"Tormenta + vehículos", tourEntry:"Cola de entrada", tourInside:"Dentro del recinto", tourShuttle:"Cola del transporte", tourAt:"Mismo momento: {time}", tourSetup:"Los {n} visitantes siguen el mismo programa. En B llueve con fuerza a las {storm}; C mantiene la lluvia y envía {buses} vehículos extra a las {dispatch}.", tourCommand:"Comando de C (en inglés): «From B, at minute {minute}, add two shuttles to the central hub».", tourIntro:"Los visitantes llegan poco a poco. Los tres contadores miden grupos diferentes.", tourDeploy:"Los vehículos adicionales inician su recorrido antes del cierre.", tourDownpour:"La lluvia ralentiza los trayectos sin alterar el programa de visitas en esta demo.", tourClosing:"Tras el cierre sale un grupo concentrado de visitantes.", tourResult:"En el pico de B ({time}), esperan {a} personas en A, {b} en B y {c} en C. Los vehículos extra reducen la cola en {saved} personas en ese momento, sin afectar a las visitas.",
+      tourLaunch:"Iniciar la demo turística", tourKicker:"DEMO GUIADA · A / B / C", tourTitle:"¿Y si empieza una tormenta antes del cierre?", tourReplay:"Repetir desde la apertura", tourCompare:"Ver la comparación", tourChapters:"Etapas de la demo", tourOpen:"Apertura", tourDispatch:"Vehículos extra", tourStorm:"Empieza la tormenta", tourClose:"Cierre", tourPeak:"Pico de la cola", tourMetric:"En este momento", tourA:"Normal", tourB:"Tormenta", tourC:"Tormenta + vehículos", tourEntry:"Cola de entrada", tourInside:"Dentro del recinto", tourShuttle:"Cola del transporte", tourAt:"Mismo momento: {time}", tourSetup:"Los {n} visitantes siguen el mismo programa. En B llueve con fuerza a las {storm}; C mantiene la lluvia y envía {buses} vehículos extra a las {dispatch}.", tourCommand:"Comando de C: «Desde B, en el minuto {minute}, añadir dos lanzaderas a la parada central».", tourIntro:"Los visitantes llegan poco a poco. Los tres contadores miden grupos diferentes.", tourDeploy:"Los vehículos adicionales inician su recorrido antes del cierre.", tourDownpour:"La lluvia ralentiza los trayectos sin alterar el programa de visitas en esta demo.", tourClosing:"Tras el cierre sale un grupo concentrado de visitantes.", tourResult:"En el pico de B ({time}), esperan {a} personas en A, {b} en B y {c} en C. Los vehículos extra reducen la cola en {saved} personas en ese momento, sin afectar a las visitas.",
       profileAttraction:'Atracción turística', profileAttractionNote:"Atracción simulada con llegadas escalonadas, acceso limitado y una oleada de salidas al cerrar.", attractionCityHint:"El escenario turístico modela una atracción en la ciudad seleccionada.", attractionVisitors:'Visitantes', attractionInput:'Llegadas simuladas a la entrada', attractionChartHint:'Cada barra representa llegadas durante cinco minutos, no admisiones ni salidas.', attractionScenario:'{site} abre a las {time}. Llegan {n} visitantes de forma escalonada.', attractionLive:'{arrived} llegadas · {inside} dentro · {waiting} en cola · {departed} salidas · {rejected} sin entrar · cierra a las {time}', attractionStats:'{admitted} admitidos · pico de {peak} dentro · {closing} salidas al cierre · {rejected} sin entrar',
       incidentPanel:"Incidentes viales", incidentPanelHint:"Programa un accidente o cierre de vía o salida", incidentKind:"Tipo", incidentCrash:"Accidente", incidentRoad:"Vía cerrada", incidentExit:"Salida cerrada", incidentNone:"Quitar incidente", incidentTarget:"Parada o salida cercana", incidentStart:"Inicio después de (min)", incidentLength:"Duración (min; 0 = hasta el final)", incidentApply:"Aplicar a B", incidentNoneNote:"Quita únicamente el incidente de B.", incidentExitNote:"Quienes aún no han salido cambian de salida; quienes ya salieron mantienen su ruta.", incidentLocalLink:"Tramo modelado cerca de {stop}", incidentRoadNote:"Tramo cerrado: {road}. Los autobuses se desvían o esperan; las rutas peatonales siguen abiertas.", incidentWindow:"{start} a {end}", incidentUntilEnd:"fin", incidentRerouted:"{n} personas desviadas", incidentDetours:"{n} recorridos desviados", incidentInvalid:"Usa minutos enteros dentro de dos horas.", incidentEventOnly:"Las salidas son para eventos. En hora punta prueba un cierre de vía.", replayTitle:"Repetición de la congestión", replayHint:"Salta a un pico y compara los dos escenarios en ese instante.", replayPeak:"Pico {side}: {n} a las {time}", replayClear:"{time}: sin cola", replayQueue:"{time}: {total} en espera · {stop}, {queue} · {next}", replayLastStop:"Último embarque {side}: {stop} a las {time}", shareLabel:"Compartir simulación", shareCopyManually:"Copiar el enlace", shareCopied:"Enlace copiado. Incluye los ajustes A/B, no tus frases.", shareReady:"Copia el enlace de abajo.", shareInvalid:"Este enlace no contiene una simulación válida.", shareRestored:"Ajustes A/B restaurados.",
       profileApply:"Aplicar", profilePassengers:"Viajeros", profileLast:"Último embarque en autobús",
       profileRailRiders:"Viajeros en tren",
       profileLabel:"Tipo de escenario", profileQuick:"Demo rápida original", profileFestival:"Festival de música", profileConcert:"Concierto", profileGala:"Gala o espectáculo", profileSports:"Partido", profileOther:"Otro evento", profileCommute:"Cierre ferroviario en hora punta", profileQuickNote:"La demo original mantiene salidas concentradas.", profileFestivalNote:"El público sale en varias oleadas.", profileConcertNote:"Una oleada tras el final y salidas más lentas después.", profileGalaNote:"Los asistentes permanecen un rato y salen poco a poco.", profileSportsNote:"Aumento brusco de salidas tras el pitido final.", profileOtherNote:"Flujo relativamente uniforme, sin un final común.", profileCommuteNote:"Un grupo ya espera en la estación y después llegan más viajeros por oleadas. Solo los nuevos viajeros elegibles pueden volver al tren tras la reapertura.", profileWindow:"Ventana de llegadas (minutos)", profileChartCommute:"Llegadas simuladas a la estación", profileChartEvent:"Salidas simuladas del recinto", profileChartHint:"Cada barra representa cinco minutos de demanda, no viajes realizados. Son supuestos del modelo.", profileAxis:"{n} min", profileBin:"Minuto {from}–{to}: {n} personas", profileCases:"Comparaciones rápidas", caseReopen:"Reabrir el metro tras 20 min", caseReopenInput:"En 20 minutos, reabrir el metro", caseCapacity:"36 asientos por autobús", caseCapacityInput:"36 asientos", caseRecommend:"Optimizar con dos autobuses", caseRain:"Tormenta tras 5 min", caseRainInput:"En 5 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera", profileRailAt:"{rail} reabre a las {time}", profileRange:"Elige un entero entre 5 y 90 minutos.", railTimingError:"Elige una reapertura dentro de las primeras dos horas.", profileScenarioEvent:"{event} en {site}, {time}. {n} personas necesitan transporte.", profileScenarioTransit:"Cierre en hora punta en {rail}, {time}. {n} personas necesitan transporte.",
-      demoRun:"Demo en un clic", demoCaption:"Londres en 3D · dos autobuses extra · unos 25 s", demoTitle:"DEMO DE LONDRES · WEMBLEY", demoSetup:"{n} personas · lluvia · estación cerrada", advisorTryRule:"Probar una restricción (inglés)", advisorRuleExample:"Add up to two buses, no buses to the east gate, minimize the peak queue", advisorGoalLast:"último embarque lo más temprano posible", advisorGoalPeak:"menor cola máxima", advisorGoalWait:"menor espera máxima", advisorUnderstood:"Entendido: {objective} · hasta {n} autobuses más", advisorWholeQueue:"Todas las paradas", advisorRuleMin:"{stop}: añadir al menos {n}", advisorRuleMax:"{stop}: añadir como máximo {n}", advisorRuleQueue:"{stop}: cola máxima ≤ {n}", advisorFeasible:"{n} cumplen las restricciones.", advisorConflict:"Sin reparto viable: {stop} requiere añadir al menos {min} y como máximo {max}.", advisorBudgetConflict:"Sin reparto viable: hacen falta al menos {n} autobuses, pero el límite es {max}.", advisorObserved:"{stop}: menor pico {n}, límite {max}", advisorQueueFailure:"Ningún plan respeta los límites de cola. {evidence}.", advisorJointFailure:"Cada límite es posible por separado, pero ningún plan probado los cumple todos.", advisorPeakGain:"El mejor plan reduce la cola máxima en {n} personas.", advisorWaitGain:"El mejor plan reduce la espera máxima en {time}.", advisorWorstWait:"Espera máxima: {time}", advisorPartial:"Ningún plan válido transporta a todos: quedan {n} personas esperando.", advisorUnsupported:"No se reconoció una restricción. Prueba el ejemplo en inglés.",
+      demoRun:"Demo en un clic", demoCaption:"Londres en 3D · dos autobuses extra · unos 25 s", demoTitle:"DEMO DE LONDRES · WEMBLEY", demoSetup:"{n} personas · lluvia · estación cerrada", advisorTryRule:"Probar una restricción", advisorRuleExample:"Hasta dos autobuses, ningún autobús a la puerta este, minimizar la cola máxima", advisorGoalLast:"último embarque lo más temprano posible", advisorGoalPeak:"menor cola máxima", advisorGoalWait:"menor espera máxima", advisorUnderstood:"Entendido: {objective} · hasta {n} autobuses más", advisorWholeQueue:"Todas las paradas", advisorRuleMin:"{stop}: añadir al menos {n}", advisorRuleMax:"{stop}: añadir como máximo {n}", advisorRuleQueue:"{stop}: cola máxima ≤ {n}", advisorFeasible:"{n} cumplen las restricciones.", advisorConflict:"Sin reparto viable: {stop} requiere añadir al menos {min} y como máximo {max}.", advisorBudgetConflict:"Sin reparto viable: hacen falta al menos {n} autobuses, pero el límite es {max}.", advisorObserved:"{stop}: menor pico {n}, límite {max}", advisorQueueFailure:"Ningún plan respeta los límites de cola. {evidence}.", advisorJointFailure:"Cada límite es posible por separado, pero ningún plan probado los cumple todos.", advisorPeakGain:"El mejor plan reduce la cola máxima en {n} personas.", advisorWaitGain:"El mejor plan reduce la espera máxima en {time}.", advisorWorstWait:"Espera máxima: {time}", advisorPartial:"Ningún plan válido transporta a todos: quedan {n} personas esperando.", advisorUnsupported:"No se reconoció una restricción. Indica un mínimo o máximo de autobuses por parada, o un límite de cola.",
       advisorTitle:"Asesor de autobuses", advisorGoal:"Terminar el embarque antes", advisorHint:"Escribe un presupuesto en B y compara. Puedes añadir hasta 6 autobuses sin cambiar la gente, el tiempo ni el tren de A.", advisorTry:"Probar una recomendación", advisorExample:"Con hasta dos autobuses, ¿cómo acabar de embarcar antes?", advisorRunning:"Probando {n} / {total} repartos…", advisorChecked:"Se probaron {n} repartos con hasta {budget} autobuses adicionales.", advisorFaster:"La mejor opción termina {time} antes que A.", advisorMoreServed:"La mejor opción transporta a {n} personas más que A.", advisorNoGain:"No hay opciones más rápidas ni completas con este presupuesto.", advisorBest:"Recomendado", advisorAlternative:"Alternativa {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Mantener la flota original", advisorUnserved:"{n} personas siguen esperando", advisorBoard:"Último embarque: {time}", advisorStale:"El escenario cambió. Vuelve a solicitar una recomendación.", advisorRange:"Introduce un número entero de 0 a 6 autobuses.", advisorUseB:"Introduce el presupuesto de autobuses en B.", advisorMixed:"El asesor solo reparte autobuses nuevos. Cambia las demás condiciones en A.",
       viewMode:"Vista del mapa", cameraTools:"Cámara 3D", cameraLeft:"Girar a la izquierda", cameraRight:"Girar a la derecha", cameraIn:"Acercar", cameraOut:"Alejar", cameraReset:"Restablecer cámara", cameraGuide:"Arrastra para girar; pellizca o usa la rueda para acercar. Los dos mapas comparten la cámara.", cameraFallback:"La vista 3D no está disponible aquí. La simulación sigue en 2,5D.", canvas3D:"Mapa 3D giratorio para {name}",
       rainIntensity:"Lluvia inicial", rainDry:"Sin lluvia", rainHeavy:"Lluvia intensa", rainLight:"Lluvia ligera", rainRegular:"Lluvia", rainHint:"Desliza para ajustar la lluvia inicial de ambos escenarios. Los cambios programados se conservan.", rainTry:"Probar una instrucción", rainFromText:"Usar el texto", rainExample:"En 30 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera", weatherSchedule:"Prueba «En 30 minutos, lluvia intensa durante 10 minutos, luego lluvia ligera». Los cambios deben ocurrir durante las dos primeras horas.", rainOffset:"+{time}",
@@ -3370,6 +3607,7 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
+      branchTitle:"Создать третью ветку", branchHint:"Опишите одно добавление автобусов по времени на любом из шести языков. C сохраняет настройки источника и идёт по тем же часам.", branchTry:"Пример: после дождя", branchExample:"Из B добавить два автобуса после окончания дождя", branchSetup:"Теперь B начинается с дождя, который прекращается через 5 минут. Проверьте C ниже.", branchPreview:"Проверить команду", branchApply:"Создать C", branchRemove:"Удалить C", branchJump:"К моменту отправки", branchEmpty:"Введите команду или попробуйте пример с окончанием дождя.", branchSyntax:"Попробуйте «Из A добавить 2 автобуса через 10 минут» или «Из B добавить 2 автобуса после окончания дождя».", branchSource:"Сначала запустите B или выберите источником A.", branchRain:"В этом источнике нет запланированного окончания дождя. Добавьте его или укажите время в минутах.", branchRange:"Укажите положительное число автобусов, чтобы всего было не больше 30.", branchStop:"Выберите центральную остановку, Восточные или Северные ворота.", branchTime:"Укажите целую минуту от 0 до 119.", branchPlan:"Источник {source} → C · {time} (+{elapsed}{trigger}) · дополнительно автобусов: {n} → {stop}. Остальные настройки не меняются.", branchTrigger:"; дождь закончился", branchSaved:"C идёт от {source}. {time} · {stop} +{n} автобусов.", branchFrom:"Ветка от {source}", branchPending:"{stop} +{n} в {time}", branchActive:"{stop} +{n} отправлено", branchReset:"A/B или начальный дождь изменились. Проверьте C заново от обновлённого источника.", branchMetric:"A, B и C идут по одним смоделированным часам.", branchShareCopied:"Ссылка скопирована. В ней настройки сценария, а не введённые вами команды.", branchShareRestored:"Настройки общего сценария восстановлены.",
       commandAnswer:"Время", commandContinue:"Продолжить", commandPartial:"Запустить только поддерживаемые изменения", commandEdit:"Изменить команду", commandUnsupported:"Эти условия не поддерживаются", commandKept:"Условия ещё не применены. Отредактируйте команду или запустите только поддерживаемые изменения.", commandNothing:"Условия ещё не применены. Отредактируйте команду.", commandAnswerInvalid:"Укажите время или задержку, например 20 минут или 22:20.", commandApplied:"Применено к {side}: {changes}", commandFleet:"{stop}: {delta} автобусов", commandWeatherAt:"{phase} в {time}", commandRainNow:"Погода в начале: {phase}", commandSeats:"{n} мест в автобусе", commandStart:"Начало в {time}", commandNoChange:"Условия не изменились", railWhen:"Когда открыть метро?", rainWhen:"Когда должен измениться дождь?", relativeTo:"От какого времени вести отсчёт?",
       moreDemos:"Другие демо", advancedTools:"Дополнительные инструменты", commandHeading:"Настроить сценарий", scenarioSettings:"Настройки сценария", timedWeather:"Расписание погоды", weatherExample:"Вставить пример", weatherApply:"Применить к B", weatherHint:"Задайте изменение дождя, не меняя остальные настройки B.", weatherApplied:"Расписание погоды применено к B.", liveConditions:"Текущие условия", railResumes:"Метро откроется в {time}", railResumed:"Метро открылось в {time}", incidentStarts:"{kind}: {stop}, с {time}", weatherNext:"{phase} с {time}",
       stressSetup:"Шесть случаев основаны на выбранном сценарии. В каждой паре у обоих планов одни и те же пассажиры. Если метро открывается, тест откладывает открытие; если оно закрыто весь период, сокращается вместимость автобусов.", stressInvalid:"Не удалось проверить эти планы с текущими настройками.", stressDemandCap:"Предельная численность — 2500", stressHeavyStart:"Ливень с начала", stressSeatReduction:"Меньше мест в автобусе", stressLaterRail:"Метро открывается на 10 мин позже", stressDemandHeavy:"На 20% больше людей и ливень с начала", stressCombinedSeats:"Больше людей, ливень и меньше мест", stressCombinedRail:"Больше людей, ливень и позднее открытие метро", stressSeatsDetail:"Мест в автобусе: {n}", stressRailDetail:"Метро открывается в {time}", stressRailClosed:"Метро закрыто на протяжении всей симуляции",
@@ -3382,13 +3620,13 @@ const CityI18n = (() => {
       stressWinner:"Побеждает {side}", stressNoGap:"Время посадки несопоставимо", stressGap:"{side} позже на {time}",
       stressReference:"Базовый сценарий", stressDemand:"На 20% больше людей", stressStorm:"Ливень на 5-й минуте",
       stressRail:"Метро открывается на 30-й минуте", stressDemandStorm:"На 20% больше людей и ранний ливень", stressCombined:"На 20% больше людей, ранний ливень и позднее открытие метро",
-      tourLaunch:"Запустить демо достопримечательности", tourKicker:"ДЕМО · A / B / C", tourTitle:"Что, если перед закрытием начнётся ливень?", tourReplay:"Повторить с открытия", tourCompare:"Показать сравнение", tourChapters:"Этапы демо", tourOpen:"Открытие", tourDispatch:"Дополнительные автобусы", tourStorm:"Начало ливня", tourClose:"Закрытие", tourPeak:"Пик очереди", tourMetric:"В этот момент", tourA:"Обычный", tourB:"Ливень", tourC:"Ливень + автобусы", tourEntry:"Очередь на вход", tourInside:"На территории", tourShuttle:"Очередь на автобус", tourAt:"Общее время: {time}", tourSetup:"У всех {n} посетителей одинаковый график. В B ливень начинается в {storm}; в C при том же ливне в {dispatch} отправляются ещё {buses} автобуса.", tourCommand:"Команда C (на английском): «From B, at minute {minute}, add two shuttles to the central hub».", tourIntro:"Посетители прибывают постепенно. Счётчики показывают разные группы людей.", tourDeploy:"Дополнительные автобусы начинают рейсы до закрытия.", tourDownpour:"Ливень замедляет движение, но не меняет график посещения в этом демо.", tourClosing:"К закрытию оставшиеся посетители выходят волной.", tourResult:"На пике B ({time}) автобус ждут {a} человек в A, {b} в B и {c} в C. Дополнительные автобусы сокращают очередь на {saved} человек в этот момент, не меняя график посещения.",
+      tourLaunch:"Запустить демо достопримечательности", tourKicker:"ДЕМО · A / B / C", tourTitle:"Что, если перед закрытием начнётся ливень?", tourReplay:"Повторить с открытия", tourCompare:"Показать сравнение", tourChapters:"Этапы демо", tourOpen:"Открытие", tourDispatch:"Дополнительные автобусы", tourStorm:"Начало ливня", tourClose:"Закрытие", tourPeak:"Пик очереди", tourMetric:"В этот момент", tourA:"Обычный", tourB:"Ливень", tourC:"Ливень + автобусы", tourEntry:"Очередь на вход", tourInside:"На территории", tourShuttle:"Очередь на автобус", tourAt:"Общее время: {time}", tourSetup:"У всех {n} посетителей одинаковый график. В B ливень начинается в {storm}; в C при том же ливне в {dispatch} отправляются ещё {buses} автобуса.", tourCommand:"Команда C: «Из B на {minute}-й минуте добавить два автобуса к центральной остановке».", tourIntro:"Посетители прибывают постепенно. Счётчики показывают разные группы людей.", tourDeploy:"Дополнительные автобусы начинают рейсы до закрытия.", tourDownpour:"Ливень замедляет движение, но не меняет график посещения в этом демо.", tourClosing:"К закрытию оставшиеся посетители выходят волной.", tourResult:"На пике B ({time}) автобус ждут {a} человек в A, {b} в B и {c} в C. Дополнительные автобусы сокращают очередь на {saved} человек в этот момент, не меняя график посещения.",
       profileAttraction:'Туристическая достопримечательность', profileAttractionNote:"Модель достопримечательности с постепенным прибытием, ограниченным входом и волной отъезда к закрытию.", attractionCityHint:"Модель достопримечательности размещена в выбранном городе.", attractionVisitors:'Посетители', attractionInput:'Смоделированный поток ко входу', attractionChartHint:'Столбец показывает прибытия за пять минут, а не число вошедших или ушедших.', attractionScenario:'{site} открывается в {time}. Постепенно прибывают {n} посетителей.', attractionLive:'Прибыло {arrived} · внутри {inside} · в очереди {waiting} · ушло {departed} · не попало {rejected} · закрытие в {time}', attractionStats:'Вошло {admitted} · пик {peak} · ушло к закрытию {closing} · не попало {rejected}',
       incidentPanel:"Дорожные инциденты", incidentPanelHint:"Задайте ДТП, перекрытие дороги или закрытие выхода", incidentKind:"Тип", incidentCrash:"ДТП", incidentRoad:"Дорога закрыта", incidentExit:"Выход закрыт", incidentNone:"Убрать инцидент", incidentTarget:"Ближайшая остановка или выход", incidentStart:"Начало через (мин)", incidentLength:"Длительность (мин; 0 = до конца)", incidentApply:"Применить к B", incidentNoneNote:"Убирает только инцидент в B.", incidentExitNote:"Те, кто ещё не вышел, идут через другой выход; остальные не меняют путь.", incidentLocalLink:"Участок возле {stop}", incidentRoadNote:"Закрыт участок: {road}. Автобусы объезжают его или ждут; проходы открыты.", incidentWindow:"{start} — {end}", incidentUntilEnd:"конец", incidentRerouted:"Выход сменили: {n}", incidentDetours:"Рейсов с объездом: {n}", incidentInvalid:"Введите целые минуты в пределах двух часов.", incidentEventOnly:"Выходы есть в сценариях событий. В час пик можно закрыть дорогу.", replayTitle:"Разбор очередей", replayHint:"Перейдите к пику, чтобы сравнить оба сценария в один момент.", replayPeak:"Пик {side}: {n} в {time}", replayClear:"{time}: очередей нет", replayQueue:"{time}: в ожидании {total} · {stop}, {queue} · {next}", replayLastStop:"Последняя посадка {side}: {stop} в {time}", shareLabel:"Поделиться симуляцией", shareCopyManually:"Скопировать ссылку", shareCopied:"Ссылка скопирована. В ней настройки A/B, а не ваши фразы.", shareReady:"Скопируйте ссылку ниже.", shareInvalid:"В ссылке нет корректной симуляции.", shareRestored:"Настройки A/B восстановлены.",
       profileApply:"Применить", profilePassengers:"Пассажиры", profileLast:"Последняя посадка в автобус",
       profileRailRiders:"Поехали на поезде",
       profileLabel:"Тип сценария", profileQuick:"Исходная быстрая демонстрация", profileFestival:"Музыкальный фестиваль", profileConcert:"Концерт", profileGala:"Гала-вечер или шоу", profileSports:"Спортивный матч", profileOther:"Другое событие", profileCommute:"Закрытие станции в час пик", profileQuickNote:"В исходной демонстрации люди уходят за короткий период.", profileFestivalNote:"Группы посетителей выходят разными волнами.", profileConcertNote:"Основная волна после финала, затем более редкие выходы.", profileGalaNote:"Гости остаются ненадолго и расходятся постепенно.", profileSportsNote:"Резкий всплеск после финального свистка.", profileOtherNote:"Относительно равномерный поток без общего финала.", profileCommuteNote:"Часть людей уже у станции, остальные подходят волнами. После открытия пересесть на поезд могут только подходящие новые пассажиры.", profileWindow:"Окно прибытия (минуты)", profileChartCommute:"Прибытие к станции в модели", profileChartEvent:"Выход с площадки в модели", profileChartHint:"Каждый столбик показывает спрос за пять минут, а не посадку. Это допущения модели.", profileAxis:"{n} мин", profileBin:"Минуты {from}–{to}: {n} чел.", profileCases:"Быстрые сравнения", caseReopen:"Открыть метро через 20 мин", caseReopenInput:"Через 20 минут открыть метро", caseCapacity:"36 мест в автобусе", caseCapacityInput:"36 мест", caseRecommend:"Подобрать два автобуса", caseRain:"Ливень через 5 мин", caseRainInput:"Через 5 минут ливень на 10 минут, затем слабый дождь", profileRailAt:"Открытие {rail} в {time}", profileRange:"Введите целое число от 5 до 90 минут.", railTimingError:"Укажите открытие в течение двух часов.", profileScenarioEvent:"{event}, {site}, {time}. {n} человек ждут транспорт.", profileScenarioTransit:"Закрытие в час пик: {rail}, {time}. {n} человек ждут транспорт.",
-      demoRun:"Демо в один клик", demoCaption:"Лондон в 3D · два дополнительных автобуса · около 25 с", demoTitle:"ЛОНДОН · ДЕМО СТАДИОНА «УЭМБЛИ»", demoSetup:"{n} человек · дождь · станция закрыта", advisorTryRule:"Попробовать ограничение (англ.)", advisorRuleExample:"Add up to two buses, no buses to the east gate, minimize the peak queue", advisorGoalLast:"последняя посадка как можно раньше", advisorGoalPeak:"минимальная пиковая очередь", advisorGoalWait:"минимальное максимальное ожидание", advisorUnderstood:"Понято: {objective} · не более {n} дополнительных автобусов", advisorWholeQueue:"Все остановки", advisorRuleMin:"{stop}: добавить не менее {n}", advisorRuleMax:"{stop}: добавить не более {n}", advisorRuleQueue:"{stop}: пиковая очередь ≤ {n}", advisorFeasible:"Ограничения соблюдают: {n}.", advisorConflict:"Нет решения: {stop} требует минимум {min}, но максимум {max} дополнительных автобусов.", advisorBudgetConflict:"Нет решения: нужно не менее {n} автобусов, но лимит {max}.", advisorObserved:"{stop}: минимальный пик {n}, лимит {max}", advisorQueueFailure:"Лимиты очередей не соблюдены. {evidence}.", advisorJointFailure:"Каждый лимит достижим по отдельности, но ни один проверенный план не выполняет все сразу.", advisorPeakGain:"Лучший вариант сокращает пиковую очередь на {n} человек.", advisorWaitGain:"Лучший вариант сокращает максимальное ожидание на {time}.", advisorWorstWait:"Максимальное ожидание: {time}", advisorPartial:"Нет допустимого плана для всех: {n} человек останутся в ожидании.", advisorUnsupported:"Не удалось распознать ограничение. Попробуйте пример на английском.",
+      demoRun:"Демо в один клик", demoCaption:"Лондон в 3D · два дополнительных автобуса · около 25 с", demoTitle:"ЛОНДОН · ДЕМО СТАДИОНА «УЭМБЛИ»", demoSetup:"{n} человек · дождь · станция закрыта", advisorTryRule:"Попробовать ограничение", advisorRuleExample:"До 2 автобусов, ни одного автобуса к Восточным воротам, минимизировать пиковую очередь", advisorGoalLast:"последняя посадка как можно раньше", advisorGoalPeak:"минимальная пиковая очередь", advisorGoalWait:"минимальное максимальное ожидание", advisorUnderstood:"Понято: {objective} · не более {n} дополнительных автобусов", advisorWholeQueue:"Все остановки", advisorRuleMin:"{stop}: добавить не менее {n}", advisorRuleMax:"{stop}: добавить не более {n}", advisorRuleQueue:"{stop}: пиковая очередь ≤ {n}", advisorFeasible:"Ограничения соблюдают: {n}.", advisorConflict:"Нет решения: {stop} требует минимум {min}, но максимум {max} дополнительных автобусов.", advisorBudgetConflict:"Нет решения: нужно не менее {n} автобусов, но лимит {max}.", advisorObserved:"{stop}: минимальный пик {n}, лимит {max}", advisorQueueFailure:"Лимиты очередей не соблюдены. {evidence}.", advisorJointFailure:"Каждый лимит достижим по отдельности, но ни один проверенный план не выполняет все сразу.", advisorPeakGain:"Лучший вариант сокращает пиковую очередь на {n} человек.", advisorWaitGain:"Лучший вариант сокращает максимальное ожидание на {time}.", advisorWorstWait:"Максимальное ожидание: {time}", advisorPartial:"Нет допустимого плана для всех: {n} человек останутся в ожидании.", advisorUnsupported:"Не удалось распознать ограничение. Укажите минимум или максимум автобусов для остановки или предел очереди.",
       advisorTitle:"Подбор автобусов", advisorGoal:"Завершить посадку раньше", advisorHint:"Укажите лимит в сценарии B и сравните. Можно добавить до 6 автобусов. Поток людей, погода и поезда остаются как в A.", advisorTry:"Попробовать подбор", advisorExample:"До 2 автобусов: как быстрее завершить посадку?", advisorRunning:"Проверено {n} из {total} вариантов…", advisorChecked:"Проверено вариантов: {n}. Лимит новых автобусов: {budget}.", advisorFaster:"Лучший вариант завершает посадку на {time} раньше A.", advisorMoreServed:"В лучшем варианте уезжают на {n} человек больше, чем в A.", advisorNoGain:"Нет более быстрого или полного варианта с этим лимитом.", advisorBest:"Рекомендация", advisorAlternative:"Вариант {n}", advisorAdd:"{stop} +{n}", advisorKeep:"Оставить исходный парк", advisorUnserved:"В ожидании: {n}", advisorBoard:"Последняя посадка: {time}", advisorStale:"Сценарий изменён. Запустите подбор снова.", advisorRange:"Введите целое число от 0 до 6 автобусов.", advisorUseB:"Укажите лимит автобусов в B.", advisorMixed:"Подбор распределяет только новые автобусы. Остальные параметры задайте в A.",
       viewMode:"Вид карты", cameraTools:"3D-камера", cameraLeft:"Повернуть влево", cameraRight:"Повернуть вправо", cameraIn:"Приблизить", cameraOut:"Отдалить", cameraReset:"Сбросить камеру", cameraGuide:"Перетаскивайте для поворота, меняйте масштаб жестом или колёсиком. Камера общая для обеих карт.", cameraFallback:"Режим 3D недоступен. Моделирование продолжается в 2,5D.", canvas3D:"Вращаемая 3D-карта: {name}",
       rainIntensity:"Дождь в начале", rainDry:"Без дождя", rainHeavy:"Ливень", rainLight:"Слабый дождь", rainRegular:"Дождь", rainHint:"Перетащите ползунок, чтобы изменить дождь в начале обоих сценариев. Изменения по расписанию сохраняются.", rainTry:"Пример расписания", rainFromText:"По тексту", rainExample:"Через 30 минут ливень на 10 минут, затем слабый дождь", weatherSchedule:"Пример: «Через 30 минут ливень на 10 минут, затем слабый дождь». Изменения должны быть в пределах первых двух часов.", rainOffset:"+{time}",
@@ -3428,6 +3666,7 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      branchExample:"من B، أضف حافلتين بعد توقف المطر", branchShareCopied:"تم نسخ الرابط. يحتوي على إعدادات السيناريو، لا على التعليمات التي كتبتها.", branchShareRestored:"تمت استعادة إعدادات السيناريو المشترك.",
       commandAnswer:"الوقت", commandContinue:"متابعة", commandPartial:"تشغيل التغييرات المدعومة فقط", commandEdit:"تعديل التعليمة", commandUnsupported:"هذه الشروط غير مدعومة", commandKept:"لم يُطبَّق أي تغيير. عدّل التعليمة أو شغّل التغييرات المدعومة فقط.", commandNothing:"لم يُطبَّق أي تغيير. عدّل التعليمة.", commandAnswerInvalid:"أدخل وقتًا أو مدة، مثل 20 دقيقة أو 22:20.", commandApplied:"طُبّق على {side}: {changes}", commandFleet:"{stop}: {delta} حافلات", commandWeatherAt:"{phase} عند {time}", commandRainNow:"الطقس عند البداية: {phase}", commandSeats:"{n} مقعدًا لكل حافلة", commandStart:"البداية عند {time}", commandNoChange:"لا تغيير عن السيناريو الأصلي", railWhen:"متى يُعاد فتح المترو؟", rainWhen:"متى يتغيّر المطر؟", relativeTo:"من أي وقت يبدأ حساب هذه المدة؟",
       moreDemos:"عروض أخرى", advancedTools:"أدوات متقدمة", commandHeading:"إعداد سيناريو", scenarioSettings:"إعدادات السيناريو", timedWeather:"جدولة الطقس", weatherExample:"إدراج مثال", weatherApply:"تطبيق على B", weatherHint:"جدول تغيّرات المطر دون تعديل بقية إعدادات B.", weatherApplied:"تم تطبيق جدول الطقس على B.", liveConditions:"الحالة الحالية للسيناريو", railResumes:"يُفتح المترو عند {time}", railResumed:"أُعيد فتح المترو عند {time}", incidentStarts:"{kind} عند {stop} من {time}", weatherNext:"{phase} من {time}",
       stressSetup:"تنطلق الحالات الست من السيناريو المختار. وتشترك الخطتان في كل حالة في الركاب أنفسهم. يؤخّر الاختبار فتح المترو إن كان سيُفتح، وإلا يقلل مقاعد الحافلات.", stressInvalid:"تعذر تقييم الخطتين باستخدام إعدادات السيناريو الحالية.", stressDemandCap:"الحد الأقصى 2500 شخص", stressHeavyStart:"مطر غزير منذ البداية", stressSeatReduction:"مقاعد أقل في كل حافلة", stressLaterRail:"يفتح المترو بعد 10 دقائق إضافية", stressDemandHeavy:"زيادة العدد 20٪ ومطر غزير منذ البداية", stressCombinedSeats:"عدد أكبر ومطر غزير ومقاعد أقل", stressCombinedRail:"عدد أكبر ومطر غزير وتأخر فتح المترو", stressSeatsDetail:"المقاعد لكل حافلة: {n}", stressRailDetail:"يفتح المترو عند {time}", stressRailClosed:"يظل المترو مغلقًا طوال المحاكاة",
@@ -3440,10 +3679,10 @@ const CityI18n = (() => {
       stressWinner:"تفوز {side}", stressNoGap:"لا يوجد وقتان قابلان للمقارنة", stressGap:"تتأخر {side} بمقدار {time}",
       stressReference:"الحالة المرجعية", stressDemand:"زيادة عدد الركاب 20٪", stressStorm:"مطر غزير بعد 5 دقائق",
       stressRail:"إعادة فتح المترو بعد 30 دقيقة", stressDemandStorm:"زيادة عدد الركاب 20٪ ومطر مبكر", stressCombined:"زيادة عدد الركاب 20٪ ومطر مبكر وتأخر المترو",
-      branchTitle:'إنشاء سيناريو ثالث', branchHint:'عاين أمرًا موقّتًا بالإنجليزية أو الصينية. يحتفظ السيناريو C بإعدادات مصدره ويعمل على الساعة نفسها.',
+      branchTitle:'إنشاء سيناريو ثالث', branchHint:"عاين أمراً موقّتاً لإضافة الحافلات بأي من اللغات الست. يحتفظ السيناريو C بإعدادات مصدره ويعمل على الساعة نفسها.",
       branchTry:'جرّب مثال توقف المطر', branchPreview:'معاينة الأمر', branchApply:'إنشاء C', branchRemove:'إزالة C', branchJump:'انتقل إلى وقت إرسال الحافلات',
       branchSetup:'يبدأ السيناريو B الآن بالمطر الذي يتوقف بعد 5 دقائق. عاين السيناريو C أدناه.', branchEmpty:'أدخل أمرًا أو جرّب مثال توقف المطر.',
-      branchSyntax:'جرّب الأمر بالإنجليزية: «From A, add 2 shuttles after 10 minutes».', branchSource:'شغّل السيناريو B أولًا أو اختر A مصدرًا.',
+      branchSyntax:"جرّب «من A، أضف ٢ حافلة بعد ١٠ دقائق» أو «من B، أضف حافلتين بعد توقف المطر».", branchSource:'شغّل السيناريو B أولًا أو اختر A مصدرًا.',
       branchRain:'لم يُجدول توقف المطر في السيناريو المصدر. حدّد وقتًا بالدقائق أو أضف موعدًا لتوقف المطر.',
       branchRange:'أدخل عددًا موجبًا من الحافلات بحيث لا يتجاوز المجموع 30.', branchStop:'اختر المحطة المركزية أو البوابة الشرقية أو الشمالية.',
       branchTime:'حدّد دقيقة كاملة بين 0 و119.', branchPlan:'سيُنشأ C من {source}. في {time} (بعد {elapsed}{trigger}) تُرسل {n} حافلة إضافية إلى {stop}.',
@@ -3451,13 +3690,13 @@ const CityI18n = (() => {
       branchPending:'من المقرر إرسال {n} حافلة إضافية إلى {stop} في {time}.', branchActive:'أُرسلت {n} حافلة إضافية إلى {stop}.',
       branchReset:'تغيّر السيناريو A أو B أو المطر عند البداية. عاين C مجددًا باستخدام الإعدادات المحدّثة.',
       branchMetric:'تعمل السيناريوهات A وB وC على ساعة محاكاة واحدة.',
-      tourLaunch:"شغّل العرض السياحي", tourKicker:"عرض إرشادي · A / B / C", tourTitle:"ماذا لو هطلت أمطار غزيرة قبل الإغلاق؟", tourReplay:"أعد العرض من الافتتاح", tourCompare:"انتقل إلى المقارنة", tourChapters:"مراحل العرض", tourOpen:"الافتتاح", tourDispatch:"حافلات إضافية", tourStorm:"بدء المطر", tourClose:"الإغلاق", tourPeak:"ذروة الطابور", tourMetric:"في هذه اللحظة", tourA:"عادي", tourB:"مطر غزير", tourC:"مطر + حافلات", tourEntry:"طابور الدخول", tourInside:"داخل الموقع", tourShuttle:"طابور الحافلات", tourAt:"الوقت نفسه في كل المسارات: {time}", tourSetup:"يتبع {n} زائر جدول الزيارات نفسه. يبدأ المطر الغزير في B عند {storm}؛ ويحافظ C على المطر ويرسل {buses} حافلات إضافية عند {dispatch}.", tourCommand:"أمر C بالإنجليزية: «From B, at minute {minute}, add two shuttles to the central hub».", tourIntro:"يصل الزوار تدريجياً. وتعدّ المقاييس الثلاثة مجموعات مختلفة.", tourDeploy:"تبدأ الحافلات الإضافية رحلاتها قبل الإغلاق.", tourDownpour:"يبطئ المطر التنقل لكنه لا يغيّر جدول الزيارات في هذا العرض.", tourClosing:"يغادر الزوار المتبقون على شكل موجة عند الإغلاق.", tourResult:"عند ذروة B ({time}) ينتظر {a} في A و{b} في B و{c} في C. تقلّل الحافلات الإضافية الطابور بمقدار {saved} شخصاً في تلك اللحظة دون تغيير الزيارات.",
+      tourLaunch:"شغّل العرض السياحي", tourKicker:"عرض إرشادي · A / B / C", tourTitle:"ماذا لو هطلت أمطار غزيرة قبل الإغلاق؟", tourReplay:"أعد العرض من الافتتاح", tourCompare:"انتقل إلى المقارنة", tourChapters:"مراحل العرض", tourOpen:"الافتتاح", tourDispatch:"حافلات إضافية", tourStorm:"بدء المطر", tourClose:"الإغلاق", tourPeak:"ذروة الطابور", tourMetric:"في هذه اللحظة", tourA:"عادي", tourB:"مطر غزير", tourC:"مطر + حافلات", tourEntry:"طابور الدخول", tourInside:"داخل الموقع", tourShuttle:"طابور الحافلات", tourAt:"الوقت نفسه في كل المسارات: {time}", tourSetup:"يتبع {n} زائر جدول الزيارات نفسه. يبدأ المطر الغزير في B عند {storm}؛ ويحافظ C على المطر ويرسل {buses} حافلات إضافية عند {dispatch}.", tourCommand:"أمر C: «من B، عند الدقيقة {minute}، أضف حافلتين إلى المحطة المركزية».", tourIntro:"يصل الزوار تدريجياً. وتعدّ المقاييس الثلاثة مجموعات مختلفة.", tourDeploy:"تبدأ الحافلات الإضافية رحلاتها قبل الإغلاق.", tourDownpour:"يبطئ المطر التنقل لكنه لا يغيّر جدول الزيارات في هذا العرض.", tourClosing:"يغادر الزوار المتبقون على شكل موجة عند الإغلاق.", tourResult:"عند ذروة B ({time}) ينتظر {a} في A و{b} في B و{c} في C. تقلّل الحافلات الإضافية الطابور بمقدار {saved} شخصاً في تلك اللحظة دون تغيير الزيارات.",
       profileAttraction:'معلم سياحي', profileAttractionNote:"معلم سياحي افتراضي بوصول تدريجي ودخول محدود وموجة مغادرة عند الإغلاق.", attractionCityHint:"يحاكي هذا السيناريو معلمًا سياحيًا في المدينة المختارة.", attractionVisitors:'الزوار', attractionInput:'الوصول المحاكى إلى المدخل', attractionChartHint:'يمثل كل عمود الوصول خلال خمس دقائق، لا الدخول أو المغادرة.', attractionScenario:'يفتح {site} في {time}. يصل {n} زائر تدريجياً.', attractionLive:'وصل {arrived} · داخل الموقع {inside} · ينتظر {waiting} · غادر {departed} · لم يدخل {rejected} · يغلق في {time}', attractionStats:'دخل {admitted} · ذروة الوجود {peak} · غادر وقت الإغلاق {closing} · لم يدخل {rejected}',
       incidentPanel:"الحوادث المرورية", incidentPanelHint:"حدد وقت حادث أو إغلاق طريق أو مخرج", incidentKind:"النوع", incidentCrash:"حادث مروري", incidentRoad:"طريق مغلق", incidentExit:"مخرج مغلق", incidentNone:"إزالة الحادث", incidentTarget:"أقرب محطة أو مخرج", incidentStart:"البدء بعد (دقيقة)", incidentLength:"المدة (دقيقة؛ ٠ حتى النهاية)", incidentApply:"طبّق على B", incidentNoneNote:"يزيل الحادث فقط من B.", incidentExitNote:"من لم يغادر بعد يستخدم مخرجًا آخر، ويحتفظ الباقون بمسارهم.", incidentLocalLink:"مقطع مفترض قرب {stop}", incidentRoadNote:"المقطع المغلق: {road}. تنحرف الحافلات أو تنتظر، وتبقى ممرات المشاة مفتوحة.", incidentWindow:"{start} إلى {end}", incidentUntilEnd:"نهاية المحاكاة", incidentRerouted:"غيّر {n} شخصًا المخرج", incidentDetours:"دورات حافلات غيّرت المسار: {n}", incidentInvalid:"أدخل دقائق صحيحة ضمن ساعتين.", incidentEventOnly:"تخص المخارج الفعاليات. في ساعة الذروة استخدم إغلاق طريق.", replayTitle:"إعادة عرض الازدحام", replayHint:"انتقل إلى ذروة للمقارنة بين السيناريوهين في اللحظة نفسها.", replayPeak:"ذروة {side}: {n} عند {time}", replayClear:"{time}: لا طوابير", replayQueue:"{time}: ينتظر {total} · {stop}، {queue} · {next}", replayLastStop:"آخر صعود في {side}: {stop} عند {time}", shareLabel:"شارك المحاكاة", shareCopyManually:"انسخ الرابط", shareCopied:"نُسخ الرابط. يتضمن إعدادات A/B وليس النص الذي كتبته.", shareReady:"انسخ الرابط أدناه.", shareInvalid:"لا يتضمن الرابط محاكاة صالحة.", shareRestored:"استُعيدت إعدادات A/B من الرابط.",
       profileApply:"تطبيق", profilePassengers:"الركاب", profileLast:"صعود آخر راكب للحافلة",
       profileRailRiders:"ركاب القطار",
       profileLabel:"نوع السيناريو", profileQuick:"العرض السريع الأصلي", profileFestival:"مهرجان موسيقي", profileConcert:"حفل موسيقي", profileGala:"أمسية أو عرض", profileSports:"مباراة", profileOther:"فعالية أخرى", profileCommute:"إغلاق محطة في ساعة الذروة", profileQuickNote:"يحاكي العرض الأصلي خروجًا سريعًا ومتركزًا.", profileFestivalNote:"يغادر الجمهور عبر عدة مخارج على موجات.", profileConcertNote:"موجة كبيرة بعد الختام ثم مغادرة أبطأ.", profileGalaNote:"يبقى بعض الضيوف بعد العرض قبل المغادرة تدريجيًا.", profileSportsNote:"تزداد المغادرة بسرعة بعد صافرة النهاية.", profileOtherNote:"تدفق شبه منتظم دون نهاية جماعية.", profileCommuteNote:"ينتظر بعض الركاب قرب المحطة ثم يصل آخرون على دفعات. بعد إعادة الفتح يمكن لبعض الوافدين الجدد ركوب القطار.", profileWindow:"نافذة الوصول (دقائق)", profileChartCommute:"الوصول إلى منطقة المحطة في المحاكاة", profileChartEvent:"المغادرة من موقع الفعالية في المحاكاة", profileChartHint:"كل عمود يمثل خمس دقائق من الطلب وليس صعود الركاب. هذه افتراضات للنموذج.", profileAxis:"{n} د", profileBin:"الدقائق {from}–{to}: {n} شخص", profileCases:"مقارنات سريعة", caseReopen:"فتح المترو بعد ٢٠ دقيقة", caseReopenInput:"بعد ٢٠ دقيقة افتح المترو", caseCapacity:"٣٦ مقعدًا للحافلة", caseCapacityInput:"٣٦ مقعد", caseRecommend:"التحسين بحافلتين", caseRain:"أمطار غزيرة بعد ٥ دقائق", caseRainInput:"بعد ٥ دقائق أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة", profileRailAt:"إعادة فتح {rail} عند {time}", profileRange:"اختر عددًا صحيحًا من ٥ إلى ٩٠ دقيقة.", railTimingError:"حدد وقت إعادة الفتح ضمن أول ساعتين.", profileScenarioEvent:"{event} في {site}، عند {time}. يحتاج {n} شخص إلى النقل.", profileScenarioTransit:"المحطة {rail} مغلقة في ساعة الذروة عند {time}. يحتاج {n} شخص إلى النقل.",
-      demoRun:"عرض بنقرة واحدة", demoCaption:"لندن ثلاثية الأبعاد · حافلتان إضافيتان · نحو ٢٥ ثانية", demoTitle:"عرض لندن · ملعب ويمبلي", demoSetup:"{n} شخصًا · مطر · محطة مغلقة", advisorTryRule:"جرّب قيدًا (بالإنجليزية)", advisorRuleExample:"Add up to two buses, no buses to the east gate, minimize the peak queue", advisorGoalLast:"صعود آخر راكب في أقرب وقت", advisorGoalPeak:"أدنى ذروة للطوابير", advisorGoalWait:"أقصر انتظار أقصى", advisorUnderstood:"فُهم الطلب: {objective} · إضافة {n} حافلات كحد أقصى", advisorWholeQueue:"كل المحطات", advisorRuleMin:"{stop}: أضف {n} على الأقل", advisorRuleMax:"{stop}: أضف {n} كحد أقصى", advisorRuleQueue:"{stop}: ذروة الطابور ≤ {n}", advisorFeasible:"{n} تستوفي القيود.", advisorConflict:"لا توزيع ممكن: {stop} تتطلب {min} على الأقل ولا تسمح بأكثر من {max}.", advisorBudgetConflict:"لا توزيع ممكن: يلزم {n} حافلات على الأقل، لكن الحد {max}.", advisorObserved:"{stop}: أقل ذروة {n}، والحد {max}", advisorQueueFailure:"لم تُحترم حدود الطوابير. {evidence}.", advisorJointFailure:"كل قيد ممكن بمفرده، لكن لا خطة تحققها كلها.", advisorPeakGain:"تخفض الخطة الأفضل ذروة الطابور بمقدار {n} أشخاص.", advisorWaitGain:"تخفض أفضل خطة أقصى انتظار بمقدار {time}.", advisorWorstWait:"أقصى انتظار: {time}", advisorPartial:"لا توجد خطة مستوفية تنقل الجميع؛ يبقى {n} في الانتظار.", advisorUnsupported:"تعذر فهم أحد القيود. جرّب المثال بالإنجليزية.",
+      demoRun:"عرض بنقرة واحدة", demoCaption:"لندن ثلاثية الأبعاد · حافلتان إضافيتان · نحو ٢٥ ثانية", demoTitle:"عرض لندن · ملعب ويمبلي", demoSetup:"{n} شخصًا · مطر · محطة مغلقة", advisorTryRule:"جرّب قيدًا", advisorRuleExample:"حتى ٢ حافلة، لا حافلات إلى البوابة الشرقية، قلل ذروة الطابور", advisorGoalLast:"صعود آخر راكب في أقرب وقت", advisorGoalPeak:"أدنى ذروة للطوابير", advisorGoalWait:"أقصر انتظار أقصى", advisorUnderstood:"فُهم الطلب: {objective} · إضافة {n} حافلات كحد أقصى", advisorWholeQueue:"كل المحطات", advisorRuleMin:"{stop}: أضف {n} على الأقل", advisorRuleMax:"{stop}: أضف {n} كحد أقصى", advisorRuleQueue:"{stop}: ذروة الطابور ≤ {n}", advisorFeasible:"{n} تستوفي القيود.", advisorConflict:"لا توزيع ممكن: {stop} تتطلب {min} على الأقل ولا تسمح بأكثر من {max}.", advisorBudgetConflict:"لا توزيع ممكن: يلزم {n} حافلات على الأقل، لكن الحد {max}.", advisorObserved:"{stop}: أقل ذروة {n}، والحد {max}", advisorQueueFailure:"لم تُحترم حدود الطوابير. {evidence}.", advisorJointFailure:"كل قيد ممكن بمفرده، لكن لا خطة تحققها كلها.", advisorPeakGain:"تخفض الخطة الأفضل ذروة الطابور بمقدار {n} أشخاص.", advisorWaitGain:"تخفض أفضل خطة أقصى انتظار بمقدار {time}.", advisorWorstWait:"أقصى انتظار: {time}", advisorPartial:"لا توجد خطة مستوفية تنقل الجميع؛ يبقى {n} في الانتظار.", advisorUnsupported:"تعذر فهم أحد القيود. حدّد حدًا أدنى أو أقصى للحافلات في كل محطة، أو حدًا للطابور.",
       advisorTitle:"مستشار الحافلات", advisorGoal:"إنهاء صعود الركاب في أقرب وقت", advisorHint:"أدخل الحد في B ثم قارن. يمكنك إضافة حتى ٦ حافلات مع إبقاء عدد الحضور والطقس والقطار كما في A.", advisorTry:"جرّب التوصية", advisorExample:"حتى ٢ حافلة، كيف أوزعها لإنهاء صعود الركاب أسرع؟", advisorRunning:"جارٍ اختبار {n} من {total} توزيعًا…", advisorChecked:"اختُبر {n} توزيعًا بحد أقصى {budget} حافلات إضافية.", advisorFaster:"تنتهي الخطة الأفضل قبل A بـ {time}.", advisorMoreServed:"تنقل الخطة الأفضل {n} شخصًا أكثر من A.", advisorNoGain:"لا توجد خطة أسرع أو أكمل ضمن هذا الحد.", advisorBest:"التوصية", advisorAlternative:"بديل {n}", advisorAdd:"{stop} +{n}", advisorKeep:"أبقِ الأسطول الأصلي", advisorUnserved:"بقي {n} في الانتظار", advisorBoard:"صعود آخر راكب: {time}", advisorStale:"تغيّر السيناريو. أعد طلب التوصية.", advisorRange:"أدخل عددًا صحيحًا من ٠ إلى ٦ حافلات.", advisorUseB:"أدخل حد الحافلات في B.", advisorMixed:"يوزع المستشار الحافلات الجديدة فقط. غيّر الظروف الأخرى في A أولًا.",
       viewMode:"عرض الخريطة", cameraTools:"كاميرا ثلاثية الأبعاد", cameraLeft:"تدوير إلى اليسار", cameraRight:"تدوير إلى اليمين", cameraIn:"تكبير", cameraOut:"تصغير", cameraReset:"إعادة ضبط الكاميرا", cameraGuide:"اسحب للتدوير، واستخدم إصبعين أو عجلة الفأرة للتكبير. تشترك الخريطتان في زاوية العرض.", cameraFallback:"العرض ثلاثي الأبعاد غير متاح هنا. تستمر المحاكاة في وضع 2.5D.", canvas3D:"خريطة مدينة ثلاثية الأبعاد قابلة للدوران: {name}",
       rainIntensity:"المطر عند البداية", rainDry:"بلا مطر", rainHeavy:"أمطار غزيرة", rainLight:"أمطار خفيفة", rainRegular:"أمطار", rainHint:"حرّك المؤشر لضبط المطر عند بداية السيناريوهين. تبقى تغيّرات الطقس المجدولة سارية.", rainTry:"جرّب أمرًا موقّتًا", rainFromText:"اتّبع النص", rainExample:"بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة", weatherSchedule:"جرّب «بعد ٣٠ دقيقة أمطار غزيرة لمدة ١٠ دقائق، ثم أمطار خفيفة». يجب أن تكون التغيّرات خلال أول ساعتين.", rainOffset:"+{time}",
@@ -3523,6 +3762,7 @@ if (typeof module !== 'undefined') module.exports=CityI18n;
 
 // Rewrite common local phrases into the engine's existing command grammar.
 const CityLocaleInput = (() => {
+  const places=typeof module==='undefined'?CityPlaceNames:require('./place-names.js');
   const words = {
     fr: ['zéro','un|une','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze'],
     es: ['cero','un|uno|una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'],
@@ -3621,7 +3861,7 @@ const CityLocaleInput = (() => {
     return result.replace(/،|؛|。/g,';');
   }
   function replaceRailName(text,venue) {
-    const aliases=[venue.railName,venue.railZh].filter(Boolean).sort((a,b)=>b.length-a.length);
+    const aliases=places.railAliases(venue).sort((a,b)=>b.length-a.length);
     let result=text.normalize('NFKC');
     for(const alias of aliases){
       const escaped=alias.normalize('NFKC').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -3643,6 +3883,8 @@ class CityMap {
     this.ctx=canvas.getContext('2d');
     this.pins=pins;
     this.venue=venue;
+    this.language=CityPlaceNames.current();
+    this.railLandmark=venue.landmarks.find(place=>place.kind==='rail'&&place.label)||null;
     this.background=document.createElement('canvas');
   }
   project(x,y,z=0) {
@@ -3742,12 +3984,15 @@ class CityMap {
       ...this.venue.stopPoints.slice(0,3).map(([x,y],i)=>({depth:this.project(x,y)[1],draw:()=>this.shelter(ctx,x,y,i)}))
     ];
     objects.sort((a,b)=>a.depth-b.depth).forEach(object=>object.draw());
+    const name=text=>CityPlaceNames.local(text,this.language);
     if(this.width>=510){
-      this.venue.roads.filter(road=>road.label).forEach(road=>this.label(ctx,road.label,road.name,'#8fa7b8',10));
+      this.venue.roads.filter(road=>road.label).forEach(road=>this.label(ctx,road.label,name(road.name),'#8fa7b8',10));
     }
-    this.venue.landmarks.filter(place=>place.label).forEach(place=>this.label(ctx,place.label,place.name,'#ccdcea',this.width>=510?11:9));
-    if(isToronto) this.label(ctx,[585,425],'Lake Ontario','#8cbece',12);
-    else if(this.venue.water) this.label(ctx,this.venue.water.label,this.venue.water.name,'#8cbece',11);
+    // The station label is drawn with each frame so it can switch to its closed state in place.
+    this.venue.landmarks.filter(place=>place.label&&place!==this.railLandmark)
+      .forEach(place=>this.label(ctx,place.label,name(place.name),'#ccdcea',this.width>=510?11:9));
+    if(isToronto) this.label(ctx,[585,425],name('Lake Ontario'),'#8cbece',12);
+    else if(this.venue.water) this.label(ctx,this.venue.water.label,name(this.venue.water.name),'#8cbece',11);
     if(!isToronto) return;
     const [sx,sy]=[this.width-27,this.height-23];
     ctx.fillStyle='#9db3c5';ctx.font='10px system-ui';ctx.textAlign='center';ctx.direction='ltr';
@@ -3756,7 +4001,7 @@ class CityMap {
   }
   label(ctx,point,text,color,size){
     const [x,y]=this.project(...point);
-    ctx.fillStyle=color;ctx.direction='ltr';ctx.textAlign='center';
+    ctx.fillStyle=color;ctx.direction=this.language==='ar'?'rtl':'ltr';ctx.textAlign='center';
     ctx.font='600 '+size+'px system-ui';
     ctx.strokeStyle='#0d1b2c';ctx.lineWidth=2.5;ctx.lineJoin='round';
     ctx.strokeText(text,x,y);ctx.fillText(text,x,y);
@@ -3813,7 +4058,11 @@ class CityMap {
       ctx.setLineDash([]);
       this.line(ctx,this.venue.shuttles[selected].points,CityMap.colors[selected]+'a8',2);
     }
-    if(!CityEngine.railOpen(run.config,time)){
+    const railOpen=CityEngine.railOpen(run.config,time);
+    if(this.railLandmark){
+      const text=railOpen ? CityPlaceNames.rail(this.venue,this.language) : '× '+metroClosed;
+      this.label(ctx,this.railLandmark.label,text,railOpen?'#ccdcea':'#f59a97',this.width>=510?11:9);
+    } else if(!railOpen){
       const [x,y]=this.project(...this.venue.stopPoints[3],4);
       ctx.fillStyle='#f59a97'; ctx.font='12px system-ui';ctx.textAlign='center';ctx.direction=document.documentElement.dir;ctx.fillText('× '+metroClosed,x,y+13);
     }
@@ -4226,7 +4475,7 @@ void main() {
       this.labels=venue.landmarks.filter(p=>p.kind==='stadium'||p.kind==='rail'||p.kind==='gate').slice(0,5)
         .map(p=>{
           const element=document.createElement('span');
-          element.className='landmark-3d';element.textContent=p.name;element.dir='auto';
+          element.className='landmark-3d';element.textContent=CityPlaceNames.local(p.name,CityPlaceNames.current());element.dir='auto';
           element.setAttribute('aria-hidden','true');
           if(p.kind==='rail') element.dataset.rail='true';
           canvas.parentElement.append(element);
@@ -4375,7 +4624,7 @@ void main() {
       const railIndex=this.labels.findIndex(({element})=>element.dataset.rail==='true');
       if(railIndex>=0){
         const rail=this.labels[railIndex].element;
-        const label=CityEngine.railOpen(run.config,time) ? this.venue.railName : '× '+metroClosed;
+        const label=CityEngine.railOpen(run.config,time) ? CityPlaceNames.rail(this.venue,CityPlaceNames.current()) : '× '+metroClosed;
         if(rail.textContent!==label){
           rail.dir=CityEngine.railOpen(run.config,time)?'auto':document.documentElement.dir;
           rail.textContent=label;
@@ -4585,8 +4834,10 @@ const CityNatural=(()=>{
   const addEn=new RegExp('^(add|send|increase(?:\\s+by)?|deploy|dispatch|remove|reduce(?:\\s+by)?)\\s+('+enNumber+')\\s+(?:(?:more|extra|additional)\\s+)?'+tokensEnBus+'(?:\\s+(?:to|at|for|from|toward)\\s+('+enStop+'))?$','iu');
   const moveEn=new RegExp('^(?:move|assign|reassign)\\s+('+enNumber+')\\s+(?:'+tokensEnBus+'|of\\s+(?:them|those))\\s+(?:to|at|toward)\\s+'+enStop+'$','iu');
   const capText=new RegExp('^(?:(?:(?:把)?(?:每(?:辆|輛)(?:接驳车|接駁車|车|車)?|接驳车|接駁車|单车|單車)(?:的)?(?:容量|座位数|座位數)?|容量|座位数|座位數)\\s*(?:改为|改成|调到|調到|设成|設成|设为|設為|调整为|調整為|是)?\\s*|(?:每(?:辆|輛)(?:车|車)?)\\s*)?('+zhNumber+')\\s*(?:个|個)?\\s*(?:座位|座)(?:每(?:辆|輛)(?:车|車)?)?$','u');
+  // 换成40座的车 / 改成40座 / 座位改为40: the same request as "switch to 40 seats".
+  const capVerbZh=new RegExp('^(?:(?:把)?(?:车|車|接驳车|接駁車|车辆|車輛)?(?:都|全部|统一|統一)?\\s*(?:换成|換成|换为|換為|改成|改为|改為|换用|換用|改用|调成|調成|变成|變成|用)\\s*('+zhNumber+')\\s*(?:个|個)?\\s*(?:座位|座)(?:的)?(?:接驳车|接駁車|大巴|巴士|车型|車型|车|車)?|(?:座位|座位数|座位數|容量)\\s*(?:改为|改成|改為|调到|調到|设成|設成|设为|設為|调整为|調整為|变成|變成|换成|換成)\\s*('+zhNumber+')\\s*(?:个|個)?\\s*(?:座位|座)?)$','u');
   const capEn=new RegExp('^(?:(?:switch|change|set|increase|reduce)(?:\\s+(?:(?:the\\s+)?(?:shuttle\\s+)?capacity|to))?\\s+(?:to\\s+)?)?('+enNumber+')\\s+seats?(?:\\s+(?:per|on\\s+each)\\s+(?:bus|shuttle))?$','iu');
-  const cnPeople=new RegExp('^(?:(?:共有|总共|總共|将有|將有|有|设为|設為|人数为|人數為|人数改为|人數改為)\\s*)?'+zhNumber+'\\s*(?:名\\s*)?(?:人|观众|觀眾|游客|遊客|乘客)(?:\\s*(?:要|正|需要|将|將|准备|準備|等候|需|等|来|來|到|陆续|陸續|同时|同時|散场|散場|出场|出場|离|離|进|進|已|等着).*)?$','u');
+  const cnPeople=new RegExp('^(?:(?:共有|总共|總共|将有|將有|有|设为|設為|人数为|人數為|(?:把)?(?:人数|人數)(?:改成|改為|改为|调到|調到|调整为|調整為|变成|變成|设为|設為))\\s*)?'+zhNumber+'\\s*(?:名\\s*)?(?:人|观众|觀眾|游客|遊客|乘客)(?:\\s*(?:要|正|需要|将|將|准备|準備|等候|需|等|来|來|到|陆续|陸續|同时|同時|散场|散場|出场|出場|离|離|进|進|已|等着).*)?$','u');
   const enPeople=new RegExp('^(?:there\\s+(?:are|will\\s+be)\\s+|expect\\s+)?'+enNumber+'\\s+(?:people|attendees|visitors)(?:\\s+(?:need|are|will|arrive|leave|wait|left|depart).*)?$','iu');
   const cnCanonicalStop=s=>s?.replace(/東門/g,'东门').replace(/中心/g,'中央');
   const countCanonical=q=>String(number(q));
@@ -4603,6 +4854,8 @@ const CityNatural=(()=>{
     if(cnCount.test(s)||moveZh.test(s)||cnPeople.test(s))return part;
     const cnCap=s.match(capText);
     if(cnCap)return /^每辆车\\d*座/u.test(s)||/^[0-9]+座$/u.test(s)?part:String(number(cnCap[1]))+'座';
+    const cnCapVerb=s.match(capVerbZh);
+    if(cnCapVerb)return String(number(cnCapVerb[1]??cnCapVerb[2]))+'座';
     const en=s.match(addEn);
     if(en){
       if(/^(?:add|send|remove)$/i.test(en[1])&&!/\bshuttles?\b/iu.test(s))return part;
@@ -4813,8 +5066,8 @@ let numbers = new Intl.NumberFormat(language);
 const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
 let percentages=percentFormat(language);
 const context=site=>({
-  site:language==='zh' ? site.siteZh || site.siteName : site.siteName,
-  rail:language==='zh' ? site.railZh || site.railName : site.railName
+  site:CityPlaceNames.site(site,language),
+  rail:CityPlaceNames.rail(site,language)
 });
 const msg = (key, values) => CityI18n.display(language,key,{...context(venue),...values});
 const commandText = key => CityI18n.message(language,key,context(venue));
@@ -4824,15 +5077,14 @@ const joinNames = names => new Intl.ListFormat(language).format(names);
 
 function sample(kind,lang,site) {
   const key=kind==='intervention' && site.id!=='toronto' ? 'cityInterventionSample' : kind+'Sample';
-  return CityI18n.message(lang,key,{site:lang==='zh' ? site.siteZh || site.siteName : site.siteName,
-    rail:lang==='zh' ? site.railZh || site.railName : site.railName});
+  return CityI18n.message(lang,key,{site:CityPlaceNames.site(site,lang),rail:CityPlaceNames.rail(site,lang)});
 }
 
 const profileKey=id=>id ? 'profile'+id[0].toUpperCase()+id.slice(1) : 'profileQuick';
 function profileSample(id,lang,site,params){
   const values={
-    site:lang==='zh'?site.siteZh||site.siteName:site.siteName,
-    rail:lang==='zh'?site.railZh||site.railName:site.railName,
+    site:CityPlaceNames.site(site,lang),
+    rail:CityPlaceNames.rail(site,lang),
     n:new Intl.NumberFormat(lang,{useGrouping:false}).format(params.people),
     time:clock(params.start).slice(0,5),event:CityI18n.message(lang,profileKey(id))
   };
@@ -5348,7 +5600,7 @@ function incidentRouteName(incident){
   if(incident.type==='exit') return incidentTargetName(incident);
   const edge=CityIncident.roadEdge(venue,incident.target);
   return edge?.name?.startsWith('Modeled') ? msg('incidentLocalLink',{stop:incidentTargetName(incident)}) :
-    edge?.name || incidentTargetName(incident);
+    (edge?.name ? CityPlaceNames.local(edge.name,language) : incidentTargetName(incident));
 }
 function renderIncidentPanel(){
   const type=$('incident-kind').value;
@@ -6259,7 +6511,7 @@ function parseBranch(){
 }
 function previewBranch(){
   const result=parseBranch();
-  const error=result.error || (/[p{L}p{N}]/u.test(result.rest??'')?'branchSyntax':null);
+  const error=result.error || (/[\p{L}\p{N}]/u.test(result.rest??'')?'branchSyntax':null);
   branchPlan=error?null:result;
   branchMessage=error;
   renderBranch();
@@ -6697,10 +6949,62 @@ if(typeof module!=='undefined')module.exports=CityTwinModel;
       limitations:'地图与客流均为模拟。排队不计步行途中或已上车的人。平均等待统计已登车的乘客，把接驳和火车排队时间相加，不算步行和乘车时间。A 到 B 同时加入暴雨和游客反应；B 和 C 使用同一批游客和同样的天气。',
       notTransferred:'调车不会新增车辆，车辆需要时间驶到场馆。'
     },
-    fr:{launch:'Deux quartiers, une ville',eyebrow:'RÉSEAU URBAIN · TORONTO FICTIF',title:'Un orage, deux quartiers',back:'Retour à CityBranch',apply:'Lancer la comparaison',a:'A · Temps sec',b:'B · Orage',c:'C · Orage + transfert',compare:'Voir le pic de B',left:'Site touristique',right:'Salle de concert',hub:'Gare partagée',play:'Lecture',pause:'Pause',restart:'Recommencer',shelter:'À l’abri',waitRain:'Attendent la fin de la pluie',early:'Partis plus tôt',wait:'{n} en attente'},
-    es:{launch:'Dos barrios, una ciudad',eyebrow:'RED URBANA · TORONTO FICTICIO',title:'Una tormenta, dos barrios',back:'Volver a CityBranch',apply:'Ejecutar comparación',a:'A · Sin lluvia',b:'B · Tormenta',c:'C · Tormenta + traslado',compare:'Ir al pico de B',left:'Atracción turística',right:'Recinto de conciertos',hub:'Estación compartida',play:'Reproducir',pause:'Pausa',restart:'Reiniciar',shelter:'A cubierto',waitRain:'Esperan a que escampe',early:'Salieron antes',wait:'{n} en cola'},
-    ru:{launch:'Два района, один город',eyebrow:'ГОРОДСКАЯ СЕТЬ · ВЫМЫШЛЕННЫЙ ТОРОНТО',title:'Один ливень, два района',back:'Назад к CityBranch',apply:'Запустить сравнение',a:'A · Без дождя',b:'B · Ливень',c:'C · Ливень + автобусы',compare:'К пику B',left:'Достопримечательность',right:'Концертная площадка',hub:'Общая станция',play:'Пуск',pause:'Пауза',restart:'С начала',shelter:'Под крышей',waitRain:'Ждут конца дождя',early:'Ушли раньше',wait:'Ожидают: {n}'},
-    ar:{launch:'حيّان في مدينة واحدة',eyebrow:'شبكة المدينة · تورونتو افتراضية',title:'عاصفة واحدة، وحيّان',back:'العودة إلى CityBranch',apply:'تشغيل المقارنة',a:'A · بلا مطر',b:'B · عاصفة',c:'C · عاصفة ونقل حافلات',compare:'الانتقال إلى ذروة B',left:'المعلم السياحي',right:'قاعة الحفلات',hub:'المحطة المشتركة',play:'تشغيل',pause:'إيقاف مؤقت',restart:'من البداية',shelter:'في المأوى',waitRain:'ينتظرون توقف المطر',early:'غادروا مبكراً',wait:'ينتظر {n}'}
+    fr:{
+      launch:'Deux quartiers, une ville',eyebrow:'RÉSEAU URBAIN · TORONTO FICTIF',title:'Un orage, deux quartiers',
+      intro:'Un site touristique au bord du lac et un concert partagent la même gare et la même flotte de navettes. Voyez qui attend quand l’orage éclate et quand des bus changent de quartier.',
+      back:'Retour à CityBranch',stormMin:'Début de l’orage (minute)',rainLen:'Durée de l’orage (min)',shiftCount:'Navettes transférées au concert',shiftAt:'Demande de transfert (minute)',apply:'Lancer la comparaison',invalid:'Utilisez des minutes entières, 0 à 2 bus, et un orage terminé avant la minute 57.',
+      a:'A · Temps sec',b:'B · Orage + choix',c:'C · B + transfert de bus',compare:'Voir le pic de file de B',rainJump:'Voir les choix des visiteurs pendant l’orage',choices:'Sur toute la simulation : {s} s’abritent, {w} retardent leur entrée, {e} partent plus tôt, {c} gardent leur programme.',
+      left:'Site touristique',right:'Salle de concert',hub:'Gare partagée',map:'Carte schématique de deux quartiers reliés',wait:'{n} en attente',
+      dry:'Temps sec',wet:'Forte pluie',weather:'{weather} · Navettes actives : site {left}, concert {right}, en transfert {moving}',
+      play:'Lecture',pause:'Pause',restart:'Recommencer',shelter:'À l’abri en ce moment',waitRain:'Attendent la fin de la pluie',early:'Partis plus tôt jusqu’ici',
+      counts:'Effectifs au même instant et attente sur toute la simulation',metric:'Indicateur',attractionQ:'File navette du site',concertQ:'File navette du concert',railQ:'File du train partagé',totalQ:'Toutes les files de transport',
+      attractionW:'Attente totale du site (moy.)',concertW:'Attente totale du concert (moy.)',allW:'Attente totale globale (moy.)',
+      explain:'À {time}, B → C : site {a1} → {a2}, concert {b1} → {b2}, gare partagée {r1} → {r2}. Total en attente : {all1} → {all2}. Le transfert utilise le même nombre de bus ; moins d’attente à un arrêt ne signifie pas toujours une attente plus courte pour toute la ville.',
+      limitations:'Carte et demande fictives. Les files comptent les personnes qui attendent, pas celles qui marchent ou sont à bord. L’attente moyenne additionne les files de navette et de train des passagers montés dans le train ; la marche et le trajet sont exclus. La météo et les décisions des visiteurs changent ensemble de A à B ; B et C gardent la même météo et les mêmes visiteurs.',
+      notTransferred:'Aucun bus n’est ajouté. Déplacer un bus prend du temps.'
+    },
+    es:{
+      launch:'Dos barrios, una ciudad',eyebrow:'RED URBANA · TORONTO FICTICIO',title:'Una tormenta, dos barrios',
+      intro:'Una atracción junto al lago y un concierto comparten la misma estación y la misma flota de lanzaderas. Mira quién espera cuando llega la tormenta y cuando se mueven autobuses entre barrios.',
+      back:'Volver a CityBranch',stormMin:'Inicio de la tormenta (minuto)',rainLen:'Duración de la tormenta (min)',shiftCount:'Lanzaderas trasladadas al concierto',shiftAt:'Solicitar traslado (minuto)',apply:'Ejecutar comparación',invalid:'Usa minutos enteros, de 0 a 2 autobuses y una tormenta que termine antes del minuto 57.',
+      a:'A · Sin lluvia',b:'B · Tormenta + decisiones',c:'C · B + traslado de autobuses',compare:'Ir al pico de cola de B',rainJump:'Ver las decisiones de los visitantes durante la tormenta',choices:'En toda la simulación: {s} se resguardan, {w} retrasan la entrada, {e} se van antes y {c} mantienen sus planes.',
+      left:'Atracción turística',right:'Recinto de conciertos',hub:'Estación compartida',map:'Mapa esquemático de dos barrios conectados',wait:'{n} en cola',
+      dry:'Despejado',wet:'Lluvia intensa',weather:'{weather} · Lanzaderas activas: atracción {left}, concierto {right}, en traslado {moving}',
+      play:'Reproducir',pause:'Pausa',restart:'Reiniciar',shelter:'Resguardados ahora',waitRain:'Esperan a que escampe',early:'Se fueron antes hasta ahora',
+      counts:'Recuentos en el mismo instante y espera en toda la simulación',metric:'Indicador',attractionQ:'Cola de lanzadera de la atracción',concertQ:'Cola de lanzadera del concierto',railQ:'Cola del tren compartido',totalQ:'Todas las colas de transporte',
+      attractionW:'Espera total en la atracción (media)',concertW:'Espera total en el concierto (media)',allW:'Espera total global (media)',
+      explain:'A las {time}, B → C: atracción {a1} → {a2}, concierto {b1} → {b2}, estación compartida {r1} → {r2}. Total en espera: {all1} → {all2}. El traslado usa el mismo número de autobuses; menos espera en una parada no siempre significa menos espera en toda la ciudad.',
+      limitations:'Mapa y demanda ficticios. Las colas cuentan a quienes esperan, no a quienes caminan o van a bordo. La espera media suma las colas de lanzadera y de tren de los pasajeros que subieron al tren; se excluyen la caminata y el trayecto. El tiempo y las decisiones de los visitantes cambian juntos de A a B; B y C mantienen el mismo tiempo y los mismos visitantes.',
+      notTransferred:'No se añaden autobuses. Mover un autobús lleva tiempo.'
+    },
+    ru:{
+      launch:'Два района, один город',eyebrow:'ГОРОДСКАЯ СЕТЬ · ВЫМЫШЛЕННЫЙ ТОРОНТО',title:'Один ливень, два района',
+      intro:'Достопримечательность на набережной и концерт делят одну станцию и один парк автобусов. Посмотрите, кто ждёт, когда начинается ливень и когда автобусы перебрасывают между районами.',
+      back:'Назад к CityBranch',stormMin:'Начало ливня (минута)',rainLen:'Длительность ливня (мин)',shiftCount:'Автобусов к концерту',shiftAt:'Запрос переброски (минута)',apply:'Запустить сравнение',invalid:'Укажите целые минуты, 0–2 автобуса и ливень, который заканчивается до 57-й минуты.',
+      a:'A · Без дождя',b:'B · Ливень + решения',c:'C · B + переброска автобусов',compare:'К пику очереди B',rainJump:'Решения посетителей во время ливня',choices:'За всю симуляцию: {s} укрываются внутри, {w} откладывают вход, {e} уходят раньше, {c} не меняют планы.',
+      left:'Достопримечательность',right:'Концертная площадка',hub:'Общая станция',map:'Схема двух связанных районов',wait:'Ожидают: {n}',
+      dry:'Ясно',wet:'Сильный дождь',weather:'{weather} · Автобусы в работе: достопримечательность {left}, концерт {right}, в пути {moving}',
+      play:'Пуск',pause:'Пауза',restart:'С начала',shelter:'Сейчас под крышей',waitRain:'Сейчас пережидают дождь',early:'Ушли раньше к этому моменту',
+      counts:'Значения в один момент и ожидание за всю симуляцию',metric:'Показатель',attractionQ:'Очередь автобуса у достопримечательности',concertQ:'Очередь автобуса у концерта',railQ:'Очередь на общий поезд',totalQ:'Все транспортные очереди',
+      attractionW:'Общее ожидание у достопримечательности (сред.)',concertW:'Общее ожидание у концерта (сред.)',allW:'Общее ожидание в целом (сред.)',
+      explain:'В {time}, B → C: достопримечательность {a1} → {a2}, концерт {b1} → {b2}, общая станция {r1} → {r2}. Всего ожидают: {all1} → {all2}. Переброска не добавляет автобусов; меньше ожидающих на одной остановке не всегда означает меньшее ожидание по всему городу.',
+      limitations:'Карта и спрос вымышлены. Очереди учитывают ожидающих, а не идущих пешком или уже едущих. Среднее ожидание складывает очереди на автобус и поезд для пассажиров, севших в поезд; ходьба и поездка не учитываются. От A к B одновременно меняются погода и решения посетителей; B и C используют одну погоду и одних посетителей.',
+      notTransferred:'Новые автобусы не добавляются. Переброска занимает время.'
+    },
+    ar:{
+      launch:'حيّان في مدينة واحدة',eyebrow:'شبكة المدينة · تورونتو افتراضية',title:'عاصفة واحدة، وحيّان',
+      intro:'يتشارك معلم سياحي على الواجهة البحرية وحفل موسيقي المحطة نفسها وأسطول الحافلات نفسه. شاهد من ينتظر عندما تهب العاصفة وعندما تُنقل الحافلات بين الحيّين.',
+      back:'العودة إلى CityBranch',stormMin:'بداية العاصفة (بالدقيقة)',rainLen:'مدة العاصفة (دقيقة)',shiftCount:'الحافلات المنقولة إلى الحفل',shiftAt:'طلب النقل (بالدقيقة)',apply:'تشغيل المقارنة',invalid:'استخدم دقائق كاملة ومن ٠ إلى ٢ حافلة، وعاصفة تنتهي قبل الدقيقة ٥٧.',
+      a:'A · بلا مطر',b:'B · عاصفة + قرارات الزوار',c:'C · B + نقل الحافلات',compare:'الانتقال إلى ذروة طابور B',rainJump:'عرض قرارات الزوار أثناء العاصفة',choices:'على امتداد المحاكاة: {s} يحتمون في الداخل، {w} يؤخرون الدخول، {e} يغادرون مبكراً، {c} يلتزمون بخططهم.',
+      left:'المعلم السياحي',right:'قاعة الحفلات',hub:'المحطة المشتركة',map:'خريطة تخطيطية لحيّين مترابطين',wait:'ينتظر {n}',
+      dry:'صافٍ',wet:'مطر غزير',weather:'{weather} · الحافلات العاملة: المعلم {left}، الحفل {right}، قيد النقل {moving}',
+      play:'تشغيل',pause:'إيقاف مؤقت',restart:'من البداية',shelter:'يحتمون في الداخل الآن',waitRain:'ينتظرون توقف المطر الآن',early:'غادروا مبكراً حتى الآن',
+      counts:'الأعداد في اللحظة نفسها والانتظار طوال المحاكاة',metric:'المؤشر',attractionQ:'طابور حافلة المعلم',concertQ:'طابور حافلة الحفل',railQ:'طابور القطار المشترك',totalQ:'كل طوابير النقل',
+      attractionW:'إجمالي انتظار زوار المعلم (متوسط)',concertW:'إجمالي انتظار جمهور الحفل (متوسط)',allW:'إجمالي الانتظار العام (متوسط)',
+      explain:'عند {time}، من B إلى C: المعلم {a1} ← {a2}، الحفل {b1} ← {b2}، المحطة المشتركة {r1} ← {r2}. إجمالي المنتظرين: {all1} ← {all2}. لا يضيف النقل حافلات؛ قلة المنتظرين في محطة واحدة لا تعني دائماً انتظاراً أقصر في المدينة كلها.',
+      limitations:'الخريطة والطلب افتراضيان. تحسب الطوابير المنتظرين فقط، لا من يمشون أو على متن المركبات. يجمع متوسط الانتظار طوابير الحافلة والقطار للركاب الذين استقلوا القطار، دون المشي أو الرحلة. يتغير الطقس وقرارات الزوار معاً من A إلى B؛ ويحتفظ B وC بالطقس والزوار أنفسهم.',
+      notTransferred:'لا تُضاف حافلات جديدة. نقل الحافلة يستغرق وقتاً.'
+    }
   };
   const state={runs:null,time:0,peak:0,branch:1,raf:0,playing:false,anchor:null,base:0,previousURL:null};
   const panel=$('twin-panel'), input=$('twin-time');
@@ -10610,10 +10914,74 @@ if(typeof module!=='undefined')module.exports=CityHistoryTransit;
       railMatched:'当地两小时内匹配了 {n} 条轨道记录（仅限已有样本）。',uploaded:'已载入 {n} 条本地记录，没有上传。',badCSV:'无法读取 CSV，请按模板填写城市编号与当地日期时间。',source:'{provider} · {tz} · {period}',
       unknown:'—',error:'无法运行对比，请检查日期、时间和接驳车数量。',context:'历史再分析＋交通模拟',
     },
-    fr:{launch:'Rejeu historique',city:'Ville',date:'Date locale',start:'Heure locale',run:'Charger A et B',runBatch:'Tester les dates'},
-    es:{launch:'Simulación histórica',city:'Ciudad',date:'Fecha local',start:'Hora local',run:'Cargar A y B',runBatch:'Probar fechas'},
-    ru:{launch:'Исторические данные',city:'Город',date:'Местная дата',start:'Местное время',run:'Загрузить A и B',runBatch:'Сравнить даты'},
-    ar:{launch:'إعادة محاكاة تاريخية',city:'المدينة',date:'التاريخ المحلي',start:'الوقت المحلي',run:'تحميل A و B',runBatch:'اختبار التواريخ'}
+    fr:{
+      launch:'Rejeu historique',kicker:'DONNÉES HISTORIQUES · RÉSULTATS SIMULÉS',title:'Rejouer la météo et comparer les plans de navettes',
+      intro:'Choisissez une ville, une date et une heure locale. Rejouez deux heures de météo sur la carte habituelle, ou lancez la même comparaison sur plusieurs dates.',
+      close:'Fermer le panneau',city:'Ville',date:'Date locale',start:'Heure locale de début',count:'Navettes supplémentaires dans B',stop:'Envoyer les navettes à',run:'Charger dans A / B',
+      weather:'Pluie horaire historique',weatherNote:'Chaque total couvre l’heure qui commence à l’heure indiquée. Le modèle utilise intensité = pluie ÷ 10 mm, plafonnée à 100 %. Les jours de changement d’heure (23 ou 25 heures) sont exclus.',rail:'Relevés ferroviaires historiques',railNote:'Contexte uniquement : un retard signalé ne prouve pas que la gare modélisée était fermée. Il ne modifie pas le service ferroviaire de A ou B. Utilisez les commandes habituelles pour tester une fermeture hypothétique.',
+      import:'Importer un CSV ferroviaire local',template:'Télécharger le modèle CSV',clearCSV:'Retirer les relevés importés',
+      batch:'Tester le même plan sur plusieurs dates',batchNote:'Même heure, même foule, même réglage ferroviaire et même plan de navettes chaque jour. Seule la météo historique change.',
+      filter:'Filtre de dates',wet:'Pluie pendant ces 2 heures',all:'Toutes les plages valides',runBatch:'Lancer le test',details:'Voir les résultats jour par jour',
+      lastA:'Dernière navette A',lastB:'Dernière navette B',gain:'Temps gagné',action:'Rejouer',one:'Ouvrir',
+      modelNote:'La pluie est une estimation historique, pas la mesure d’un pluviomètre du stade. Les files et trajets des navettes sont simulés, pas observés. La foule, le nombre de véhicules et le service proviennent du scénario actuel (ou du scénario de départ pour une autre ville).',
+      noWeather:'Pas de plage météo complète. Choisissez une autre date ou heure.',loading:'Test de {n} dates…',finished:'{n} dates testées · {skipped} plages manquantes · {filtered} exclues par le filtre',noDays:'Aucune date ne correspond à cette sélection.',
+      wins:'B meilleur',ties:'Aucune différence',losses:'B moins bon',median:'Temps gagné typique (médiane)',worst:'Pire temps gagné',paired:'Jours avec les deux heures d’embarquement',incomplete:'Une simulation incomplète',
+      rule:'Classement : plus de passagers embarqués, puis dernier embarquement plus tôt, puis file maximale plus courte. Le temps gagné ne compte que les jours où les deux plans vident leurs files.',
+      ready:'{city} chargé · {date} à {time}. A et B ont la même météo ; B ajoute {n} navettes.',noRail:'Aucun relevé ferroviaire correspondant. Cela ne signifie pas qu’il n’y a pas eu de perturbation.',
+      railMatched:'{n} relevés ferroviaires dans la fenêtre locale de deux heures (couverture de l’échantillon uniquement).',uploaded:'{n} relevés locaux chargés. Rien n’a été envoyé.',badCSV:'Impossible de lire le CSV. Vérifiez le modèle, les identifiants de ville et les horodatages locaux.',source:'{provider} · {tz} · {period}',
+      unknown:'—',error:'Comparaison impossible. Vérifiez la date, l’heure et la limite de navettes.',context:'Estimations de recherche + simulation',
+    },
+    es:{
+      launch:'Simulación histórica',kicker:'DATOS HISTÓRICOS · RESULTADOS SIMULADOS',title:'Reproducir el tiempo y comparar planes de lanzaderas',
+      intro:'Elige una ciudad, una fecha y una hora local. Reproduce dos horas de tiempo en el mapa habitual o ejecuta la misma comparación en varias fechas.',
+      close:'Cerrar panel',city:'Ciudad',date:'Fecha local',start:'Hora local de inicio',count:'Lanzaderas extra en B',stop:'Enviar las lanzaderas a',run:'Cargar en A / B',
+      weather:'Lluvia horaria histórica',weatherNote:'Cada total corresponde a la hora que empieza en el momento indicado. El modelo usa intensidad = lluvia ÷ 10 mm, con un máximo del 100 %. Se omiten los días de cambio de hora (23 o 25 horas).',rail:'Registros ferroviarios históricos',railNote:'Solo contexto: un retraso registrado no prueba que la estación modelada cerrara. No cambia el servicio ferroviario de A o B. Usa los controles habituales del escenario para probar un cierre hipotético.',
+      import:'Importar CSV ferroviario local',template:'Descargar plantilla CSV',clearCSV:'Quitar registros importados',
+      batch:'Probar el mismo plan en varias fechas',batchNote:'Misma hora, multitud, ajuste ferroviario y plan de lanzaderas cada día. Solo cambia el tiempo histórico.',
+      filter:'Filtro de fechas',wet:'Lluvia en estas 2 horas',all:'Todas las franjas válidas',runBatch:'Ejecutar prueba',details:'Ver resultados día a día',
+      lastA:'Última lanzadera A',lastB:'Última lanzadera B',gain:'Tiempo ahorrado',action:'Reproducir',one:'Abrir',
+      modelNote:'La lluvia es una estimación histórica, no la medida de un pluviómetro del estadio. Las colas y los trayectos de las lanzaderas son simulados, no observados. La multitud, los vehículos y el servicio vienen del escenario actual (o del escenario inicial para otra ciudad).',
+      noWeather:'No hay una franja meteorológica completa. Elige otra fecha u hora.',loading:'Probando {n} fechas…',finished:'{n} fechas probadas · {skipped} franjas sin datos · {filtered} filtradas',noDays:'Ninguna fecha coincide con esta selección.',
+      wins:'B mejor',ties:'Sin diferencia',losses:'B peor',median:'Tiempo ahorrado típico (mediana)',worst:'Peor tiempo ahorrado',paired:'Días con ambas horas de embarque',incomplete:'Alguna simulación incompleta',
+      rule:'Orden: más pasajeros embarcados, luego último embarque más temprano y luego menor cola máxima. El tiempo ahorrado solo cuenta los días en que ambos planes vacían sus colas.',
+      ready:'{city} cargado · {date} a las {time}. A y B tienen el mismo tiempo; B añade {n} lanzaderas.',noRail:'No hay registros ferroviarios coincidentes. Eso no significa que no hubiera incidencias.',
+      railMatched:'{n} registros ferroviarios en la franja local de dos horas (solo cobertura de la muestra).',uploaded:'{n} registros locales cargados. No se subió nada.',badCSV:'No se pudo leer el CSV. Revisa la plantilla, los identificadores de ciudad y las horas locales.',source:'{provider} · {tz} · {period}',
+      unknown:'—',error:'No se pudo comparar. Revisa la fecha, la hora y el límite de lanzaderas.',context:'Estimaciones de investigación + simulación',
+    },
+    ru:{
+      launch:'Исторические данные',kicker:'ИСТОРИЧЕСКИЕ ДАННЫЕ · РЕЗУЛЬТАТЫ МОДЕЛИ',title:'Повторить погоду и сравнить планы автобусов',
+      intro:'Выберите город, дату и местное время. Воспроизведите двухчасовое окно погоды на обычной карте или проведите то же сравнение по многим датам.',
+      close:'Закрыть панель',city:'Город',date:'Местная дата',start:'Местное время начала',count:'Дополнительные автобусы в B',stop:'Куда отправить автобусы',run:'Загрузить в A / B',
+      weather:'Исторические осадки по часам',weatherNote:'Каждое значение относится к часу, начинающемуся в указанное время. Модель использует интенсивность = осадки ÷ 10 мм, не более 100 %. Даты перевода часов (23 или 25 часов) исключены.',rail:'Исторические записи о поездах',railNote:'Только для контекста: зафиксированная задержка не доказывает закрытие моделируемой станции и не меняет движение поездов в A или B. Чтобы проверить гипотетическое закрытие, используйте обычные настройки сценария.',
+      import:'Импортировать локальный CSV',template:'Скачать шаблон CSV',clearCSV:'Удалить импортированные записи',
+      batch:'Проверить один план на многих датах',batchNote:'Каждый день — то же время, толпа, режим поездов и план автобусов. Меняется только историческая погода.',
+      filter:'Фильтр дат',wet:'Дождь в эти 2 часа',all:'Все полные окна',runBatch:'Запустить проверку',details:'Результаты по дням',
+      lastA:'Последний автобус A',lastB:'Последний автобус B',gain:'Сэкономлено времени',action:'Повтор',one:'Открыть',
+      modelNote:'Осадки — историческая оценка, а не показания дождемера на стадионе. Очереди и поездки автобусов смоделированы, а не наблюдались. Число людей, автобусов и режим движения взяты из текущего сценария (или стартового сценария другого города).',
+      noWeather:'Нет полного окна погоды. Выберите другую дату или время.',loading:'Проверяем дат: {n}…',finished:'Проверено дат: {n} · без данных: {skipped} · отфильтровано: {filtered}',noDays:'Нет дат, подходящих под выбор.',
+      wins:'B лучше',ties:'Без разницы',losses:'B хуже',median:'Типичная экономия (медиана)',worst:'Худшая экономия',paired:'Дни с обоими временами посадки',incomplete:'Хотя бы один прогон не завершён',
+      rule:'Порядок оценки: больше посаженных пассажиров, затем более ранняя последняя посадка, затем меньшая пиковая очередь. Экономия времени учитывает только дни, когда оба плана разобрали очереди.',
+      ready:'Загружено: {city} · {date}, {time}. Погода в A и B одинакова; B добавляет автобусов: {n}.',noRail:'Нет подходящих записей о поездах. Это не значит, что сбоев не было.',
+      railMatched:'Записей о поездах в местном двухчасовом окне: {n} (только из имеющейся выборки).',uploaded:'Загружено локальных записей: {n}. Ничего не отправлено.',badCSV:'Не удалось прочитать CSV. Проверьте шаблон, коды городов и местное время.',source:'{provider} · {tz} · {period}',
+      unknown:'—',error:'Не удалось сравнить. Проверьте дату, время и лимит автобусов.',context:'Исследовательские оценки + моделирование',
+    },
+    ar:{
+      launch:'إعادة محاكاة تاريخية',kicker:'مدخلات تاريخية · نتائج محاكاة',title:'إعادة تشغيل الطقس ومقارنة خطط الحافلات',
+      intro:'اختر مدينة وتاريخاً ووقت بدء محلياً. شغّل نافذة طقس مدتها ساعتان على الخريطة المعتادة، أو أجرِ المقارنة نفسها عبر عدة تواريخ.',
+      close:'إغلاق اللوحة',city:'المدينة',date:'التاريخ المحلي',start:'وقت البدء المحلي',count:'حافلات إضافية في B',stop:'أرسل الحافلات الإضافية إلى',run:'تحميل في A / B',
+      weather:'الأمطار التاريخية كل ساعة',weatherNote:'كل قيمة تخص الساعة التي تبدأ في الوقت المذكور. يستخدم النموذج الشدة = المطر ÷ ١٠ مم بحد أقصى ١٠٠٪. تُستبعد أيام تغيير الساعة (٢٣ أو ٢٥ ساعة).',rail:'سجلات القطارات التاريخية',railNote:'للسياق فقط: التأخير المُبلّغ عنه لا يثبت إغلاق المحطة المُنمذجة، ولا يغيّر خدمة القطارات في A أو B. استخدم عناصر التحكم المعتادة لاختبار إغلاق افتراضي.',
+      import:'استيراد ملف CSV محلي للقطارات',template:'تنزيل قالب CSV',clearCSV:'إزالة السجلات المستوردة',
+      batch:'اختبار الخطة نفسها عبر عدة تواريخ',batchNote:'نفس الوقت والحشد وإعداد القطارات وخطة الحافلات في كل يوم. يتغير الطقس التاريخي فقط.',
+      filter:'تصفية التواريخ',wet:'مطر خلال هاتين الساعتين',all:'كل النوافذ الصالحة',runBatch:'تشغيل الاختبار',details:'عرض النتائج يوماً بيوم',
+      lastA:'آخر حافلة في A',lastB:'آخر حافلة في B',gain:'الوقت الموفَّر',action:'إعادة تشغيل',one:'فتح',
+      modelNote:'المطر تقدير تاريخي وليس قياساً من مقياس أمطار في الملعب. طوابير الحافلات والرحلات محاكاة وليست ملاحظات سابقة. يأتي عدد الأشخاص والمركبات والخدمة من السيناريو الحالي (أو السيناريو الأولي لمدينة أخرى).',
+      noWeather:'لا توجد نافذة طقس كاملة. اختر تاريخاً أو وقتاً آخر.',loading:'جارٍ اختبار {n} تاريخ…',finished:'اختُبر {n} تاريخ · {skipped} نافذة ناقصة · {filtered} مستبعدة بالتصفية',noDays:'لا توجد تواريخ مطابقة لهذا الاختيار.',
+      wins:'B أفضل',ties:'لا فرق',losses:'B أسوأ',median:'الوقت الموفَّر المعتاد (الوسيط)',worst:'أسوأ وقت موفَّر',paired:'أيام فيها وقتا الصعود',incomplete:'إحدى المحاكاتين غير مكتملة',
+      rule:'الترتيب: ركاب أكثر صعدوا، ثم آخر صعود أبكر، ثم ذروة طابور أقل. يُحسب الوقت الموفَّر فقط في الأيام التي تُفرغ فيها الخطتان طوابيرهما.',
+      ready:'تم تحميل {city} · {date} عند {time}. الطقس متطابق في A وB؛ تضيف B عدد {n} حافلات.',noRail:'لا توجد سجلات قطارات مطابقة. هذا لا يعني عدم وجود اضطراب.',
+      railMatched:'{n} سجل قطارات مطابق في نافذة الساعتين المحلية (ضمن العينة المتاحة فقط).',uploaded:'تم تحميل {n} سجل محلي. لم يُرفع أي شيء.',badCSV:'تعذرت قراءة ملف CSV. تحقق من القالب ورموز المدن والأوقات المحلية.',source:'{provider} · {tz} · {period}',
+      unknown:'—',error:'تعذرت المقارنة. تحقق من التاريخ والوقت وحد الحافلات.',context:'تقديرات بحثية + محاكاة',
+    }
   };
   const panel=$('history-panel'), fields=['hist-city','hist-date','hist-time','hist-count','hist-stop','hist-filter'];
   const ui={imports:[],epoch:0,busy:false,shown:null,last:null,upload:null,importEpoch:0};
@@ -13112,6 +13480,7 @@ if(typeof module!=='undefined')module.exports=CityFutureMapData;
 
 const CityFutureVenues=(()=>{
   const venues=typeof module==='undefined'?CityVenues:require('./venues.js');
+  const places=typeof module==='undefined'?CityPlaceNames:require('./place-names.js');
   const maps=typeof module==='undefined'?CityFutureMapData:require('./future-map-data.js');
   const local={
     toronto:{zone:'America/Toronto',rail:'https://www.gotransit.com/en/partner-with-us/software-developers'},
@@ -13138,8 +13507,8 @@ const CityFutureVenues=(()=>{
   }
 
   function displayName(venue,language){
-    if(venue.id==='toronto')return language==='zh'?'BMO 球场':'BMO Field';
-    return (language==='zh'&&venue.siteZh)||venue.siteName;
+    if(venue.id==='toronto')return places.local('BMO Field',language);
+    return places.site(venue,language);
   }
 
   function googleMapsURL(site){
@@ -13235,10 +13604,10 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     title:['Plan an event dispersal','预测活动散场','Planifier la sortie du public','Planificar la salida del público','Планирование выхода зрителей','تخطيط مغادرة الجمهور'],
     back:['Back to simulator','返回模拟器','Retour au simulateur','Volver al simulador','К симулятору','العودة إلى المحاكي'],
     scenario:['Describe the event and conditions','描述活动与条件','Décrire l’événement et les conditions','Describe el evento y las condiciones','Опишите событие и условия','صف الفعالية والظروف'],
-    exampleButton:['Use the BMO Field example','填入 BMO Field 示例','Exemple BMO Field','Ejemplo de BMO Field','Пример BMO Field','مثال BMO Field'],
-    example:['BMO Field concert, 2,000 attendees, heavy snow, TTC subway suspended','BMO 场馆演唱会，2000 名观众，外面下大雪，地铁停运','Concert au BMO Field, 2 000 spectateurs, forte neige, métro fermé','Concierto en BMO Field, 2000 personas, nevada intensa, metro cerrado','Концерт на BMO Field, 2000 человек, сильный снег, метро закрыто','حفل في BMO Field، 2000 شخص، ثلوج كثيفة، المترو مغلق'],
+    exampleButton:['Use the BMO Field example','填入 BMO 球场示例','Exemple BMO Field','Ejemplo de BMO Field','Пример BMO Филд','مثال ملعب BMO'],
+    example:['BMO Field concert, 2,000 attendees, heavy snow, TTC subway suspended','BMO 场馆演唱会，2000 名观众，外面下大雪，地铁停运','Concert au BMO Field, 2 000 spectateurs, forte neige, métro fermé','Concierto en BMO Field, 2000 personas, nevada intensa, metro cerrado','Концерт на BMO Филд, 2000 человек, сильный снег, метро закрыто','حفل في ملعب BMO، 2000 شخص، ثلوج كثيفة، المترو مغلق'],
     parse:['Apply description','应用描述','Appliquer','Aplicar descripción','Применить описание','تطبيق الوصف'],
-    parsed:['Review the filled fields before comparing. The model covers the BMO Field area.','已填入识别到的条件，请在比较前核对。模型覆盖 BMO Field 周边。','Vérifiez les champs remplis. Le modèle couvre les environs du BMO Field.','Revisa los campos completados. El modelo cubre el entorno de BMO Field.','Проверьте заполненные поля. Модель охватывает район BMO Field.','راجع الحقول المعبأة. يغطي النموذج محيط BMO Field.'],
+    parsed:['Review the filled fields before comparing. The model covers the BMO Field area.','已填入识别到的条件，请在比较前核对。模型覆盖 BMO 球场周边。','Vérifiez les champs remplis. Le modèle couvre les environs du BMO Field.','Revisa los campos completados. El modelo cubre el entorno de BMO Field.','Проверьте заполненные поля. Модель охватывает район BMO Филд.','راجع الحقول المعبأة. يغطي النموذج محيط ملعب BMO.'],
     noParse:['Enter attendance, a date (YYYY-MM-DD), a 24-hour time, weather or TTC status.','请输入人数、日期（YYYY-MM-DD）、24 小时时间、天气或 TTC 状态。','Indiquez le public, la date (AAAA-MM-JJ), l’heure, la météo ou l’état du TTC.','Indica aforo, fecha (AAAA-MM-DD), hora de 24 h, clima o estado de TTC.','Укажите число зрителей, дату (ГГГГ-ММ-ДД), время, погоду или состояние TTC.','أدخل عدد الحضور أو التاريخ (YYYY-MM-DD) أو الوقت أو الطقس أو حالة TTC.'],
     calendar:['Official calendar ↗','官方活动日历 ↗','Calendrier officiel ↗','Calendario oficial ↗','Официальный календарь ↗','التقويم الرسمي ↗'],
     chooseEvent:['Pick a calendar date or enter your own','选择官方活动日期或手动输入','Date du calendrier ou saisie manuelle','Fecha del calendario o manual','Дата из календаря или вручную','اختر تاريخًا من التقويم أو أدخله يدويًا'],
@@ -13251,8 +13620,8 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     release:['Exit release (minutes)','观众分批出场时长（分钟）','Écoulement aux portes (min)','Salida por puertas (min)','Выход через ворота (мин)','مدة الخروج من البوابات (دقائق)'],
     gates:['West / BMO / east gates (%)','西 / BMO / 东门（%）','Portes ouest / BMO / est (%)','Puertas oeste / BMO / este (%)','Ворота запад / BMO / восток (%)','بوابات الغرب / BMO / الشرق (%)'],
     gateStress:['Higher-demand gate split (%)','高需求情形的出口分流（%）','Répartition en forte demande (%)','Reparto con mayor demanda (%)','Распределение при высокой нагрузке (%)','توزيع البوابات للطلب الأعلى (%)'],
-    railShare:['Exhibition GO share (%)','乘 Exhibition GO（%）','Part Exhibition GO (%)','Cuota Exhibition GO (%)','Доля Exhibition GO (%)','حصة Exhibition GO (%)'],
-    eastShare:['Toward Union (% of GO)','往 Union 方向（占 GO 乘客 %）','Vers Union (% de GO)','Hacia Union (% de GO)','К Union (% пассажиров GO)','نحو Union (٪ من ركاب GO)'],
+    railShare:['Exhibition GO share (%)','乘展览馆 GO（%）','Part Exhibition GO (%)','Cuota Exhibition GO (%)','Доля Эксибишн GO (%)','حصة إكزيبيشن GO (%)'],
+    eastShare:['Toward Union (% of GO)','往联合车站方向（占 GO 乘客 %）','Vers Union (% de GO)','Hacia Union (% de GO)','К Юнион (% пассажиров GO)','نحو يونيون (٪ من ركاب GO)'],
     ttcShare:['TTC-dependent share (%)','依赖 TTC 的比例（%）','Dépendance au TTC (%)','Dependen de TTC (%)','Доля, зависящая от TTC (%)','نسبة المعتمدين على TTC (%)'],
     shuttleShare:['Shuttle share (%)','乘接驳车（%）','Part navette (%)','Cuota del lanzador (%)','Доля шаттлов (%)','حصة الحافلات المكوكية (%)'],
     carShare:['Drive and park (%)','自驾停车（%）','Venir en voiture (%)','Coche particular (%)','Личный автомобиль (%)','سيارة خاصة (%)'],
@@ -13307,7 +13676,7 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     weatherFallback:['Weather replacement used','已采用替代天气情景','Météo de remplacement utilisée','Se usó una opción meteorológica alternativa','Использован запасной вариант погоды','استُخدم طقس بديل'],
     updating:['Refreshing the timetable','正在更新班表','Horaires en cours de mise à jour','Actualizando horarios','Расписание обновляется','جارٍ تحديث الجدول'],
     mapNote:['Toronto Centreline. The green line is the modeled shuttle route to the district boundary.','底图来自 Toronto Centreline。绿色为模拟接驳车驶离场区的路线。','Fond Toronto Centreline. Vert : trajet de navette jusqu’à la limite du secteur.','Fondo Toronto Centreline. En verde, la ruta hasta el límite del área.','Toronto Centreline. Зелёным показан маршрут до границы района.','الخريطة من Toronto Centreline. الخط الأخضر مسار الحافلة إلى حدود المنطقة.'],
-    mapLabel:['BMO Field, Exhibition GO and the district shuttle route','BMO Field、Exhibition GO 和场区接驳路线','BMO Field, Exhibition GO et trajet de navette','BMO Field, Exhibition GO y ruta de lanzadera','BMO Field, Exhibition GO и маршрут шаттла','BMO Field وExhibition GO ومسار الحافلة'],
+    mapLabel:['BMO Field, Exhibition GO and the district shuttle route','BMO 球场、展览馆 GO 和场区接驳路线','BMO Field, Exhibition GO et trajet de navette','BMO Field, Exhibition GO y ruta de lanzadera','BMO Филд, Эксибишн GO и маршрут шаттла','ملعب BMO وإكزيبيشن GO ومسار الحافلة'],
     googleMaps:['View venue in Google Maps ↗','在 Google 地图查看场馆 ↗','Voir le site dans Google Maps ↗','Ver recinto en Google Maps ↗','Площадка в Google Картах ↗','عرض المكان في خرائط Google ↗'],
     pickup:['Shuttle pickup','接驳上车点','Arrêt navette','Parada lanzadera','Посадка на шаттл','موقف الحافلات'],
     sources:['Data used','数据来源与覆盖','Données utilisées','Datos utilizados','Использованные данные','البيانات المستخدمة'],
@@ -13356,7 +13725,7 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     ok:['Loaded','已载入','Chargé','Cargado','Загружено','تم التحميل'],
     static:['Live sources require the CityBranch server. Showing estimates from the bundled municipal data and available inputs.','实时数据需通过 CityBranch 服务加载。当前使用随应用附带的市府资料及已输入的假设。','Les sources en direct nécessitent le serveur CityBranch. Estimations à partir des données municipales intégrées.','Las fuentes en vivo requieren el servidor CityBranch. Se usan datos municipales incluidos y supuestos.','Для актуальных источников нужен сервер CityBranch. Используются встроенные данные и оценки.','تتطلب المصادر المباشرة خادم CityBranch. تُستخدم بيانات البلدية المضمنة والافتراضات.'],
     noTrains:['No scheduled trains with boarding in this window.','此时段没有可上车的计划班次。','Aucun départ avec embarquement sur cette plage.','No hay trenes con embarque en este intervalo.','В это время нет поездов с посадкой.','لا توجد قطارات مجدولة تسمح بالصعود خلال الفترة.'],
-    east:['Toward Union','往 Union','Vers Union','Hacia Union','К Union','نحو Union'],
+    east:['Toward Union','开往联合车站','Vers Union','Hacia Union','К Юнион','نحو يونيون'],
     west:['Westbound','往西','Vers l’ouest','Hacia el oeste','На запад','غربًا'],
     noRestrictions:['No overlapping records in the current municipal feed. Future restrictions can change.','当前市府馈送无重叠记录。未来封路仍可能变动。','Aucun relevé correspondant. Les restrictions peuvent changer.','No hay registros coincidentes. Las restricciones pueden cambiar.','Нет совпадающих записей. Ограничения могут измениться.','لا توجد سجلات متداخلة. قد تتغير القيود.'],
     closure:['Closure','封路','Fermeture','Cierre','Перекрытие','إغلاق'],
@@ -13368,6 +13737,7 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     pedestrians:['pedestrians','位行人','piétons','peatones','пешеходов','مشاة'],
   };
   const localWords={
+    parsed:['Review the filled fields before comparing. The model covers the area around the selected venue.','已填入识别到的条件，请在比较前核对。模型覆盖所选场馆周边。','Vérifiez les champs remplis avant de comparer. Le modèle couvre les environs du site choisi.','Revisa los campos completados antes de comparar. El modelo cubre los alrededores del recinto elegido.','Проверьте заполненные поля перед сравнением. Модель охватывает район выбранной площадки.','راجع الحقول المعبأة قبل المقارنة. يغطي النموذج محيط المكان المختار.'],
     exampleButton:['Use venue example','填入场馆示例','Exemple du site','Ejemplo del recinto','Пример площадки','مثال المكان'],
     forecast:['Hourly forecast','逐小时天气预报','Prévision horaire','Pronóstico por hora','Почасовой прогноз','التوقع الساعي'],
     date:['Local event date','活动当地日期','Date locale','Fecha local','Местная дата','تاريخ الفعالية المحلي'],
@@ -13455,7 +13825,7 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     }
     const venueName=CityFutureVenues.displayName(site.venue,locale());
     $id('future-venue-heading').textContent=venueName+' · '+CityVenues.name(cityId,locale());
-    $id('future-rail-title').textContent=locale()==='zh'?(site.venue.railZh||site.venue.railName):site.venue.railName;
+    $id('future-rail-title').textContent=CityPlaceNames.rail(site.venue,locale());
     $id('future-rail-link').href=site.rail;
     $id('future-rail-link').textContent=isToronto()?'Metrolinx GTFS · Access and Use Agreement':t('operatorSource');
     $id('future-road-panel').hidden=!isToronto()&&cityId!=='london';
@@ -13652,12 +14022,12 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     $id('future-snapshot').textContent=isToronto()?'Toronto Centreline · '+CityTorontoStreets.collected:
       'OpenStreetMap · '+site.streets.collected;
     $id('future-local-coverage').textContent=t(cityId==='london'?'londonSourceNote':cityId==='newyork'?'nyCoverage':'localSourceNote');
-    const trains=(rail.departures||[]).map(train=>departureClock(data.date,train.minute)+' · '+t(train.direction)+' · '+(train.headsign||$id('future-rail-title').textContent));
+    const trains=(rail.departures||[]).map(train=>departureClock(data.date,train.minute)+' · '+t(train.direction)+' · '+(train.headsign?CityPlaceNames.local(train.headsign,locale()):$id('future-rail-title').textContent));
     if(rail.kind==='regular')trains.unshift(t('regularNote'));
     if(rail.sourceStatus==='updating')trains.unshift(t('updating'));
     if(rail.kind==='headway')trains.unshift(t('headwayDataNote'));
     if(rail.live?.length)trains.unshift(t('liveArrivals')+' · '+rail.live.map(train=>
-      departureClock(data.date,train.minute)+' '+train.headsign).join(' / '));
+      departureClock(data.date,train.minute)+' '+CityPlaceNames.local(train.headsign,locale())).join(' / '));
     if(rail.kind==='live')trains.unshift(t('liveNote'));
     list('future-trains',trains.length?trains:rail.status==='ok'?[t('noTrains')]:[]);
     const report=(roads.items||[]).map(item=>[

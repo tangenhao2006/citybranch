@@ -121,6 +121,8 @@ const CityEngine = (() => {
         }
       }
     }
+    // Attendance is shared by both branches; say so instead of a generic error.
+    if (!matched && kind === 'intervention' && people) throw new InputError('sameOrigin');
     if (!matched && !(kind === 'scenario' && /散场|音乐节|演唱会|festival|concert/.test(text))) {
       throw new InputError(kind === 'scenario' ? 'badScenario' : 'badIntervention');
     }
