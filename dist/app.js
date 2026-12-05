@@ -601,7 +601,7 @@ function incidentRouteName(incident){
   if(incident.type==='exit') return incidentTargetName(incident);
   const edge=CityIncident.roadEdge(venue,incident.target);
   return edge?.name?.startsWith('Modeled') ? msg('incidentLocalLink',{stop:incidentTargetName(incident)}) :
-    edge?.name || incidentTargetName(incident);
+    (edge?.name ? CityPlaceNames.local(edge.name,language) : incidentTargetName(incident));
 }
 function renderIncidentPanel(){
   const type=$('incident-kind').value;
@@ -1512,7 +1512,7 @@ function parseBranch(){
 }
 function previewBranch(){
   const result=parseBranch();
-  const error=result.error || (/[p{L}p{N}]/u.test(result.rest??'')?'branchSyntax':null);
+  const error=result.error || (/[\p{L}\p{N}]/u.test(result.rest??'')?'branchSyntax':null);
   branchPlan=error?null:result;
   branchMessage=error;
   renderBranch();

@@ -192,8 +192,10 @@ const CityNatural=(()=>{
   const addEn=new RegExp('^(add|send|increase(?:\\s+by)?|deploy|dispatch|remove|reduce(?:\\s+by)?)\\s+('+enNumber+')\\s+(?:(?:more|extra|additional)\\s+)?'+tokensEnBus+'(?:\\s+(?:to|at|for|from|toward)\\s+('+enStop+'))?$','iu');
   const moveEn=new RegExp('^(?:move|assign|reassign)\\s+('+enNumber+')\\s+(?:'+tokensEnBus+'|of\\s+(?:them|those))\\s+(?:to|at|toward)\\s+'+enStop+'$','iu');
   const capText=new RegExp('^(?:(?:(?:把)?(?:每(?:辆|輛)(?:接驳车|接駁車|车|車)?|接驳车|接駁車|单车|單車)(?:的)?(?:容量|座位数|座位數)?|容量|座位数|座位數)\\s*(?:改为|改成|调到|調到|设成|設成|设为|設為|调整为|調整為|是)?\\s*|(?:每(?:辆|輛)(?:车|車)?)\\s*)?('+zhNumber+')\\s*(?:个|個)?\\s*(?:座位|座)(?:每(?:辆|輛)(?:车|車)?)?$','u');
+  // 换成40座的车 / 改成40座 / 座位改为40: the same request as "switch to 40 seats".
+  const capVerbZh=new RegExp('^(?:(?:把)?(?:车|車|接驳车|接駁車|车辆|車輛)?(?:都|全部|统一|統一)?\\s*(?:换成|換成|换为|換為|改成|改为|改為|换用|換用|改用|调成|調成|变成|變成|用)\\s*('+zhNumber+')\\s*(?:个|個)?\\s*(?:座位|座)(?:的)?(?:接驳车|接駁車|大巴|巴士|车型|車型|车|車)?|(?:座位|座位数|座位數|容量)\\s*(?:改为|改成|改為|调到|調到|设成|設成|设为|設為|调整为|調整為|变成|變成|换成|換成)\\s*('+zhNumber+')\\s*(?:个|個)?\\s*(?:座位|座)?)$','u');
   const capEn=new RegExp('^(?:(?:switch|change|set|increase|reduce)(?:\\s+(?:(?:the\\s+)?(?:shuttle\\s+)?capacity|to))?\\s+(?:to\\s+)?)?('+enNumber+')\\s+seats?(?:\\s+(?:per|on\\s+each)\\s+(?:bus|shuttle))?$','iu');
-  const cnPeople=new RegExp('^(?:(?:共有|总共|總共|将有|將有|有|设为|設為|人数为|人數為|人数改为|人數改為)\\s*)?'+zhNumber+'\\s*(?:名\\s*)?(?:人|观众|觀眾|游客|遊客|乘客)(?:\\s*(?:要|正|需要|将|將|准备|準備|等候|需|等|来|來|到|陆续|陸續|同时|同時|散场|散場|出场|出場|离|離|进|進|已|等着).*)?$','u');
+  const cnPeople=new RegExp('^(?:(?:共有|总共|總共|将有|將有|有|设为|設為|人数为|人數為|(?:把)?(?:人数|人數)(?:改成|改為|改为|调到|調到|调整为|調整為|变成|變成|设为|設為))\\s*)?'+zhNumber+'\\s*(?:名\\s*)?(?:人|观众|觀眾|游客|遊客|乘客)(?:\\s*(?:要|正|需要|将|將|准备|準備|等候|需|等|来|來|到|陆续|陸續|同时|同時|散场|散場|出场|出場|离|離|进|進|已|等着).*)?$','u');
   const enPeople=new RegExp('^(?:there\\s+(?:are|will\\s+be)\\s+|expect\\s+)?'+enNumber+'\\s+(?:people|attendees|visitors)(?:\\s+(?:need|are|will|arrive|leave|wait|left|depart).*)?$','iu');
   const cnCanonicalStop=s=>s?.replace(/東門/g,'东门').replace(/中心/g,'中央');
   const countCanonical=q=>String(number(q));
@@ -210,6 +212,8 @@ const CityNatural=(()=>{
     if(cnCount.test(s)||moveZh.test(s)||cnPeople.test(s))return part;
     const cnCap=s.match(capText);
     if(cnCap)return /^每辆车\\d*座/u.test(s)||/^[0-9]+座$/u.test(s)?part:String(number(cnCap[1]))+'座';
+    const cnCapVerb=s.match(capVerbZh);
+    if(cnCapVerb)return String(number(cnCapVerb[1]??cnCapVerb[2]))+'座';
     const en=s.match(addEn);
     if(en){
       if(/^(?:add|send|remove)$/i.test(en[1])&&!/\bshuttles?\b/iu.test(s))return part;

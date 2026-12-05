@@ -2,6 +2,7 @@
 
 const CityAdvisor=(()=>{
   const engine=typeof module==='undefined'?CityEngine:require('./engine.js');
+  const phrases=typeof module==='undefined'?CityPhraseInput:require('./phrase-input.js');
   const cap=6;
   const zh=new Map(Object.entries({零:0,〇:0,一:1,两:2,兩:2,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10}));
   const words={
@@ -132,9 +133,11 @@ const CityAdvisor=(()=>{
     for(const raw of clauses){
       const clause=clean(raw);
       if(!clause) continue;
-      const rule=ruleFor(clause,lang);
+      // French, Spanish, Russian and Arabic clauses are read through their English form.
+      const english=['fr','es','ru','ar'].includes(lang)?phrases.advisorClause(clause):null;
+      const rule=ruleFor(clause,lang)??(english&&ruleFor(english,'en'));
       if(rule){rules.push(rule);continue;}
-      const next=goal(clause,lang);
+      const next=goal(clause,lang)??(english&&goal(english,'en'));
       if(!next||(objective&&objective!==next)) throw bad('advisorMixed');
       objective=next;
     }

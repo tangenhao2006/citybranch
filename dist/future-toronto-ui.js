@@ -170,6 +170,7 @@
     pedestrians:['pedestrians','位行人','piétons','peatones','пешеходов','مشاة'],
   };
   const localWords={
+    parsed:['Review the filled fields before comparing. The model covers the area around the selected venue.','已填入识别到的条件，请在比较前核对。模型覆盖所选场馆周边。','Vérifiez les champs remplis avant de comparer. Le modèle couvre les environs du site choisi.','Revisa los campos completados antes de comparar. El modelo cubre los alrededores del recinto elegido.','Проверьте заполненные поля перед сравнением. Модель охватывает район выбранной площадки.','راجع الحقول المعبأة قبل المقارنة. يغطي النموذج محيط المكان المختار.'],
     exampleButton:['Use venue example','填入场馆示例','Exemple du site','Ejemplo del recinto','Пример площадки','مثال المكان'],
     forecast:['Hourly forecast','逐小时天气预报','Prévision horaire','Pronóstico por hora','Почасовой прогноз','التوقع الساعي'],
     date:['Local event date','活动当地日期','Date locale','Fecha local','Местная дата','تاريخ الفعالية المحلي'],
@@ -454,12 +455,12 @@
     $id('future-snapshot').textContent=isToronto()?'Toronto Centreline · '+CityTorontoStreets.collected:
       'OpenStreetMap · '+site.streets.collected;
     $id('future-local-coverage').textContent=t(cityId==='london'?'londonSourceNote':cityId==='newyork'?'nyCoverage':'localSourceNote');
-    const trains=(rail.departures||[]).map(train=>departureClock(data.date,train.minute)+' · '+t(train.direction)+' · '+(train.headsign||$id('future-rail-title').textContent));
+    const trains=(rail.departures||[]).map(train=>departureClock(data.date,train.minute)+' · '+t(train.direction)+' · '+(train.headsign?CityPlaceNames.local(train.headsign,locale()):$id('future-rail-title').textContent));
     if(rail.kind==='regular')trains.unshift(t('regularNote'));
     if(rail.sourceStatus==='updating')trains.unshift(t('updating'));
     if(rail.kind==='headway')trains.unshift(t('headwayDataNote'));
     if(rail.live?.length)trains.unshift(t('liveArrivals')+' · '+rail.live.map(train=>
-      departureClock(data.date,train.minute)+' '+train.headsign).join(' / '));
+      departureClock(data.date,train.minute)+' '+CityPlaceNames.local(train.headsign,locale())).join(' / '));
     if(rail.kind==='live')trains.unshift(t('liveNote'));
     list('future-trains',trains.length?trains:rail.status==='ok'?[t('noTrains')]:[]);
     const report=(roads.items||[]).map(item=>[
