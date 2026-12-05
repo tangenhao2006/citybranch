@@ -169,9 +169,29 @@ Open **Future events** and pick one of the nine modeled venue cities. The A/B/C 
 | Beijing · National Stadium | [Olympic Sports Center operator reference](https://www.bjsubway.com/station/xltcx/line8/2013-12-27/371.html?sk=1). Individual future departures are unavailable |
 | Shanghai · Shanghai Stadium | [Shanghai Metro operator reference](https://service.shmetro.com/). Individual future departures at Shanghai Indoor Stadium are unavailable |
 
-The event clock uses scheduled departures only within the feed's published dates, and identifies weekly timetables and headway scenarios when exact date-specific departures are unavailable. An optional **fallback train interval** creates an explicitly assumed schedule when no timetable is available. With the interval set to zero, unserved rail passengers remain in the modeled area. For cities outside Toronto the venue road layouts, road exit travel times and train spare capacity are scenario assumptions. Toronto and New York automatically estimate ride-hail waits and rates. Other cities expose local ride-hail inputs as assumptions. The local Python server is required for online weather, rail data and road reports.
+The event clock uses scheduled departures only within the feed's published dates, and identifies weekly timetables and headway scenarios when exact date-specific departures are unavailable. An optional **fallback train interval** creates an explicitly assumed schedule when no timetable is available. With the interval set to zero, unserved rail passengers remain in the modeled area. Outside Toronto, road exit travel times and train spare capacity remain scenario assumptions. Toronto and New York automatically estimate ride-hail waits and rates. Other cities expose local ride-hail inputs as assumptions. The local Python server is required for online weather, rail data and road reports.
 
 New York ride-hail estimates use [NYC TLC high-volume trip data](https://data.cityofnewyork.us/d/nt46-nv3c) for pickup Zone 93 in June and July 2025 and compare date-and-time matched reference windows with [Citi Field home games](https://www.mlb.com/mets/schedule/2025-06). Game egress is approximated as three hours after the scheduled start. The historical sample is from summer and the modeled rates use zone-level changes in completed trips. Regenerate the bundled NYC snapshot with `python3 scripts/build_nyc_ride_history.py`.
+
+### Venue maps
+
+Toronto uses Toronto Centreline. The eight other future-event maps ship with local OpenStreetMap extracts, including roads, paths, tracks and mapped footprints around the venue. The green line shows a modeled pickup and outbound shuttle path derived from connected roads and mapped one-way directions. The path is a fixed, illustrative overlay outside Toronto. It omits turn restrictions, live closures and event traffic. The same map and route are drawn during A/B/C playback, including in the offline HTML. **View venue in Google Maps** opens the selected venue in a separate app or tab via [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started).
+
+The bundled [map extracts](dist/future-map-data.js) credit [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). For a refresh, download the following small bounding boxes from the [OpenStreetMap Map API](https://wiki.openstreetmap.org/wiki/API_v0.6#Retrieving_map_data_by_bounding_box). Save each response as `<name>.osm`. The coordinates run west, south, east, north.
+
+| File name | Bounding box |
+| --- | --- |
+| `beijing` | `116.372,39.978,116.410,40.000` |
+| `shanghai` | `121.416,31.171,121.453,31.194` |
+| `newyork` | `-73.860,40.746,-73.831,40.766` |
+| `tokyo` | `139.702,35.672,139.725,35.685` |
+| `paris` | `2.345,48.919,2.374,48.935` |
+| `london` | `-0.300,51.547,-0.259,51.572` |
+| `hongkong-west` | `114.181,22.317,114.191,22.332` |
+| `hongkong-east` | `114.190,22.317,114.201,22.332` |
+| `losangeles` | `-118.297,34.008,-118.273,34.023` |
+
+Run `python3 scripts/build_future_maps.py --raw-dir /path/to/extracts --collected YYYY-MM-DD` and `python3 scripts/build_offline.py` to refresh the web and offline assets.
 
 ### Toronto reference scenario
 

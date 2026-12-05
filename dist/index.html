@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=future-cities-1">
+<link rel="stylesheet" href="./style.css?v=future-maps-1">
 <script defer src="./venue.js?v=20261203-15"></script>
 <script defer src="./venues.js?v=homepage-1"></script>
 <script defer src="./rain.js?v=20261203-15"></script>
@@ -40,8 +40,9 @@
 <script defer src="./future-ride-history.js?v=future-cities-1"></script>
 <script defer src="./future-toronto.js?v=future-cities-1"></script>
 <script defer src="./future-replay.js?v=future-cities-1"></script>
-<script defer src="./future-venues.js?v=future-cities-1"></script>
-<script defer src="./future-toronto-ui.js?v=future-cities-1"></script>
+<script defer src="./future-map-data.js?v=future-maps-1"></script>
+<script defer src="./future-venues.js?v=future-maps-1"></script>
+<script defer src="./future-toronto-ui.js?v=future-maps-1"></script>
 </head>
 <body>
 <header class="top">
@@ -470,7 +471,13 @@
             <canvas id="future-map" width="840" height="510" role="img" aria-label="BMO Field, Exhibition GO and the shuttle route"></canvas>
             <canvas id="future-map-motion" width="840" height="510" aria-hidden="true" hidden></canvas>
           </div>
-          <figcaption data-future="mapNote"></figcaption>
+          <figcaption>
+            <span data-future="mapNote"></span>
+            <span class="future-map-links">
+              <a id="future-map-osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" dir="ltr" hidden>© OpenStreetMap contributors</a>
+              <a id="future-map-external" target="_blank" rel="noopener" data-future="googleMaps"></a>
+            </span>
+          </figcaption>
         </figure>
       </div>
       <section id="future-results" hidden aria-labelledby="future-results-title">

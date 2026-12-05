@@ -1,6 +1,8 @@
 'use strict';
 
 const CityFutureVenues=(()=>{
+  const venues=typeof module==='undefined'?CityVenues:require('./venues.js');
+  const maps=typeof module==='undefined'?CityFutureMapData:require('./future-map-data.js');
   const local={
     toronto:{zone:'America/Toronto',rail:'https://www.gotransit.com/en/partner-with-us/software-developers'},
     beijing:{zone:'Asia/Shanghai',rail:'https://www.bjsubway.com/station/xltcx/line8/2013-12-27/371.html?sk=1'},
@@ -14,22 +16,29 @@ const CityFutureVenues=(()=>{
   };
 
   function layout(id){
-    const venue=CityVenues.all[id];
+    const venue=venues.all[id];
     if(id==='toronto')return {...local[id],venue,project:CityFutureReplay.project,
-      railPoint:CityFutureStreets.go,pickup:CityFutureStreets.pickup,field:CityFutureStreets.field};
-    const points=Object.values(venue.nodes);
-    const minX=Math.min(...points.map(p=>p[0]))-55, maxX=Math.max(...points.map(p=>p[0]))+155;
-    const minY=Math.min(...points.map(p=>p[1]))-65, maxY=Math.max(...points.map(p=>p[1]))+65;
-    const project=([x,y])=>[(x-minX)*840/(maxX-minX),(y-minY)*510/(maxY-minY)];
-    return {...local[id],venue,project,railPoint:venue.nodes[venue.rail],
-      pickup:venue.stopPoints[0],field:venue.stage,
-      roads:venue.roads.map(road=>road.nodes.map(node=>venue.nodes[node]))};
+      railPoint:CityFutureStreets.go,pickup:CityFutureStreets.pickup,field:CityFutureStreets.field,
+      location:[...CityFutureStreets.field].reverse()};
+    const streets=maps[id];
+    const scale=840/streets.width;
+    const project=([x,y])=>[x*scale,y*scale];
+    return {...local[id],venue,streets,project,railPoint:streets.rail,
+      pickup:streets.outgoing[0],field:streets.field,location:streets.location};
+  }
+
+  function displayName(venue,language){
+    if(venue.id==='toronto')return language==='zh'?'BMO 球场':'BMO Field';
+    return (language==='zh'&&venue.siteZh)||venue.siteName;
+  }
+
+  function googleMapsURL(site){
+    return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(site.location.join(','));
   }
 
   function roadRoute(id,roads,minutes){
     if(id==='toronto')return CityFutureStreets.plan(CityTorontoStreets,roads);
-    const circuit=CityVenues.all[id].shuttles[0].points;
-    return {status:'modeled',outbound:minutes,return:minutes,outgoing:circuit.slice(0,Math.ceil(circuit.length/2))};
+    return {status:'modeled',outbound:minutes,return:minutes,outgoing:maps[id].outgoing};
   }
 
   function seasonalRain(id,date,start,horizon,data=CityWeatherData){
@@ -66,6 +75,6 @@ const CityFutureVenues=(()=>{
     return {status:'assumed',departures};
   }
 
-  return {local,layout,roadRoute,seasonalRain,assumedRail};
+  return {local,layout,roadRoute,displayName,googleMapsURL,seasonalRain,assumedRail};
 })();
 if(typeof module!=='undefined')module.exports=CityFutureVenues;

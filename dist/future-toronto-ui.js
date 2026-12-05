@@ -9,7 +9,7 @@
     londonSourceNote:['TfL road reports are for reference. The modeled route and ride-hail rates are assumptions.','TfL 道路通告供参考。模拟道路路线和网约车参数仍为假设。','Signalements TfL à titre indicatif. Trajet et VTC estimés.','Avisos TfL de referencia. Recorrido y viajes por app supuestos.','Сообщения TfL для справки. Маршрут и такси оценочные.','بلاغات TfL للمرجع. المسار وخدمة السيارات افتراضيان.'],
     noTflRestrictions:['No overlapping TfL reports near the venue in the current feed.','当前 TfL 馈送未列出与该时段重叠的场馆附近通告。','Aucun signalement TfL correspondant près du site.','Sin avisos TfL coincidentes cerca del recinto.','Рядом с площадкой нет совпадающих сообщений TfL.','لا بلاغات TfL متطابقة قرب المكان.'],
     nyRideMethod:['NYC TLC Zone 93 completed trips, June–July 2025, and Citi Field home games. Uses comparable hours and the extra pickups on game days. Summer observations are an approximation for other seasons.','使用 NYC TLC 第 93 区 2025 年 6–7 月完单和 Citi Field 主场赛程，按可比时段及比赛日接客增量估算。非夏季把这组数据作为近似。','Courses TLC zone 93, juin–juillet 2025, et matchs à Citi Field. Heures comparables et surplus les jours de match. Approximation hors été.','Viajes TLC de la zona 93, junio–julio de 2025, y partidos en Citi Field. Horas comparables y recogidas adicionales. Aproximación fuera de verano.','Поездки TLC в зоне 93 за июнь–июль 2025 и матчи Citi Field. Сравниваются часы и прирост поездок. Для других сезонов это приближение.','رحلات الدائرة 93 في يونيو ويوليو 2025 ومباريات سيتي فيلد. تُستخدم الساعات المتشابهة والرحلات الإضافية. تقدير لبقية الفصول.'],
-    nyCoverage:['Venue street layout and parking remain modeled. Local road restrictions are unavailable.','场馆道路与停车放行仍为模拟假设，未接入当地封路资料。','Voirie et parking modélisés. Pas de restrictions locales.','Calles y aparcamiento simulados. Sin cierres locales.','Улицы и парковка смоделированы. Перекрытия недоступны.','الطرق والمواقف محاكاة. الإغلاقات المحلية غير متاحة.'],
+    nyCoverage:['Parking release is modeled. Local road restrictions are unavailable.','停车放行为模拟假设，未接入当地封路资料。','Sortie du parking modélisée. Restrictions locales indisponibles.','Salida de aparcamiento simulada. Cierres locales no disponibles.','Выезд с парковки смоделирован. Данные о перекрытиях недоступны.','مغادرة المواقف محاكاة. الإغلاقات المحلية غير متاحة.'],
     nyRideAutomatic:['Ride-hail values use NYC TLC history. Mode shares are editable event assumptions.','网约车等待和接客量使用纽约 TLC 历史数据估算。出行比例可调整。','Les paramètres VTC proviennent de l’historique TLC. Les parts modales sont réglables.','Los parámetros por app usan el historial de TLC. Las cuotas son ajustables.','Используются данные TLC. Доли видов транспорта можно менять.','تُستخدم بيانات TLC التاريخية لخدمة السيارات. نسب وسائل النقل قابلة للتعديل.'],
     cityField:['City','城市','Ville','Ciudad','Город','المدينة'],
     venueInfo:['Venue and access ↗','场馆与交通 ↗','Site et accès ↗','Recinto y acceso ↗','Арена и доступ ↗','المكان والوصول ↗'],
@@ -23,7 +23,6 @@
     localRideRate:['Assumed ride-hail pickups (cars/min)','假设网约车接客（辆／分钟）','Prises en charge VTC supposées (véh./min)','Recogidas supuestas (coches/min)','Посадки в такси (допущение, машин/мин)','ركوب سيارات التطبيقات المفترض (مركبة/دقيقة)'],
     history:['2024 seasonal rainfall','2024 同季历史降雨','Pluie saisonnière 2024','Lluvia estacional de 2024','Сезонные осадки 2024','أمطار الموسم لعام 2024'],
     historyNote:['Historical 2024 rainfall, same month and hours. Cases use the median and a wetter sample rank.','使用 2024 年同月同时段历史降雨。两种情形分别参考中位和偏湿样本。','Pluie de 2024, même mois et mêmes heures. Cas médian et humide.','Lluvia de 2024, mismo mes y horas. Caso mediano y húmedo.','Осадки 2024 года в тот же месяц и часы. Медианный и более дождливый случаи.','أمطار 2024 للشهر والساعات نفسها. حالة وسطية وأخرى أكثر مطرًا.'],
-    schematic:['Modeled venue routes and egress points.','场馆周边道路和接驳点为模拟布置。','Routes et sorties modélisées.','Rutas y salidas simuladas.','Модельные маршруты и выезды.','طرق ومخارج محاكاة.'],
     localSourceNote:['Road closures and venue ride-hail records are unavailable in this profile.','当前方案缺少当地封路及场馆网约车历史记录。','Restrictions routières et relevés VTC du site indisponibles.','Cierres y registros de viajes por app no disponibles.','Перекрытия и история такси для площадки недоступны.','قيود الطرق وسجلات سيارات التطبيقات غير متاحة.'],
     headwaySource:['Published service intervals','运营方公布的班距','Intervalles publiés','Intervalos publicados','Опубликованные интервалы','الفواصل المنشورة'],
     headwayDataNote:['Simulated departures use the operator’s service hours and headways. Exact future times are unknown.','模拟发车以港铁运营时段和班距为依据，具体时点为推算。','Départs simulés à partir des heures et intervalles de l’opérateur.','Salidas simuladas a partir de horarios e intervalos del operador.','Отправления смоделированы по часам работы и интервалам.','انطلاقات محاكاة وفق ساعات الخدمة والفواصل.'],
@@ -110,6 +109,7 @@
     missingForecast:['Choose a weather scenario for any plan without hourly forecast coverage.','至少一个方案缺少逐小时预报，请为该方案选择天气情景。','Choisissez une météo pour les plans sans prévision horaire.','Elige un escenario para los planes sin pronóstico por hora.','Выберите погоду для планов без почасового прогноза.','اختر حالة طقس للخطط بلا توقع ساعي.'],
     mapNote:['Toronto Centreline. The green line is the modeled shuttle route to the district boundary.','底图来自 Toronto Centreline。绿色为模拟接驳车驶离场区的路线。','Fond Toronto Centreline. Vert : trajet de navette jusqu’à la limite du secteur.','Fondo Toronto Centreline. En verde, la ruta hasta el límite del área.','Toronto Centreline. Зелёным показан маршрут до границы района.','الخريطة من Toronto Centreline. الخط الأخضر مسار الحافلة إلى حدود المنطقة.'],
     mapLabel:['BMO Field, Exhibition GO and the district shuttle route','BMO Field、Exhibition GO 和场区接驳路线','BMO Field, Exhibition GO et trajet de navette','BMO Field, Exhibition GO y ruta de lanzadera','BMO Field, Exhibition GO и маршрут шаттла','BMO Field وExhibition GO ومسار الحافلة'],
+    googleMaps:['View venue in Google Maps ↗','在 Google 地图查看场馆 ↗','Voir le site dans Google Maps ↗','Ver recinto en Google Maps ↗','Площадка в Google Картах ↗','عرض المكان في خرائط Google ↗'],
     pickup:['Shuttle pickup','接驳上车点','Arrêt navette','Parada lanzadera','Посадка на шаттл','موقف الحافلات'],
     sources:['Data used','数据来源与覆盖','Données utilisées','Datos utilizados','Использованные данные','البيانات المستخدمة'],
     counts:['Historical street measurements','历史车速、车流与行人计数','Mesures routières historiques','Mediciones viales históricas','Исторические дорожные измерения','قياسات المرور التاريخية'],
@@ -189,7 +189,8 @@
     noReplayEvent:['No train departures or vehicle exits this minute.','此刻没有列车发车或车辆驶离。','Aucun départ ou véhicule à cette minute.','Sin salidas de tren o vehículos en este minuto.','Нет отправлений или выездов в эту минуту.','لا مغادرة قطارات أو مركبات في هذه الدقيقة.'],
     replayPartial:['Only part of the rail window has departures data.','此时段只有部分轨道班次资料。','Horaires ferroviaires partiels.','Horarios ferroviarios parciales.','Доступна часть расписания.','تغطية جزئية لجدول القطار.'],
     replayNoGO:['Rail timetable unavailable. Unserved riders remain in the model.','缺少班表，未获服务的轨道乘客保留在模拟中。','Horaires indisponibles. Les passagers restent dans le modèle.','Horarios no disponibles. Los viajeros siguen en el modelo.','Расписание недоступно. Пассажиры остаются в модели.','الجدول غير متاح. الركاب باقون في المحاكاة.'],
-    mapNote:['Modeled street layout. Green shows the shuttle path to the district exit.','场馆周边地图为示意。绿色线是接驳车到场区出口的模拟路线。','Carte modélisée. En vert, le trajet des navettes.','Mapa simulado. En verde, el trayecto de lanzadera.','Модельная карта. Зелёным показан маршрут шаттла.','خريطة افتراضية. الأخضر يوضح مسار الحافلة.'],
+    gates:['West / venue / east gates (%)','西 / 场馆 / 东门（%）','Portes ouest / site / est (%)','Puertas oeste / recinto / este (%)','Ворота запад / арена / восток (%)','بوابات الغرب / المكان / الشرق (%)'],
+    mapNote:['Green shows a modeled pickup and shuttle path on mapped roads.','绿色标出模拟上车点，以及沿实际道路规划的接驳路线。','En vert, arrêt et trajet de navette simulés sur les routes cartographiées.','En verde, parada y ruta simuladas sobre vías cartografiadas.','Зелёным отмечены расчётные остановка и маршрут по дорогам.','الأخضر يبيّن نقطة صعود ومسارًا تقديريين على الطرق المرسومة.'],
     mapLabel:['Venue, rail station and shuttle route','场馆、轨道站和模拟接驳路线','Site, gare et trajet des navettes','Recinto, estación y recorrido de lanzadera','Площадка, станция и маршрут шаттла','المكان والمحطة ومسار الحافلة'],
     rideAutomatic:['Ride-hail values are assumptions for this city. Set local rates in venue estimates.','此城的网约车参数为假设，可在场馆假设里调整。','Les paramètres VTC sont des hypothèses locales réglables.','Los parámetros por app son supuestos locales ajustables.','Параметры такси — настраиваемые допущения.','قيم سيارات التطبيقات افتراضات محلية قابلة للتعديل.'],
     modeNote:['Road modes share a modeled exit. Transit waiting and road capacity are assumptions.','道路交通共用模拟出口。候车时间和道路容量仍包含假设。','Sortie routière partagée. Attente et capacité sont estimées.','Salida vial compartida. La espera y la capacidad son supuestas.','Общий выезд. Ожидание и пропускная способность оценочные.','مخرج مشترك. الانتظار وسعة الطريق افتراضيان.'],
@@ -253,7 +254,7 @@
         translatedOptions($id('future-station-'+letter),['same','on','off'],'same');
       }
     }
-    const venueName=locale()==='zh'?site.venue.siteZh:site.venue.siteName;
+    const venueName=CityFutureVenues.displayName(site.venue,locale());
     $id('future-venue-heading').textContent=venueName+' · '+CityVenues.name(cityId,locale());
     $id('future-rail-title').textContent=locale()==='zh'?(site.venue.railZh||site.venue.railName):site.venue.railName;
     $id('future-rail-link').href=site.rail;
@@ -280,6 +281,8 @@
     $id('future-parse-status').textContent=t(parseKey);
     setStatus(statusKey);
     $id('future-map').setAttribute('aria-label',t('mapLabel'));
+    $id('future-map-osm').hidden=isToronto();
+    $id('future-map-external').href=CityFutureVenues.googleMapsURL(site);
     drawMap();
     showSources();
     if(current)showResults();
@@ -443,7 +446,8 @@
     span('future-rail-state',rail,rail.first?rail.first+' – '+rail.last:'');
     span('future-roads-state',roads);
     span('future-weather-state',weather,weather.issued?stamp(weather.issued):'');
-    $id('future-snapshot').textContent=isToronto()?'Toronto Centreline · '+CityTorontoStreets.collected:t('schematic');
+    $id('future-snapshot').textContent=isToronto()?'Toronto Centreline · '+CityTorontoStreets.collected:
+      'OpenStreetMap · '+site.streets.collected;
     $id('future-local-coverage').textContent=t(cityId==='london'?'londonSourceNote':cityId==='newyork'?'nyCoverage':'localSourceNote');
     const trains=(rail.departures||[]).map(train=>departureClock(data.date,train.minute)+' · '+t(train.direction)+' · '+(train.headsign||$id('future-rail-title').textContent));
     if(rail.kind==='regular')trains.unshift(t('regularNote'));
@@ -518,21 +522,31 @@
   function drawMap(){
     const canvas=$id('future-map'),ctx=canvas.getContext('2d');
     const project=site.project;
-    function line(path,color,width){
-      if(!path?.length)return;
-      ctx.beginPath();
+    const unit=Math.max(1,840/(canvas.clientWidth||840));
+    function trace(path){
       for(const [i,point] of path.entries()){
         const [x,y]=project(point);
         if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
       }
+    }
+    function line(path,color,width){
+      if(!path?.length)return;
+      ctx.beginPath();trace(path);
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
     }
-    function marker(point,label,colour,offset){
-      const [left,top]=project(point);
-      ctx.fillStyle=colour;ctx.beginPath();ctx.arc(left,top,5,0,Math.PI*2);ctx.fill();
-      ctx.font='bold 15px system-ui';ctx.textAlign='start';
-      ctx.strokeStyle='#0e1925';ctx.lineWidth=5;ctx.strokeText(label,left+11,top+offset);
-      ctx.fillText(label,left+11,top+offset);
+    const boxes=[];
+    function text(x,y,label,colour,font,size){
+      ctx.font=font+' '+size*unit+'px system-ui';
+      ctx.textAlign='left';ctx.textBaseline='middle';ctx.direction='ltr';
+      const width=ctx.measureText(label).width;
+      const left=Math.max(8,Math.min(832-width,x));
+      const top=Math.max(size*unit,Math.min(510-size*unit,y));
+      const bounds=[left-4,top-size*unit*.6,left+width+4,top+size*unit*.6];
+      if(boxes.some(([a,b,c,d])=>bounds[0]<c&&bounds[1]<d&&bounds[2]>a&&bounds[3]>b))return false;
+      boxes.push(bounds);
+      ctx.strokeStyle='#0e1925';ctx.lineWidth=3*unit;ctx.strokeText(label,left,top);
+      ctx.fillStyle=colour;ctx.fillText(label,left,top);
+      return true;
     }
     ctx.fillStyle='#0e1925';ctx.fillRect(0,0,840,510);
     ctx.lineJoin='round';ctx.lineCap='round';
@@ -543,13 +557,63 @@
       }[kind]||['#253a4c',1.3];
       line(path,...style);
     }
-    for(const path of site.roads||[])line(path,'#425a70',3);
+    if(site.streets){
+      const {layers}=site.streets;
+      for(const [kind,fill,border] of [
+        ['green','#12272e','#1a343d'],['water','#173945','#2c5568'],
+        ['building','#182733','#20313f'],['stadium','#223a43','#46626f']
+      ]){
+        ctx.beginPath();
+        for(const path of layers[kind]||[]){trace(path);ctx.closePath();}
+        ctx.fillStyle=fill;ctx.fill();
+        ctx.strokeStyle=border;ctx.lineWidth=1;ctx.stroke();
+      }
+      for(const [kind,colour,width] of [
+        ['path','#273d4a',1.15],['road','#354e62',1.8],['major','#526c82',3],
+        ['rail','#6979a3',1.8],['tunnel','#5b6c91',1.6]
+      ]){
+        ctx.setLineDash(kind==='tunnel'?[5,5]:[]);
+        for(const path of layers[kind]||[])line(path,colour,width);
+      }
+      ctx.setLineDash([]);
+      line(route.outgoing,'#0e1925',7);
+    }
     line(route.outgoing,'#71e1c5',4);
     for(const item of data.roads.items||[])line(item.points,item.closed?'#ff998c':'#f1b760',4);
-    marker(site.field,locale()==='zh'?site.venue.siteZh:site.venue.siteName,'#f2fb94',4);
-    marker(site.railPoint,$id('future-rail-title').textContent,'#a9bcff',-8);
-    marker(site.pickup,t('pickup'),'#71e1c5',18);
+    const markers=[
+      [project(site.field),CityFutureVenues.displayName(site.venue,locale()),'#f2fb94',-11],
+      [project(site.railPoint),$id('future-rail-title').textContent,'#a9bcff',-9],
+      [project(site.pickup),t('pickup'),'#71e1c5',18]
+    ];
+    for(const [[left,top],,colour] of markers){
+      ctx.beginPath();ctx.arc(left,top,4.5*unit,0,Math.PI*2);
+      ctx.strokeStyle='#0e1925';ctx.lineWidth=2.5*unit;ctx.stroke();
+      ctx.fillStyle=colour;ctx.fill();
+      boxes.push([left-5*unit,top-5*unit,left+5*unit,top+5*unit]);
+    }
+    for(const [[left,top],label,colour,offset] of markers){
+      ctx.font='bold '+14*unit+'px system-ui';
+      const right=left+12*unit;
+      const leftOfMarker=left-12*unit-ctx.measureText(label).width;
+      const placements=[[right,offset],[right,-offset],[leftOfMarker,offset],[leftOfMarker,-offset]];
+      placements.some(([x,y])=>text(x,top+y*unit,label,colour,'bold',14));
+    }
+    if(site.streets){
+      const scale=250*840/site.streets.width;
+      const x=16*unit,y=510-17*unit;
+      ctx.beginPath();ctx.moveTo(x,y-4);ctx.lineTo(x,y);ctx.lineTo(x+scale,y);ctx.lineTo(x+scale,y-4);
+      ctx.strokeStyle='#a6b7c8';ctx.lineWidth=1.4*unit;ctx.stroke();
+      text(x,y-13*unit,'250 m','#a6b7c8','500',11);
+      text(840-31*unit,17*unit,'↑ N','#a6b7c8','600',11);
+      let shown=0;
+      for(const [label,point] of site.streets.labels){
+        const [left,top]=project(point);
+        if(text(left+4,top-8,label,'#a6b7c8','500',11))shown++;
+        if(shown>=(unit>1.8?3:7))break;
+      }
+    }
   }
+  new ResizeObserver(drawMap).observe($id('future-map'));
 
   let lastDescription='';
   function applyDescription(){
@@ -565,7 +629,7 @@
   });
   $id('future-example').addEventListener('click',()=>{
     $id('future-scenario').value=isToronto()?t('example'):
-      (locale()==='zh'?site.venue.siteZh:site.venue.siteName)+' · '+t('genericExample');
+      CityFutureVenues.displayName(site.venue,locale())+' · '+t('genericExample');
     applyDescription();
   });
   $id('future-parse').addEventListener('click',applyDescription);

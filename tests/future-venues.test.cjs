@@ -1,7 +1,38 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {local,seasonalRain,assumedRail}=require('../dist/future-venues.js');
+const {local,layout,roadRoute,displayName,googleMapsURL,seasonalRain,assumedRail}=require('../dist/future-venues.js');
+const {all}=require('../dist/venues.js');
+
+test('each new venue map has geographic layers and an outbound route anchored to its pickup',()=>{
+  const checkPoint=([x,y])=>x>=0&&x<=840&&y>=0&&y<=510;
+  for(const id of Object.keys(local).filter(id=>id!=='toronto')){
+    const map=layout(id);
+    assert.ok(map.streets.collected,id);
+    assert.ok(map.streets.layers.road.length>40,id);
+    assert.ok((map.streets.layers.rail||[]).length+(map.streets.layers.tunnel||[]).length>0,id);
+    assert.ok(map.streets.labels.length>0,id);
+    assert.ok([map.field,map.railPoint,map.pickup].every(point=>checkPoint(map.project(point))),id);
+    const route=roadRoute(id,{},17);
+    assert.equal(route.status,'modeled',id);
+    assert.equal(route.outbound,17,id);
+    assert.deepEqual(route.outgoing[0],map.pickup,id);
+    assert.ok(route.outgoing.length>3&&route.outgoing.every(point=>checkPoint(map.project(point))),id);
+    assert.ok(Math.hypot(...route.outgoing.at(-1).map((value,i)=>value-map.pickup[i]))>=450,id);
+  }
+});
+
+test('localized venue labels and Google Maps links use the selected venue',()=>{
+  assert.equal(displayName(all.toronto,'zh'),'BMO 球场');
+  assert.equal(displayName(all.toronto,'en'),'BMO Field');
+  assert.equal(displayName(all.newyork,'zh'),'花旗球场');
+  assert.equal(displayName({siteName:'Venue without a translation'},'zh'),'Venue without a translation');
+  const url=new URL(googleMapsURL(layout('newyork')));
+  assert.equal(url.origin,'https://www.google.com');
+  assert.equal(url.pathname,'/maps/search/');
+  assert.equal(url.searchParams.get('api'),'1');
+  assert.match(url.searchParams.get('query'),/^40\.75\d+,-73\.84\d+$/);
+});
 
 test('the supported venue locations all have a complete seasonal rainfall option',()=>{
   const data=require('../dist/weather-data.js');

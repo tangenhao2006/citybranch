@@ -371,6 +371,7 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 .future-map{border:1px solid var(--line);border-radius:12px;background:#101b28}
 .future-map canvas,.future-chart canvas{display:block;width:100%;height:auto}
 .future-map figcaption,.future-chart figcaption{padding:8px 12px;color:var(--muted);font-size:12px}
+.future-map-links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-block-start:5px}
 .future-board h2{font-size:19px;margin:0 0 9px}
 .future-table{overflow:auto;margin-block:11px}
 .future-table table{width:100%;border-collapse:collapse;text-align:start;font-variant-numeric:tabular-nums}
