@@ -46,10 +46,15 @@ const CityFutureToronto = (() => {
     const sourceWeather=sources.weather?.kind;
     const weather=a.weather==='forecast'?sourceWeather||'dry':a.weather;
     const [walkFactor,driveFactor]=weatherFactors[weather];
-    const ready={
-      east:new Int32Array(horizon+1), west:new Int32Array(horizon+1),
-      shuttle:new Int32Array(horizon+1), direct:new Int32Array(horizon+1)
+    const walk={
+      east:[6,5,9], west:[6,5,9], shuttle:[6,4,8], direct:[14,12,10],
+      ttc:[14,12,10], car:[8,7,6], ride:[7,8,5]
     };
+    const ready=Object.fromEntries(Object.keys(walk).map(mode=>[mode,new Int32Array(horizon+1)]));
+    const ttcEnd=a.railShare+a.ttcShare;
+    const shuttleEnd=ttcEnd+a.shuttleShare;
+    const carEnd=shuttleEnd+a.carShare;
+    const rideEnd=carEnd+a.rideShare;
     const trains=Array.from({length:horizon+1},()=>[]);
     for(const train of sources.rail?.departures||[]){
       const minute=train.minute-start;
@@ -58,57 +63,107 @@ const CityFutureToronto = (() => {
     for(let i=0;i<people;i++){
       const gate=assignedGate(sample(i,451),a.gates);
       const intent=sample(i,113);
-      const railIntent=intent<a.railShare;
-      const toRail=railIntent&&sample(i,911)>=(a.redirect??0);
-      const toTtc=intent>=a.railShare&&intent<a.railShare+a.ttcShare;
-      const channel=toRail?(sample(i,353)<a.eastbound?'east':'west'):
-        (toTtc&&a.ttc)||intent>=a.railShare+a.ttcShare+a.shuttleShare?'direct':'shuttle';
-      const walk={east:[6,5,9],west:[6,5,9],shuttle:[6,4,8],direct:[14,12,10]};
-      const minute=Math.floor(i*a.release/people)+Math.ceil((walk[channel][gate]+(sources.shuttle?.crossing??0))*walkFactor);
+      let channel='direct';
+      if(intent<a.railShare){
+        channel=sample(i,911)<(a.redirect??0)?'shuttle':sample(i,353)<a.eastbound?'east':'west';
+      }else if(intent<ttcEnd)channel=a.ttc?'ttc':'shuttle';
+      else if(intent<shuttleEnd)channel='shuttle';
+      else if(intent<carEnd)channel='car';
+      else if(intent<rideEnd)channel='ride';
+      const walking=Math.ceil((walk[channel][gate]+(sources.shuttle?.crossing??0))*walkFactor);
+      const minute=Math.floor(i*a.release/people)+walking+(channel==='ttc'?a.ttcWait:0);
       if(minute<=horizon)ready[channel][minute]++;
     }
 
     const route=sources.shuttle;
     const canDrive=route?.status!=='blocked';
     const onward=Math.ceil((route?.outbound??12)*driveFactor);
-    const cycle=onward+Math.ceil((route?.return??12)*driveFactor)+3;
+    const returnTime=Math.ceil((route?.return??12)*driveFactor)+3;
     const buses=Array(a.fleet).fill(0);
-    const finish=new Int32Array(horizon+1);
-    const queue={east:0,west:0,shuttle:0};
+    const arrivals=Array.from({length:horizon+1},()=>[]);
+    const boundaryQueue=[];
+    const queue={east:0,west:0,shuttle:0,car:0,ride:0};
     const timeline=[];
-    let gone=0,rail=0,shuttle=0,peak=0,clear=null,join=-1;
+    const frames=[];
+    const shuttleTrips=[];
+    let gone=0,rail=0,shuttle=0,car=0,ride=0,ttc=0,peak=0,clear=null,join=-1,eligibleRide=0;
+    const readyForPickup=new Int32Array(horizon+1);
+    let pickupCredit=0,profileIndex=0;
+
+    function dispatchCars(mode,limit,occupancy,eligible,arrival){
+      let available=Math.min(queue[mode],eligible);
+      let pickedUp=0;
+      for(let vehicle=0;vehicle<limit&&available>0;vehicle++){
+        const group=Math.min(available,occupancy);
+        arrivals[arrival].push({mode,people:group});
+        available-=group;
+        pickedUp+=group;
+      }
+      queue[mode]-=pickedUp;
+      return pickedUp;
+    }
+
     for(let minute=0;minute<=horizon;minute++){
       for(const mode of Object.keys(queue))queue[mode]+=ready[mode][minute];
-      peak=Math.max(peak,queue.east+queue.west+queue.shuttle);
+      while(a.rideProfile?.[profileIndex+1]?.at<=minute)profileIndex++;
+      const service=a.rideProfile?.[profileIndex];
+      const delay=minute+(a.rideProfile?service?.wait??Infinity:a.rideWait);
+      if(delay<=horizon)readyForPickup[delay]+=ready.ride[minute];
+      eligibleRide+=readyForPickup[minute];
+      // Carry fractions across minutes. An unused pickup opportunity expires.
+      pickupCredit+=a.rideProfile?service?.rides??0:60*a.ridePickups;
+      const rideSlots=Math.floor(pickupCredit/60);
+      pickupCredit-=rideSlots*60;
+      peak=Math.max(peak,queue.east+queue.west+queue.shuttle+queue.car+queue.ride);
+      let boardedGO=0;
       for(const direction of trains[minute]){
         const boarded=Math.min(queue[direction],a.goSeats);
         queue[direction]-=boarded;
-        rail+=boarded;
-        gone+=boarded;
+        boardedGO+=boarded;
       }
+      rail+=boardedGO;
+      let vehicles=0,boardingShuttle=0;
       if(queue.shuttle&&join===-1)join=minute;
-      if(canDrive){
+      const arrival=minute+onward;
+      if(canDrive&&arrival<=horizon){
         for(const [index,time] of buses.entries()){
           if(!queue.shuttle)break;
-          if(time>minute||minute+onward>horizon)continue;
+          if(time>minute)continue;
           if(queue.shuttle<a.shuttleSeats&&minute-join<4)break;
           const boarded=Math.min(queue.shuttle,a.shuttleSeats);
           queue.shuttle-=boarded;
-          finish[minute+onward]+=boarded;
-          buses[index]=minute+cycle;
+          arrivals[arrival].push({mode:'shuttle',people:boarded,index});
+          buses[index]=Infinity;
+          vehicles++;
+          boardingShuttle+=boarded;
         }
+        dispatchCars('car',a.carRelease,a.carOccupancy,Infinity,arrival);
+        eligibleRide-=dispatchCars('ride',rideSlots,a.rideOccupancy,eligibleRide,arrival);
       }
       if(!queue.shuttle)join=-1;
-      shuttle+=finish[minute];
-      gone+=finish[minute]+ready.direct[minute];
+      if(vehicles)shuttleTrips.push({start:minute,end:arrival,vehicles,people:boardingShuttle});
+      boundaryQueue.push(...arrivals[minute]);
+      const leftRoad={shuttle:0,car:0,ride:0};
+      for(const departure of boundaryQueue.splice(0,a.roadCapacity)){
+        leftRoad[departure.mode]+=departure.people;
+        if(departure.mode==='shuttle')buses[departure.index]=minute+returnTime;
+      }
+      shuttle+=leftRoad.shuttle;
+      car+=leftRoad.car;
+      ride+=leftRoad.ride;
+      ttc+=ready.ttc[minute];
+      gone+=boardedGO+leftRoad.shuttle+leftRoad.car+leftRoad.ride+ready.ttc[minute]+ready.direct[minute];
       timeline.push(gone);
+      frames.push({waitingGO:queue.east+queue.west,waitingShuttle:queue.shuttle,
+        waitingCar:queue.car,waitingRide:queue.ride,trains:trains[minute].length,boardedGO,
+        leftShuttle:leftRoad.shuttle,leftCar:leftRoad.car,leftRide:leftRoad.ride});
       if(gone===people&&clear===null)clear=minute;
     }
-    return {clear,remaining:people-gone,rail,shuttle,peak,timeline};
+    return {clear,remaining:people-gone,rail,shuttle,ttc,car,ride,peak,timeline,frames,shuttleTrips};
   }
-
   function compare(base,sources,plans){
-    return plans.map(plan=>run({shuttleShare:100,...base},sources,plan));
+    return plans.map(plan=>run({shuttleShare:100,carShare:0,rideShare:0,ttcWait:0,rideWait:10,
+      carRelease:8,ridePickups:5,carOccupancy:2,rideOccupancy:2,roadCapacity:Infinity,...base},sources,plan));
   }
   return {compare,readScenario,normalizeNumbers};
 })();

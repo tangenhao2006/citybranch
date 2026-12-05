@@ -57,3 +57,81 @@ test('the Arabic description accepts localized digits without changing the date 
     people:2000,date:'2026-12-08',time:'22:00',weather:'snow',ttc:false
   });
 });
+
+test('shared replay minutes show boarding, shuttle travel and district exits as distinct events',()=>{
+  const assumptions={people:100,release:1,gates:[100,0,0],railShare:100,eastbound:100,
+    ttcShare:0,shuttleShare:0,ttc:false,weather:'dry',goSeats:50,shuttleSeats:100,start:1320,horizon:30};
+  const sources={rail:{status:'ok',departures:[{minute:1340,direction:'east'}]},
+    shuttle:{status:'ok',outbound:5,return:5}};
+  const [a,b,c]=compare(assumptions,sources,[{fleet:0},{fleet:0,redirect:100},{fleet:1,redirect:100}]);
+
+  assert.deepEqual([a,b,c].map(run=>[run.frames[6].waitingGO,run.frames[6].waitingShuttle]),
+    [[100,0],[0,100],[0,0]]);
+  assert.equal(c.timeline[10],0);
+  assert.equal(c.frames[11].leftShuttle,100);
+  assert.equal(c.timeline[11],100);
+  assert.deepEqual(c.shuttleTrips,[{start:6,end:11,vehicles:1,people:100}]);
+
+  assert.equal(a.frames[19].waitingGO,100);
+  assert.equal(a.frames[20].trains,1);
+  assert.equal(a.frames[20].boardedGO,50);
+  assert.equal(a.frames[20].waitingGO,50);
+  assert.equal(a.timeline[20],50);
+  assert.equal(c.frames[20].trains,1);
+  assert.equal(c.frames[20].boardedGO,0);
+});
+
+test('self-driving and ride-hailing have distinct queues and both respect the road exit capacity',()=>{
+  const a={people:4,release:1,gates:[100,0,0],railShare:0,eastbound:100,ttcShare:0,
+    shuttleShare:0,carShare:100,rideShare:0,ttc:false,weather:'dry',goSeats:50,shuttleSeats:100,start:1320,horizon:40,
+    carOccupancy:2,rideOccupancy:2,carRelease:2,ridePickups:2,rideWait:10,roadCapacity:1};
+  const sources={shuttle:{status:'ok',outbound:5,return:5}};
+  const [cars,rides]=compare(a,sources,[{fleet:0},{fleet:0,carShare:0,rideShare:100}]);
+
+  assert.equal(cars.timeline[12],0);
+  assert.equal(cars.timeline[13],2);
+  assert.equal(cars.clear,14);
+  assert.equal(cars.car,4);
+  assert.equal(rides.frames[16].waitingRide,4);
+  assert.equal(rides.timeline[21],0);
+  assert.equal(rides.timeline[22],2);
+  assert.equal(rides.clear,23);
+  assert.equal(rides.ride,4);
+});
+
+test('TTC access is counted separately and its closure diverts the same riders to shuttles',()=>{
+  const a={people:20,release:1,gates:[100,0,0],railShare:0,ttcShare:100,
+    shuttleShare:0,ttc:true,ttcWait:5,weather:'dry',goSeats:0,shuttleSeats:50,start:1320,horizon:40};
+  const sources={shuttle:{status:'ok',outbound:5,return:5}};
+  const [open,closed]=compare(a,sources,[{fleet:1},{fleet:1,ttc:false}]);
+  assert.equal(open.ttc,20);
+  assert.equal(open.clear,19);
+  assert.equal(closed.ttc,0);
+  assert.equal(closed.shuttle,20);
+});
+
+test('private cars and ride-hail cars use the same exit even when pickup capacity is ample',()=>{
+  const a={people:100,release:1,gates:[100,0,0],railShare:0,ttcShare:0,shuttleShare:0,
+    carShare:50,rideShare:50,ttc:false,weather:'dry',goSeats:0,shuttleSeats:50,start:1320,horizon:90,
+    carOccupancy:2,rideOccupancy:2,carRelease:80,ridePickups:80,rideWait:1,roadCapacity:1};
+  const sources={shuttle:{status:'ok',outbound:5,return:5}};
+  const [shared,uncongested]=compare(a,sources,[{fleet:0},{fleet:0,roadCapacity:80}]);
+  assert.equal(uncongested.clear,13);
+  assert.ok(shared.clear>=62);
+  assert.ok(shared.car>0&&shared.ride>0);
+  assert.equal(shared.car+shared.ride,100);
+  assert.ok(shared.frames.every(frame=>frame.leftCar+frame.leftRide<=2));
+});
+
+test('historical hourly pickup rates admit fractional vehicles and keep waits tied to request time',()=>{
+  const a={people:4,release:1,gates:[100,0,0],railShare:0,ttcShare:0,shuttleShare:0,
+    carShare:0,rideShare:100,ttc:false,weather:'dry',goSeats:0,shuttleSeats:50,start:1320,horizon:40,
+    rideOccupancy:2,rideWait:0,ridePickups:100};
+  const sources={shuttle:{status:'ok',outbound:5,return:5}};
+  const rideProfile=[{at:0,wait:4,rides:20}];
+  const [run]=compare(a,sources,[{fleet:0,rideProfile}]);
+  assert.equal(run.frames[10].waitingRide,4);
+  assert.equal(run.timeline[15],0);
+  assert.equal(run.timeline[16],2);
+  assert.equal(run.clear,19);
+});

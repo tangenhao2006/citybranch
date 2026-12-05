@@ -27,6 +27,30 @@
     eastShare:['Toward Union (% of GO)','往 Union 方向（占 GO 乘客 %）','Vers Union (% de GO)','Hacia Union (% de GO)','К Union (% пассажиров GO)','نحو Union (٪ من ركاب GO)'],
     ttcShare:['TTC-dependent share (%)','依赖 TTC 的比例（%）','Dépendance au TTC (%)','Dependen de TTC (%)','Доля, зависящая от TTC (%)','نسبة المعتمدين على TTC (%)'],
     shuttleShare:['Shuttle share (%)','乘接驳车（%）','Part navette (%)','Cuota del lanzador (%)','Доля шаттлов (%)','حصة الحافلات المكوكية (%)'],
+    carShare:['Drive and park (%)','自驾停车（%）','Venir en voiture (%)','Coche particular (%)','Личный автомобиль (%)','سيارة خاصة (%)'],
+    rideShare:['Ride-hailing, e.g. Uber (%)','网约车，例如 Uber（%）','VTC, par ex. Uber (%)','Viaje por app, p. ej. Uber (%)','Такси через приложение, например Uber (%)','سيارة عبر تطبيق مثل Uber (٪)'],
+    mixed:['Use example mode split','恢复混合出行示例','Exemple de répartition','Usar reparto de ejemplo','Пример распределения','استخدام توزيع تجريبي'],
+    modeSettings:['Parking, ride-hailing and TTC assumptions','停车、网约车与 TTC 假设','Hypothèses parking, VTC et TTC','Supuestos de aparcamiento, viajes por app y TTC','Параметры парковки, такси и TTC','افتراضات مواقف السيارات والتطبيقات وTTC'],
+    modeNote:['Parking, ride-hailing and shuttles share one modeled road exit. Parking and TTC service parameters are estimates.','自驾、网约车和接驳车共用模拟道路出口。停车场放行与 TTC 等候仍用估算。','Le parking, les VTC et les navettes partagent une sortie modélisée. Les paramètres du parking et du TTC sont estimés.','Aparcamiento, viajes por app y lanzaderas comparten una salida simulada. Los parámetros de aparcamiento y TTC son estimaciones.','Парковка, такси и шаттлы используют общий выезд. Параметры парковки и TTC оценочные.','تتشارك السيارات الخاصة وسيارات التطبيقات والحافلات مخرجًا افتراضيًا. معلمات المواقف وTTC تقديرية.'],
+    rideAutomatic:['Ride-hail waits and pickup rates are estimated automatically from Toronto historical data. Mode shares are editable event assumptions.','网约车等待与接客量按多伦多历史数据自动估算。出行比例是可调整的活动假设。','Attente et prises en charge VTC estimées avec les données historiques de Toronto. Les parts modales restent modifiables.','La espera y las recogidas se estiman con datos históricos de Toronto. Las cuotas de cada modo se pueden ajustar.','Ожидание и посадка в такси рассчитываются по истории Торонто. Доли видов транспорта можно менять.','تُقدّر أوقات انتظار سيارات التطبيقات وعدد الرحلات من سجل تورونتو. يمكن تعديل نسب وسائل النقل.'],
+    rideEvidence:['Ride-hail historical data','网约车历史依据','Historique des VTC','Historial de viajes por app','История поездок на такси','بيانات سيارات التطبيقات التاريخية'],
+    rideDataMissing:['Historical coverage is insufficient for this time. No ride-hail pickups are assumed.','此时段的历史数据不足，模拟暂不计网约车上车。','Historique insuffisant. Aucune prise en charge VTC simulée.','Historial insuficiente. No se simulan recogidas por app.','Недостаточно данных. Посадки в такси не моделируются.','البيانات التاريخية غير كافية. لا تُحسب عمليات ركوب سيارات التطبيقات.'],
+    rideMethod:['Ward 10 hourly data. Rates proxy event service using the extra completed trips on World Cup match days versus comparable hours. Waits use matched Toronto hours and observed match-day changes. The ward includes trips unrelated to the stadium.','使用第 10 选区逐小时记录。接客量用世界杯比赛时段相对可比时段增加的完单量估算；等待按同星期、同小时历史均值与比赛日差异估算。选区记录包含与球场无关的行程。','Données horaires du quartier 10. Les courses supplémentaires les jours de Coupe du monde servent de proxy. Attentes estimées à partir des heures comparables et des écarts les jours de match.','Datos por hora del distrito 10. Los viajes adicionales en días de Mundial aproximan la capacidad. La espera se estima con horas comparables y cambios observados en días de partido.','Данные округа 10 по часам. Дополнительные поездки в дни ЧМ служат оценкой подачи машин. Ожидание рассчитано по сопоставимым часам и изменениям в дни матчей.','بيانات ساعية للدائرة 10. الرحلات الإضافية في أيام كأس العالم مؤشر تقريبي للخدمة، والانتظار مقدّر من الساعات المماثلة وتغيرات أيام المباريات.'],
+    rideMatches:['match windows','场比赛的散场窗口','fenêtres de match','ventanas de partidos','окон после матчей','فترات مباريات'],
+    rideRateUnit:['vehicles/h','辆／小时','véh./h','vehículos/h','машин/ч','مركبة/ساعة'],
+    carOccupancy:['People per private car','自驾每车人数','Personnes par voiture','Personas por coche','Людей в автомобиле','أشخاص لكل سيارة خاصة'],
+    carRelease:['Parking exits (cars/min)','停车场放行（辆／分钟）','Sorties du parking (véh./min)','Salidas del aparcamiento (coches/min)','Выезд с парковки (машин/мин)','خروج المواقف (سيارة/دقيقة)'],
+    rideOccupancy:['People per ride-hail car','网约车每车人数','Personnes par VTC','Personas por vehículo de app','Людей в такси','أشخاص لكل سيارة عبر تطبيق'],
+    roadCapacity:['Shared road exit (vehicles/min)','共用道路出口（辆／分钟）','Sortie routière commune (véh./min)','Salida vial compartida (vehículos/min)','Общий выезд (машин/мин)','المخرج المشترك (مركبة/دقيقة)'],
+    ttcWait:['TTC wait after walking (min)','步行到 TTC 后预计等候（分钟）','Attente TTC après la marche (min)','Espera de TTC tras caminar (min)','Ожидание TTC после подхода (мин)','انتظار TTC بعد المشي (دقيقة)'],
+    modeTotals:['Departures by mode','按交通方式查看离场人数','Sorties par mode','Salidas por medio','Выход по видам транспорта','المغادرة حسب وسيلة النقل'],
+    carMode:['Private car','自驾','Voiture','Coche propio','Автомобиль','سيارة خاصة'],
+    rideMode:['Ride-hail','网约车','VTC','Via app','Такси','سيارة عبر تطبيق'],
+    walkMode:['Walking','步行','À pied','A pie','Пешком','مشي'],
+    shuttleMode:['Shuttle','接驳','Navette','Lanzadera','Шаттл','حافلة مكوكية'],
+    waitingCar:['Waiting at parking','等停车场放行','Attente parking','Espera salida parking','Ждут выезда','انتظار الموقف'],
+    waitingRide:['Waiting for ride-hail','等网约车','Attente VTC','Espera de viaje por app','Ждут такси','انتظار سيارة تطبيق'],
+    carRideEvent:['Car and ride-hail exits','自驾、网约车驶离','Sorties voitures et VTC','Salidas de coches y viajes por app','Выезд автомобилей и такси','مغادرة السيارات الخاصة وسيارات التطبيقات'],
     railSeats:['Free places per GO train','每班 GO 估计可用名额','Places libres par train GO','Plazas libres por tren GO','Свободные места на поезд GO','الأماكن الشاغرة لكل قطار GO'],
     busSeats:['Seats per shuttle','每辆接驳车座位数','Places par navette','Asientos por lanzadera','Мест в шаттле','المقاعد لكل حافلة'],
     ttc:['TTC subway running','TTC 地铁正常运营','Métro TTC en service','Metro TTC operativo','Метро TTC работает','مترو TTC يعمل'],
@@ -60,7 +84,7 @@
     counts:['Historical street measurements','历史车速、车流与行人计数','Mesures routières historiques','Mediciones viales históricas','Исторические дорожные измерения','قياسات المرور التاريخية'],
     license:['Contains information licensed under the Open Government Licence – Toronto.','包含依据《开放政府许可证 — 多伦多》使用的资料。','Contient des données sous licence du gouvernement ouvert de Toronto.','Incluye datos con Licencia de Gobierno Abierto de Toronto.','Данные по открытой лицензии города Торонто.','يتضمن معلومات مرخصة بموجب رخصة حكومة تورونتو المفتوحة.'],
     results:['Estimated district clearance','预计全部离场时间','Temps estimé de sortie du secteur','Tiempo estimado para desalojar el área','Оценка времени выхода из района','الوقت التقديري لمغادرة المنطقة'],
-    modelNote:['Four-hour model. Counts GO departures, shuttles reaching the boundary, and modeled walking to the boundary or TTC. A TTC outage sends its assigned riders to shuttles. No late-train or platform capacity forecast.','模拟四小时。乘客随 GO 发车、接驳到达场区边界或步行至边界 / TTC 时计为离场。TTC 停运时，相应乘客改乘接驳车。未预测列车晚点或站台容量。','Simulation de quatre heures. Sortie par départ GO, arrivée de navette, marche vers la limite ou le TTC. Une panne TTC déporte ses usagers vers les navettes. Retards GO et capacité des quais non prévus.','Simulación de cuatro horas. Se cuenta la salida en GO, llegada de la lanzadera, o a pie al límite o TTC. Si se suspende TTC, sus viajeros usan lanzaderas. No estima retrasos de GO ni aforo de andenes.','Четыре часа: отправление GO, прибытие шаттла к границе, ходьба до границы или TTC. При закрытии TTC его пассажиры едут шаттлом. Задержки GO и вместимость платформ не прогнозируются.','محاكاة أربع ساعات. تُحسب المغادرة عند انطلاق GO أو وصول الحافلة إلى الحد أو المشي إليه أو إلى TTC. عند توقف TTC ينتقل ركابه إلى الحافلات. لا يتوقع النموذج تأخر GO أو سعة الأرصفة.'],
+    modelNote:['Four-hour model. GO and TTC riders leave at boarding. Road passengers leave when their vehicle reaches and clears the district exit. TTC outages divert riders to shuttles.','模拟四小时。GO 和 TTC 乘客在上车时计为离场。接驳、自驾和网约车乘客在车辆驶过场区出口时计为离场。TTC 停运时，相应乘客改乘接驳车。','Simulation de quatre heures. GO et TTC sont comptés à l’embarquement, les véhicules à la sortie du secteur. Une panne TTC redirige vers les navettes.','Simulación de cuatro horas. GO y TTC salen al embarcar; los vehículos, al cruzar la salida del área. La suspensión de TTC desvía a las lanzaderas.','Четыре часа. Выход через GO и TTC учитывается при посадке, на дороге — после выезда из района. При остановке TTC пассажиры пересаживаются на шаттлы.','محاكاة أربع ساعات. تُحسب مغادرة ركاب GO وTTC عند الصعود، وركاب السيارات بعد عبور المخرج. عند توقف TTC ينتقل ركابه إلى الحافلات.'],
     caseNote:['The cases combine the input range endpoints. They are sensitivity tests, with fewer seats and shuttles in the constrained case.','两种情形组合输入区间的端点。受限情形使用较少的名额和车辆，供敏感性比较。','Les deux cas combinent les bornes. Le cas contraint utilise moins de places et de navettes.','Los casos combinan los extremos de cada intervalo. El caso restringido tiene menos plazas y vehículos.','Варианты используют границы диапазонов. В ограниченном варианте меньше мест и шаттлов.','تجمع الحالتان أطراف النطاقات. تستخدم الحالة المقيّدة مقاعد وحافلات أقل.'],
     plan:['Plan / case','方案 / 假设','Plan / cas','Plan / caso','План / случай','الخطة / الحالة'],
     lower:['Flexible','宽松','Souple','Flexible','Свободный','مرنة'],
@@ -72,7 +96,30 @@
     delta:['vs A','相对 A','vs A','frente a A','к A','مقابل A'],
     incomplete:['Over 4 h','4 小时内未清空','Plus de 4 h','Más de 4 h','Более 4 ч','أكثر من 4 ساعات'],
     minute:['min','分钟','min','min','мин','د'],
-    chart:['Constrained case · cumulative departures from the district','受限情形 · 累计离场人数','Cas contraint · sorties cumulées','Caso restringido · salidas acumuladas','Ограниченный вариант · накопленный выход','الحالة المقيّدة · إجمالي المغادرين التراكمي'],
+    chart:['Cumulative district departures · A / B / C','累计离场人数 · A / B / C','Sorties cumulées du secteur · A / B / C','Salidas acumuladas del área · A / B / C','Накопленный выход из района · A / B / C','إجمالي المغادرين من المنطقة · A / B / C'],
+    replay:['Dispersal replay','散场回放','Rejeu de la sortie','Reproducción de la salida','Повтор выхода зрителей','إعادة عرض المغادرة'],
+    replayCase:['Case','情形','Cas','Caso','Сценарий','الحالة'],
+    replayPlan:['Plan','方案','Plan','Plan','План','الخطة'],
+    replaySpeed:['Playback speed','播放速度','Vitesse de lecture','Velocidad de reproducción','Скорость воспроизведения','سرعة العرض'],
+    sharedTime:['Shared A / B / C timeline','A / B / C 共用时间轴','Chronologie commune A / B / C','Cronología común A / B / C','Общая шкала времени A / B / C','الخط الزمني المشترك A / B / C'],
+    playReplay:['Play','播放','Lire','Reproducir','Пуск','تشغيل'],
+    pauseReplay:['Pause','暂停','Pause','Pausa','Пауза','إيقاف مؤقت'],
+    restartReplay:['Play from start','从头播放','Rejouer','Volver a reproducir','С начала','تشغيل من البداية'],
+    waitingGO:['Waiting for GO','等 GO','Attente GO','Esperan GO','Ждут GO','ينتظرون GO'],
+    waitingShuttle:['Waiting for shuttle','等接驳','Attente navette','Esperan lanzadera','Ждут шаттл','ينتظرون الحافلة'],
+    leftNow:['Left by this time','累计离场','Déjà sortis','Ya salieron','Уже вышли','غادروا حتى الآن'],
+    chartSeek:['Cumulative departures. Tap the curve to jump to that minute.','累计离场曲线。点击曲线可跳到对应时刻。','Sorties cumulées. Touchez la courbe pour choisir la minute.','Salidas acumuladas. Toca la curva para ir a ese minuto.','Накопленный выход. Нажмите на график для перехода к минуте.','المغادرون تراكميًا. اضغط على المنحنى للانتقال إلى الدقيقة.'],
+    goEvent:['GO departures','GO 发车','Départs GO','Salidas de GO','Отправления GO','مغادرة GO'],
+    shuttleEvent:['Shuttle egress','接驳驶离场区','Sorties en navette','Lanzaderas fuera del área','Выезд шаттлов','مغادرة الحافلات للمنطقة'],
+    goBoarded:['Boarded GO','搭乘 GO 离场','Montés dans GO','Subieron a GO','Сели в GO','صعدوا إلى GO'],
+    previousEvent:['Previous event','上一个事件','Événement précédent','Evento anterior','Предыдущее событие','الحدث السابق'],
+    nextEvent:['Next event','下一个事件','Événement suivant','Evento siguiente','Следующее событие','الحدث التالي'],
+    replayEvents:['Events at this minute','当前时刻的事件','Événements à cette minute','Eventos en este minuto','События в эту минуту','أحداث هذه الدقيقة'],
+    noReplayEvent:['No GO departures or vehicle exits at this minute.','此刻没有 GO 发车或车辆驶离场区。','Aucun départ GO ni sortie de véhicule à cette minute.','Sin salidas de GO ni de vehículos en este minuto.','В эту минуту нет отправлений GO и выездов автомобилей.','لا توجد مغادرات GO أو مركبات في هذه الدقيقة.'],
+    mapPlan:['Map plan','地图显示方案','Plan sur la carte','Plan del mapa','План на карте','الخطة على الخريطة'],
+    mapReplayNote:['Rings show queues. Moving dots show modeled outbound shuttles.','圆环显示等车队列，移动圆点代表驶离中的模拟接驳车。','Les cercles indiquent les files. Les points mobiles montrent les navettes simulées.','Los anillos indican colas. Los puntos en movimiento son lanzaderas simuladas.','Кольца обозначают очереди. Движущиеся точки показывают шаттлы с пассажирами.','الحلقات تمثل الطوابير. النقاط المتحركة تمثل الحافلات في طريق المغادرة.'],
+    replayPartial:['Only part of the GO schedule is available for this window.','此时段只有部分 GO 班表可用。','Seule une partie des horaires GO est disponible.','Solo hay horarios parciales de GO para este periodo.','Для этого периода расписание GO доступно частично.','لا يتوفر سوى جزء من جدول GO لهذه الفترة.'],
+    replayNoGO:['No published GO schedule was loaded for this window.','此时段未载入已发布的 GO 班表。','Aucun horaire GO publié n’a été chargé pour cette période.','No se cargó un horario publicado de GO para este periodo.','Для этого периода расписание GO не загружено.','لم يُحمّل جدول GO منشور لهذه الفترة.'],
     outside:['Outside published coverage','超出已发布数据范围','Hors couverture publiée','Fuera de cobertura','Вне опубликованного периода','خارج التغطية المنشورة'],
     partial:['Partial coverage','部分时段有数据','Couverture partielle','Cobertura parcial','Частичное покрытие','تغطية جزئية'],
     unavailable:['Unavailable','暂不可用','Indisponible','No disponible','Недоступно','غير متاح'],
@@ -106,10 +153,10 @@
     .format(new Date(Date.UTC(2020,0,1,0,minute)));
   function departureClock(date,minute){
     if(minute<1440||!date)return time(minute);
-    const midnight=Date.parse(date+'T00:00:00Z');
-    return new Intl.DateTimeFormat(locale(),{timeZone:'UTC',dateStyle:'short',timeStyle:'short',hourCycle:'h23'})
-      .format(new Date(midnight+minute*60000));
+    const nextDate=new Date(Date.parse(date+'T00:00:00Z')+minute*60000).toISOString().slice(0,10);
+    return '\u2066'+nextDate+' '+time(minute)+'\u2069';
   }
+  const replay=CityFutureReplay.create({t,n,clock:departureClock});
   const stamp=source=>new Intl.DateTimeFormat(locale(),{timeZone:'America/Toronto',dateStyle:'short',timeStyle:'short'}).format(new Date(source));
   const list=(id,text)=>$id(id).replaceChildren(...text.map(line=>{
     const element=document.createElement('li');
@@ -144,6 +191,7 @@
     drawMap();
     showSources();
     if(current)showResults();
+    replay.translate();
   }
 
   function updateCalendar(){
@@ -219,13 +267,18 @@
     const people=range('people',1,60000),release=range('release',1,180);
     const goSeats=range('go-seats',0,2000),shuttleSeats=range('seats',1,150);
     const splits=[gates('gates'),gates('gates2')];
-    const [railShare,ttcShare,shuttleShare,eastbound]=['rail','ttc-share','shuttle-share','east'].map(field=>Number(value(field)));
+    const [railShare,ttcShare,shuttleShare,carShare,rideShare,eastbound]=
+      ['rail','ttc-share','shuttle-share','car-share','ride-share','east'].map(field=>Number(value(field)));
     const [hour,minute]=value('time').split(':').map(Number);
     const fleets=letters.map(letter=>range('fleet-'+letter,0,200));
     if(!people||!release||!goSeats||!shuttleSeats||splits.includes(null)||fleets.includes(null)||
-      railShare+ttcShare+shuttleShare>100||!dateField.value||!Number.isInteger(hour+minute))return null;
-    const base={railShare,ttcShare,shuttleShare,eastbound,start:hour*60+minute,horizon:240,
-      date:dateField.value,ttc:$id('future-ttc').checked};
+      railShare+ttcShare+shuttleShare+carShare+rideShare>100||!dateField.value||!Number.isInteger(hour+minute))return null;
+    const road=Object.fromEntries(Object.entries({
+      carOccupancy:'car-occupancy',carRelease:'car-release',rideOccupancy:'ride-occupancy',
+      roadCapacity:'road-capacity',ttcWait:'ttc-wait'
+    }).map(([key,field])=>[key,Number(value(field))]));
+    const base={...road,railShare,ttcShare,shuttleShare,carShare,rideShare,eastbound,start:hour*60+minute,
+      horizon:240,date:dateField.value,ttc:$id('future-ttc').checked};
     return {
       cases:[0,1].map(i=>({...base,people:people[i],release:release[i],goSeats:goSeats[1-i],
         shuttleSeats:shuttleSeats[1-i],gates:splits[i]})),
@@ -248,6 +301,7 @@
     button.disabled=true;
     dirty=false;
     setStatus('loading');
+    replay.reset();
     $id('future-results').hidden=true;
     const result=await get('window?'+new URLSearchParams({date:base.date,start:String(base.start)}));
     if(revision!==requestId)return;
@@ -262,12 +316,14 @@
       setStatus('missingForecast');
       return;
     }
-    current={...input,results:input.cases.map((a,i)=>
-      CityFutureToronto.compare(a,{...data,shuttle:route},input.plans[i]))};
+    const rideHistory=CityFutureRideHistory.estimate(CityTorontoRideData,base);
+    current={...input,rideHistory,results:input.cases.map((a,i)=>CityFutureToronto.compare(
+      {...a,rideProfile:rideHistory.cases[i]}, {...data,shuttle:route},input.plans[i]))};
     showResults();
     $id('future-results').hidden=false;
+    replay.install(current,route,data.rail.status);
     setStatus(dirty?'stale':result?'ready':'static');
-    if(!panel.hidden)$id('future-results-title').focus({preventScroll:true});
+    if(!panel.hidden)$id('future-results-title').focus();
   }
 
   function showSources(){
@@ -301,8 +357,20 @@
   }
 
   function showResults(){
-    const tbody=$id('future-result-rows');
+    const ride=current.rideHistory;
+    const base=current.cases[0];
+    const hasHistory=ride.cases[0].length>0;
+    $id('future-ride-coverage').textContent=hasHistory?
+      ride.from+' – '+ride.to+' · '+n(ride.events)+' '+t('rideMatches'):t('rideDataMissing');
+    list('future-ride-estimates',ride.cases[0].filter(row=>row.at<base.horizon).map((row,index)=>{
+      const constrained=ride.cases[1][index];
+      const profile=[row,constrained].map((value,i)=>[t(i?'higher':'lower'),
+        n(value.wait)+' '+t('minute'),n(value.rides)+' '+t('rideRateUnit')].join(' '));
+      return departureClock(base.date,base.start+row.at)+' · '+profile.join(' / ');
+    }));
+    const tbody=$id('future-result-rows'),modes=$id('future-mode-rows');
     tbody.replaceChildren();
+    modes.replaceChildren();
     for(const [index,letter] of letters.entries()){
       for(const [caseIndex,a] of current.cases.entries()){
         const baseline=current.results[caseIndex][0], result=current.results[caseIndex][index];
@@ -321,25 +389,29 @@
         }
         const clear=result.clear===null?t('incomplete'):departureClock(a.date,a.start+result.clear)+' (+'+n(result.clear)+' '+t('minute')+')';
         for(const entry of [clear,n(result.remaining),n(result.rail),n(result.shuttle),delta])tr.insertCell().textContent=entry;
+        const modeRow=modes.insertRow();
+        modeRow.append(th.cloneNode(true));
+        const counts=[result.rail,result.ttc,result.shuttle,result.car,result.ride];
+        const walking=a.people-result.remaining-counts.reduce((sum,count)=>sum+count,0);
+        for(const count of [...counts,walking])modeRow.insertCell().textContent=n(count);
       }
     }
-    drawChart();
   }
 
   function drawMap(){
     const canvas=$id('future-map'),ctx=canvas.getContext('2d');
-    const x=lon=>(lon+79.430)/.026*840;
-    const y=lat=>(43.643-lat)/.016*510;
+    const project=CityFutureReplay.project;
     function line(path,color,width){
       if(!path?.length)return;
       ctx.beginPath();
-      for(const [i,[lon,lat]] of path.entries()){
-        if(i)ctx.lineTo(x(lon),y(lat));else ctx.moveTo(x(lon),y(lat));
+      for(const [i,point] of path.entries()){
+        const [x,y]=project(point);
+        if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
       }
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
     }
     function marker(point,label,colour,offset){
-      const [lon,lat]=point, left=x(lon), top=y(lat);
+      const [left,top]=project(point);
       ctx.fillStyle=colour;ctx.beginPath();ctx.arc(left,top,5,0,Math.PI*2);ctx.fill();
       ctx.font='bold 15px system-ui';ctx.textAlign='start';
       ctx.strokeStyle='#0e1925';ctx.lineWidth=5;ctx.strokeText(label,left+11,top+offset);
@@ -361,30 +433,6 @@
     marker(CityFutureStreets.pickup,t('pickup'),'#71e1c5',18);
   }
 
-  function drawChart(){
-    const canvas=$id('future-chart'),ctx=canvas.getContext('2d');
-    const people=current.cases[1].people;
-    const [x,y,w,h]=[84,25,726,196];
-    ctx.clearRect(0,0,840,292);
-    ctx.font='14px system-ui';ctx.textAlign='right';
-    ctx.fillStyle='#a4b1c1';ctx.strokeStyle='#35475a';ctx.lineWidth=1;
-    for(const i of [0,1,2,3,4]){
-      const row=y+h-i*h/4;
-      ctx.beginPath();ctx.moveTo(x,row);ctx.lineTo(x+w,row);ctx.stroke();
-      ctx.fillText(n(Math.round(people*i/4)),x-12,row+4);
-      ctx.fillText(n(i*60)+'′',x+w*i/4,y+h+24);
-    }
-    for(const [i,result] of current.results[1].entries()){
-      const color=['#f2fb94','#71e1c5','#9bbcff'][i];
-      ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=3;
-      ctx.setLineDash([[],[9,4],[3,5]][i]);
-      for(const [minute,count] of result.timeline.entries())ctx.lineTo(x+minute*w/240,y+h-count*h/people);
-      ctx.stroke();ctx.setLineDash([]);
-      ctx.fillStyle=color;ctx.fillText(letters[i].toUpperCase(),x+25+52*i,270);
-    }
-    canvas.setAttribute('aria-label',t('chart')+' · A / B / C');
-  }
-
   let lastDescription='';
   function applyDescription(){
     parse();
@@ -392,6 +440,7 @@
   }
   $id('future-open').addEventListener('click',open);
   $id('future-back').addEventListener('click',()=>{
+    replay.pause();
     panel.hidden=true;
     $id('city-sandbox').hidden=false;
     $id('future-open').focus();
@@ -401,6 +450,12 @@
     applyDescription();
   });
   $id('future-parse').addEventListener('click',applyDescription);
+  $id('future-mixed').addEventListener('click',()=>{
+    for(const [field,share] of Object.entries({rail:20,'ttc-share':15,'shuttle-share':25,'car-share':25,'ride-share':15})){
+      $id('future-'+field).value=share;
+    }
+    changed();
+  });
   $id('future-weather-compare').addEventListener('click',()=>{
     const fleet=value('fleet-a');
     for(const [i,letter] of letters.entries()){
@@ -417,6 +472,10 @@
   });
   dateField.addEventListener('input',()=>{selectEvent.value='';});
   form.addEventListener('input',changed);
+  form.addEventListener('invalid',event=>{
+    const fields=event.target.closest('details');
+    if(fields)fields.open=true;
+  },true);
   form.addEventListener('submit',submit);
   $id('language').addEventListener('change',translate);
   dateField.min=localDate(new Date());

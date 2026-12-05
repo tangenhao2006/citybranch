@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=future-1-natural-1">
+<link rel="stylesheet" href="./style.css?v=future-ptc-1">
 <script defer src="./venue.js?v=20261203-15"></script>
 <script defer src="./venues.js?v=homepage-1"></script>
 <script defer src="./rain.js?v=20261203-15"></script>
@@ -35,8 +35,11 @@
 <script defer src="./history-ui.js?v=homepage-1"></script>
 <script defer src="./toronto-streets.js?v=future-1"></script>
 <script defer src="./future-streets.js?v=future-1"></script>
-<script defer src="./future-toronto.js?v=future-1"></script>
-<script defer src="./future-toronto-ui.js?v=future-1"></script>
+<script defer src="./toronto-ride-data.js?v=future-ptc-1"></script>
+<script defer src="./future-ride-history.js?v=future-ptc-1"></script>
+<script defer src="./future-toronto.js?v=future-ptc-1"></script>
+<script defer src="./future-replay.js?v=future-ptc-1"></script>
+<script defer src="./future-toronto-ui.js?v=future-ptc-1"></script>
 </head>
 <body>
 <header class="top">
@@ -397,13 +400,28 @@
         <label><span data-future="release"></span><input id="future-release" dir="ltr" value="15–25" required maxlength="17"></label>
         <label><span data-future="gates"></span><input id="future-gates" dir="ltr" value="20/50/30" required maxlength="25"></label>
         <label><span data-future="gateStress"></span><input id="future-gates2" dir="ltr" value="20/50/30" required maxlength="25"></label>
-        <label><span data-future="railShare"></span><input id="future-rail" type="number" min="0" max="100" value="35" required></label>
+        <label><span data-future="railShare"></span><input id="future-rail" type="number" min="0" max="100" value="20" required></label>
         <label><span data-future="eastShare"></span><input id="future-east" type="number" min="0" max="100" value="60" required></label>
         <label><span data-future="ttcShare"></span><input id="future-ttc-share" type="number" min="0" max="100" value="15" required></label>
-        <label><span data-future="shuttleShare"></span><input id="future-shuttle-share" type="number" min="0" max="100" value="30" required></label>
+        <label><span data-future="shuttleShare"></span><input id="future-shuttle-share" type="number" min="0" max="100" value="25" required></label>
+        <label><span data-future="carShare"></span><input id="future-car-share" type="number" min="0" max="100" value="25" required></label>
+        <label><span data-future="rideShare"></span><input id="future-ride-share" type="number" min="0" max="100" value="15" required></label>
+        <p class="future-full future-note" data-future="rideAutomatic"></p>
+        <button id="future-mixed" type="button" class="ghost future-full" data-future="mixed"></button>
         <label><span data-future="railSeats"></span><input id="future-go-seats" dir="ltr" value="120–200" required maxlength="17"></label>
         <label><span data-future="busSeats"></span><input id="future-seats" dir="ltr" value="40–50" required maxlength="17"></label>
         <label class="future-check future-full"><input id="future-ttc" type="checkbox"><span data-future="ttc"></span></label>
+        <details class="future-full future-mode-settings">
+          <summary data-future="modeSettings"></summary>
+          <p class="future-note" data-future="modeNote"></p>
+          <div class="future-fields">
+            <label><span data-future="carOccupancy"></span><input id="future-car-occupancy" type="number" min="1" max="8" value="2" required></label>
+            <label><span data-future="carRelease"></span><input id="future-car-release" type="number" min="0" max="120" value="8" required></label>
+            <label><span data-future="rideOccupancy"></span><input id="future-ride-occupancy" type="number" min="1" max="8" value="2" required></label>
+            <label><span data-future="roadCapacity"></span><input id="future-road-capacity" type="number" min="0" max="300" value="12" required></label>
+            <label><span data-future="ttcWait"></span><input id="future-ttc-wait" type="number" min="0" max="120" value="5" required></label>
+          </div>
+        </details>
         <button id="future-weather-compare" class="ghost future-full" type="button" data-future="weatherCompare"></button>
       </fieldset>
       <fieldset class="future-plans">
@@ -429,11 +447,16 @@
       <p id="future-status" class="future-note" role="status"></p>
     </form>
     <div class="future-board">
-      <figure class="future-map">
-        <canvas id="future-map" width="840" height="510" role="img" aria-label="BMO Field, Exhibition GO and the shuttle route"></canvas>
-        <figcaption data-future="mapNote"></figcaption>
-      </figure>
-      <section id="future-results" hidden aria-labelledby="future-results-title" aria-live="polite">
+      <div id="future-map-home">
+        <figure class="future-map" id="future-map-figure">
+          <div class="future-map-layers">
+            <canvas id="future-map" width="840" height="510" role="img" aria-label="BMO Field, Exhibition GO and the shuttle route"></canvas>
+            <canvas id="future-map-motion" width="840" height="510" aria-hidden="true" hidden></canvas>
+          </div>
+          <figcaption data-future="mapNote"></figcaption>
+        </figure>
+      </div>
+      <section id="future-results" hidden aria-labelledby="future-results-title">
         <h2 id="future-results-title" tabindex="-1" data-future="results"></h2>
         <p class="future-note" data-future="modelNote"></p>
         <p class="future-note" data-future="caseNote"></p>
@@ -443,10 +466,74 @@
             <tbody id="future-result-rows"></tbody>
           </table>
         </div>
-        <figure class="future-chart">
-          <canvas id="future-chart" width="840" height="292" role="img"></canvas>
-          <figcaption data-future="chart"></figcaption>
-        </figure>
+        <details class="future-mode-settings">
+          <summary data-future="modeTotals"></summary>
+          <div class="future-table">
+            <table>
+              <thead><tr><th scope="col" data-future="plan"></th><th scope="col">GO</th><th scope="col">TTC</th>
+                <th scope="col" data-future="shuttleMode"></th><th scope="col" data-future="carMode"></th>
+                <th scope="col" data-future="rideMode"></th><th scope="col" data-future="walkMode"></th></tr></thead>
+              <tbody id="future-mode-rows"></tbody>
+            </table>
+          </div>
+        </details>
+        <section class="future-replay" aria-labelledby="future-replay-title">
+          <div class="future-replay-heading">
+            <h3 id="future-replay-title" data-future="replay"></h3>
+            <label><span data-future="replayCase"></span> <select id="future-replay-case">
+              <option value="0" data-future="lower"></option><option value="1" selected data-future="higher"></option>
+            </select></label>
+          </div>
+          <div class="future-replay-controls">
+            <button type="button" id="future-replay-play" class="secondary"></button>
+            <output id="future-replay-clock" for="future-replay-time" dir="ltr"></output>
+            <label><span class="sr-only" data-future="replaySpeed"></span><select id="future-replay-speed">
+              <option value="2">½×</option><option value="4" selected>1×</option><option value="8">2×</option>
+            </select></label>
+          </div>
+          <label for="future-replay-time" class="sr-only" data-future="sharedTime"></label>
+          <input type="range" id="future-replay-time" min="0" max="240" value="0" dir="ltr">
+          <p id="future-replay-coverage" class="future-note"></p>
+          <table class="future-replay-table" aria-labelledby="future-replay-title">
+            <thead><tr>
+              <th scope="col" data-future="replayPlan"></th>
+              <th scope="col" data-future="waitingGO"></th>
+              <th scope="col" data-future="waitingShuttle"></th>
+              <th scope="col" data-future="waitingCar"></th>
+              <th scope="col" data-future="waitingRide"></th>
+              <th scope="col" data-future="leftNow"></th>
+            </tr></thead>
+            <tbody id="future-replay-queues">
+              <tr><th scope="row">A</th><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th scope="row">B</th><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><th scope="row">C</th><td></td><td></td><td></td><td></td><td></td></tr>
+            </tbody>
+          </table>
+          <figure class="future-chart">
+            <canvas id="future-chart" width="700" height="200" role="img" aria-describedby="future-chart-label"></canvas>
+            <figcaption id="future-chart-label">
+              <span data-future="chartSeek"></span>
+              <span class="future-event-key future-go-key" data-future="goEvent"></span>
+              <span class="future-event-key future-shuttle-key" data-future="shuttleEvent"></span>
+              <span class="future-event-key future-car-key" data-future="carRideEvent"></span>
+            </figcaption>
+          </figure>
+          <div class="future-replay-events">
+            <div class="future-replay-event-step">
+              <button type="button" id="future-replay-previous" class="ghost" data-future="previousEvent"></button>
+              <button type="button" id="future-replay-next" class="ghost" data-future="nextEvent"></button>
+            </div>
+            <ul id="future-replay-events" aria-label=""></ul>
+            <p class="future-note" id="future-replay-no-event" data-future="noReplayEvent"></p>
+          </div>
+          <div class="future-replay-map-head">
+            <label><span data-future="mapPlan"></span> <select id="future-replay-map-plan">
+              <option value="0">A</option><option value="1">B</option><option value="2">C</option>
+            </select></label>
+            <p class="future-note" data-future="mapReplayNote"></p>
+          </div>
+          <div id="future-replay-map"></div>
+        </section>
       </section>
       <section class="future-sources" aria-labelledby="future-sources-title">
         <h2 id="future-sources-title" data-future="sources"></h2>
@@ -455,6 +542,14 @@
         <details open><summary>Exhibition GO <span id="future-rail-state"></span></summary><ul id="future-trains"></ul><a href="https://www.gotransit.com/en/partner-with-us/software-developers" target="_blank" rel="noopener">Metrolinx GTFS · Access and Use Agreement</a></details>
         <details><summary>Toronto RoDARS <span id="future-roads-state"></span></summary><ul id="future-restrictions"></ul><a href="https://open.toronto.ca/dataset/road-restrictions/" target="_blank" rel="noopener">City of Toronto · Road Restrictions</a></details>
         <details><summary>ECCC <span id="future-weather-state"></span></summary><ul id="future-hours"></ul><a href="https://api.weather.gc.ca/collections/citypageweather-realtime" target="_blank" rel="noopener">Environment and Climate Change Canada</a></details>
+        <details open>
+          <summary data-future="rideEvidence"></summary>
+          <p class="future-note" id="future-ride-coverage"></p>
+          <p class="future-note" data-future="rideMethod"></p>
+          <ul id="future-ride-estimates"></ul>
+          <a href="https://open.toronto.ca/dataset/private-transportation-companies-summary-and-trip-data/" target="_blank" rel="noopener">Toronto Open Data · PTC trips</a> ·
+          <a href="https://www.toronto.ca/news/torontos-fifa-world-cup-2026-final-match-schedule-is-now-available/" target="_blank" rel="noopener">2026 Toronto match schedule</a>
+        </details>
         <details><summary data-future="counts"></summary><ul id="future-counts"></ul>
           <a href="https://open.toronto.ca/dataset/toronto-centreline-tcl/" target="_blank" rel="noopener">Toronto Centreline</a> ·
           <a href="https://open.toronto.ca/dataset/traffic-volumes-midblock-vehicle-speed-volume-and-classification-counts/" target="_blank" rel="noopener">Midblock counts</a> ·
