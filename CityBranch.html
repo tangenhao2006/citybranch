@@ -285,6 +285,61 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 .stress-table small{display:block;margin-block-start:2px;color:#b2c2d7;font-size:12px;font-weight:400}
 .stress-table thead{background:#233247}
 @media(max-width:760px){.stress-form{grid-template-columns:auto minmax(0,1fr)}.stress-form button{grid-column:2;justify-self:start}}
+
+/* Keep the simulation as the focal point. Browsing and editing have separate controls. */
+.hero{padding-block:25px 17px}
+.hero h1{font-size:clamp(34px,4.6vw,60px);letter-spacing:-.052em;margin-block:6px 8px}
+.hero>p{max-inline-size:68ch}
+.demo-hero{gap:12px 24px;justify-content:space-between;align-items:center;margin-block-start:16px}
+.homepage-feature,.homepage-options{display:flex;align-items:center;flex-wrap:wrap;gap:8px 13px;min-width:0}
+.homepage-feature .primary{padding-inline:16px}
+.demo-caption{font-variant-numeric:tabular-nums}
+.launch-menu{position:relative}
+.launch-menu summary{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 10px;color:var(--muted);cursor:pointer;list-style:none;border:1px solid transparent;border-radius:6px}
+.launch-menu summary::-webkit-details-marker{display:none}
+.launch-menu summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-2px) rotate(45deg)}
+.launch-menu[open] summary,.launch-menu summary:hover{color:var(--ink);background:var(--panel);border-color:var(--line)}
+.launch-menu[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.launch-menu summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.launch-options{position:absolute;inset-block-start:calc(100% + 5px);inset-inline-end:0;display:grid;z-index:6;inline-size:max-content;max-inline-size:min(18rem,calc(100vw - 40px));padding:5px;background:#14202d;border:1px solid #425469;border-radius:7px;box-shadow:0 8px 24px #0007}
+.launch-menu:not([open]) .launch-options{display:none}
+.launch-options button{min-height:44px;text-align:start;padding:8px 13px;border:0;border-radius:4px;background:transparent;color:var(--ink);white-space:normal}
+.launch-options button:hover,.launch-options button:focus-visible{background:#26374a}
+.command-head{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.command-head h2{margin:0;font-size:15px}
+#scenario-settings-toggle{min-height:44px}
+#scenario-settings-toggle[aria-expanded=true]{background:#203745;border-color:#6b9eaa}
+#scenario-settings-toggle span:not(.settings-icon){color:var(--ink);margin:0}
+#scenario-settings-toggle .settings-icon{margin:0;margin-inline-end:4px;color:var(--mint)}
+.scenario-settings{grid-column:1/-1;min-width:0;border:1px solid #3b5667;border-inline-start:3px solid #6dbac3;border-radius:8px;padding:12px 14px;background:#111d29}
+.scenario-settings[hidden],.map-conditions[hidden],#weather-result[hidden],#incident-error[hidden]{display:none}
+.scenario-settings .rain-panel{border:0;border-radius:0;background:transparent;margin:0;padding:0 0 10px;gap:9px 20px}
+.scenario-settings .incident-panel{margin-block-start:8px}
+.weather-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 9px;border-block-start:1px solid var(--line);padding-block:10px 3px}
+.weather-form label,.weather-form p{grid-column:1/-1}
+.weather-form label{font-size:14px;font-weight:700}
+.weather-form input{min-width:0;min-height:42px;background:#0b141f;border:1px solid #3c5064;border-radius:6px;padding:6px 10px;color:var(--ink)}
+.weather-actions{display:flex;gap:7px;flex-wrap:wrap}
+.weather-form p,#incident-error{margin:1px 0;font-size:13px;color:var(--muted)}
+#weather-result{color:var(--mint)}
+#weather-result.error,#incident-error{color:#ffb1a4}
+.map-conditions{padding:6px 14px;background:#122131;border-block-start:1px solid #314459}
+.condition-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;min-height:26px}
+.condition-row+.condition-row{border-block-start:1px solid #293d50}
+.condition-side{color:#9de1d6;font-size:11px;border:1px solid #416272;padding:2px 5px;border-radius:4px}
+.condition-item{color:#e2eaf4;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.condition-item+.condition-item::before{content:"·";color:#91a8bc;margin-inline-end:8px}
+.condition-next{color:#afc6da}
+.condition-incident{color:#ffc1a5}
+@media(max-width:570px){
+  .hero{padding-block:18px 14px}
+  .demo-hero{gap:6px 14px}
+  .homepage-options{gap:4px}
+  .launch-menu:first-child .launch-options{inset-inline:0 auto}
+  .weather-form{grid-template-columns:minmax(0,1fr)}
+  .scenario-settings{padding-inline:10px}
+  .map-conditions{padding-inline:8px}
+}
 </style>
 </head>
 <body>
@@ -309,11 +364,25 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 <h1><span class="hero-title" data-copy="title"></span><span data-copy="punctuation"></span></h1>
 <p data-copy="subtitle"></p>
 <div class="demo-hero">
-  <button type="button" id="history-open" class="primary" data-hist="launch">Historical replay</button>
-  <button type="button" class="primary" id="twin-open" data-twin="launch">District network</button>
-  <button type="button" id="attraction-demo-play" class="primary"><span aria-hidden="true">▶</span> <span data-copy="tourLaunch"></span></button>
-  <button type="button" id="demo-play" class="ghost"><span aria-hidden="true">▶</span> <span class="button-label" data-copy="demoRun"></span></button>
-  <span class="demo-caption" data-copy="demoCaption"></span>
+  <div class="homepage-feature">
+    <button type="button" id="demo-play" class="primary" aria-describedby="demo-caption"><span aria-hidden="true">▶</span> <span class="button-label" data-copy="demoRun"></span></button>
+    <span class="demo-caption" id="demo-caption" data-copy="demoCaption"></span>
+  </div>
+  <div class="homepage-options">
+    <details class="launch-menu" id="more-demos">
+      <summary data-copy="moreDemos"></summary>
+      <div class="launch-options">
+        <button type="button" id="attraction-demo-play" data-copy="tourLaunch"></button>
+        <button type="button" id="twin-open" data-twin="launch">District network</button>
+      </div>
+    </details>
+    <details class="launch-menu" id="advanced-tools">
+      <summary data-copy="advancedTools"></summary>
+      <div class="launch-options">
+        <button type="button" id="history-open" data-hist="launch">Historical replay</button>
+      </div>
+    </details>
+  </div>
 </div>
 <div class="venue-select">
   <label for="city"><span class="venue-icon" aria-hidden="true">◎</span> <span data-copy="city"></span></label>
@@ -340,6 +409,7 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   </div>
 </section>
 <section class="commands" data-aria="inputs">
+<header class="command-head"><h2 data-copy="commandHeading"></h2><button type="button" id="scenario-settings-toggle" class="ghost" aria-expanded="false" aria-controls="scenario-settings"><span class="settings-icon" aria-hidden="true">⚙</span> <span data-copy="scenarioSettings"></span></button></header>
 <form id="scenario-form" class="command">
 <label for="scenario"><span class="step">A</span> <span data-copy="scenario"></span> <small data-copy="scenarioTag"></small></label>
 <textarea id="scenario" rows="2" maxlength="240" dir="auto" required></textarea>
@@ -350,28 +420,7 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 <textarea id="intervention" rows="2" maxlength="240" dir="auto" required></textarea>
 <button class="secondary" type="submit"><span aria-hidden="true">◈</span> <span class="button-label" data-copy="compare"></span></button>
 </form>
-</section>
-<section class="branch-panel" aria-labelledby="branch-heading">
-  <div class="branch-head">
-    <div><h2 id="branch-heading" data-copy="branchTitle"></h2><p data-copy="branchHint"></p></div>
-    <button id="branch-example" type="button" class="ghost" data-copy="branchTry"></button>
-  </div>
-  <form id="branch-form">
-    <label class="sr-only" for="branch-command" data-copy="branchTitle"></label>
-    <input id="branch-command" type="text" dir="auto" maxlength="180" required aria-describedby="branch-output">
-    <button class="secondary" type="submit" data-copy="branchPreview"></button>
-  </form>
-  <p id="branch-output" role="status" aria-live="polite"></p>
-  <div class="branch-actions">
-    <button id="branch-apply" type="button" class="primary" data-copy="branchApply" hidden></button>
-    <button id="branch-remove" type="button" class="ghost" data-copy="branchRemove" hidden></button>
-    <button id="branch-jump" type="button" class="ghost" data-copy="branchJump" hidden></button>
-  </div>
-</section>
-<div class="profile-cases" id="profile-cases" hidden>
-  <strong data-copy="profileCases"></strong>
-  <div id="profile-case-buttons"></div>
-</div>
+<div class="scenario-settings" id="scenario-settings" hidden>
 <section class="rain-panel" aria-labelledby="rain-title">
   <div class="rain-control">
     <div class="rain-heading"><label id="rain-title" for="rain-intensity" data-copy="rainIntensity"></label><output id="rain-value" for="rain-intensity"></output></div>
@@ -381,11 +430,20 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   <div class="rain-tools">
     <p id="rain-hint" data-copy="rainHint"></p>
     <div class="rain-actions">
-      <button id="rain-example" type="button" class="ghost" data-copy="rainTry"></button>
       <button id="rain-follow" type="button" class="ghost" data-copy="rainFromText" disabled></button>
     </div>
   </div>
 </section>
+<form class="weather-form" id="weather-form">
+  <label for="weather-command" data-copy="timedWeather"></label>
+  <input id="weather-command" type="text" maxlength="240" dir="auto" data-placeholder="rainExample" aria-describedby="weather-hint weather-result" required>
+  <div class="weather-actions">
+    <button type="button" id="rain-example" class="ghost" data-copy="weatherExample"></button>
+    <button type="submit" class="secondary" data-copy="weatherApply"></button>
+  </div>
+  <p id="weather-hint" data-copy="weatherHint"></p>
+  <p id="weather-result" role="status" hidden></p>
+</form>
 <p id="rain-schedule" hidden></p>
 <details class="incident-panel" id="incident-panel">
   <summary><strong data-copy="incidentPanel"></strong> <span data-copy="incidentPanelHint"></span></summary>
@@ -404,44 +462,15 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
     <button type="button" id="incident-apply" class="ghost" data-copy="incidentApply"></button>
   </div>
   <p id="incident-model-note"></p>
+  <p id="incident-error" role="status" hidden></p>
 </details>
 <p id="incident-schedule" hidden></p>
-<details class="advisor" id="advisor">
-  <summary><strong data-copy="advisorTitle"></strong> <span data-copy="advisorGoal"></span></summary>
-  <div class="advisor-help">
-    <p data-copy="advisorHint"></p>
-    <div class="advisor-examples">
-      <button id="advisor-example" type="button" class="ghost" data-copy="advisorTry"></button>
-      <button id="advisor-rule-example" type="button" class="ghost" data-copy="advisorTryRule"></button>
-    </div>
-  </div>
-  <p id="advisor-understood" class="advisor-understood" hidden></p>
-  <p id="advisor-status" role="status" aria-live="polite" hidden></p>
-  <div id="advisor-options"></div>
-  <section id="stress-panel" class="stress-panel" aria-labelledby="stress-title">
-    <h3 id="stress-title" data-copy="stressTitle"></h3>
-    <p id="stress-setup"></p>
-    <p id="stress-empty" data-copy="stressNeedPlans"></p>
-    <form id="stress-form" class="stress-form" hidden>
-      <label for="stress-a" data-copy="stressPlanA"></label>
-      <select id="stress-a"></select>
-      <label for="stress-b" data-copy="stressPlanB"></label>
-      <select id="stress-b"></select>
-      <button type="submit" class="secondary" data-copy="stressRun"></button>
-    </form>
-    <p id="stress-status" role="status" aria-live="polite" hidden></p>
-    <div id="stress-results" hidden>
-      <div id="stress-summary" class="stress-summary"></div>
-      <p data-copy="stressRule"></p>
-      <div class="stress-table-scroll" tabindex="0" data-aria="stressCases">
-        <table class="stress-table" aria-labelledby="stress-title">
-          <thead><tr><th scope="col" data-copy="stressCases"></th><th scope="col" data-copy="stressPlanA"></th><th scope="col" data-copy="stressPlanB"></th><th scope="col" data-copy="stressResult"></th></tr></thead>
-          <tbody id="stress-rows"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-</details>
+</div>
+</section>
+<div class="profile-cases" id="profile-cases" hidden>
+  <strong data-copy="profileCases"></strong>
+  <div id="profile-case-buttons"></div>
+</div>
 <p id="feedback" role="status" aria-live="polite"></p>
 <section id="demo-story" class="demo-story" aria-labelledby="demo-title" hidden>
   <div class="demo-story-main">
@@ -551,6 +580,7 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   <p id="camera-guide" data-copy="cameraGuide" hidden></p>
   <p id="map-fallback" role="status" data-copy="cameraFallback" hidden></p>
 </div>
+<div class="map-conditions" id="map-conditions" role="group" data-aria="liveConditions" hidden></div>
 <div class="maps" id="maps"></div>
 <div class="transport" dir="ltr">
 <button class="play" id="play" type="button">▶</button>
@@ -565,6 +595,59 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 <div class="results-title"><h2 data-copy="results"></h2><span data-copy="fullRun"></span></div>
 <div id="metrics" class="metrics"></div>
 </section>
+<section class="branch-panel" aria-labelledby="branch-heading">
+  <div class="branch-head">
+    <div><h2 id="branch-heading" data-copy="branchTitle"></h2><p data-copy="branchHint"></p></div>
+    <button id="branch-example" type="button" class="ghost" data-copy="branchTry"></button>
+  </div>
+  <form id="branch-form">
+    <label class="sr-only" for="branch-command" data-copy="branchTitle"></label>
+    <input id="branch-command" type="text" dir="auto" maxlength="180" required aria-describedby="branch-output">
+    <button class="secondary" type="submit" data-copy="branchPreview"></button>
+  </form>
+  <p id="branch-output" role="status" aria-live="polite"></p>
+  <div class="branch-actions">
+    <button id="branch-apply" type="button" class="primary" data-copy="branchApply" hidden></button>
+    <button id="branch-remove" type="button" class="ghost" data-copy="branchRemove" hidden></button>
+    <button id="branch-jump" type="button" class="ghost" data-copy="branchJump" hidden></button>
+  </div>
+</section>
+<details class="advisor" id="advisor">
+  <summary><strong data-copy="advisorTitle"></strong> <span data-copy="advisorGoal"></span></summary>
+  <div class="advisor-help">
+    <p data-copy="advisorHint"></p>
+    <div class="advisor-examples">
+      <button id="advisor-example" type="button" class="ghost" data-copy="advisorTry"></button>
+      <button id="advisor-rule-example" type="button" class="ghost" data-copy="advisorTryRule"></button>
+    </div>
+  </div>
+  <p id="advisor-understood" class="advisor-understood" hidden></p>
+  <p id="advisor-status" role="status" aria-live="polite" hidden></p>
+  <div id="advisor-options"></div>
+  <section id="stress-panel" class="stress-panel" aria-labelledby="stress-title">
+    <h3 id="stress-title" data-copy="stressTitle"></h3>
+    <p id="stress-setup"></p>
+    <p id="stress-empty" data-copy="stressNeedPlans"></p>
+    <form id="stress-form" class="stress-form" hidden>
+      <label for="stress-a" data-copy="stressPlanA"></label>
+      <select id="stress-a"></select>
+      <label for="stress-b" data-copy="stressPlanB"></label>
+      <select id="stress-b"></select>
+      <button type="submit" class="secondary" data-copy="stressRun"></button>
+    </form>
+    <p id="stress-status" role="status" aria-live="polite" hidden></p>
+    <div id="stress-results" hidden>
+      <div id="stress-summary" class="stress-summary"></div>
+      <p data-copy="stressRule"></p>
+      <div class="stress-table-scroll" tabindex="0" data-aria="stressCases">
+        <table class="stress-table" aria-labelledby="stress-title">
+          <thead><tr><th scope="col" data-copy="stressCases"></th><th scope="col" data-copy="stressPlanA"></th><th scope="col" data-copy="stressPlanB"></th><th scope="col" data-copy="stressResult"></th></tr></thead>
+          <tbody id="stress-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</details>
 <section class="review-panel" id="review-panel" aria-labelledby="review-title">
   <div class="review-head"><div><h2 id="review-title" data-copy="replayTitle"></h2><p data-copy="replayHint"></p></div>
     <button id="share-copy" class="ghost" type="button" data-copy="shareLabel"></button></div>
@@ -2724,6 +2807,7 @@ if(typeof module!=='undefined') module.exports=CityStress;
 const CityI18n = (() => {
   const locales = {
     en: {
+      moreDemos:"More demos", advancedTools:"Advanced tools", commandHeading:"Build a scenario", scenarioSettings:"Scenario settings", timedWeather:"Timed weather", weatherExample:"Fill example", weatherApply:"Apply to B", weatherHint:"Set when the rain changes on the simulation clock. This keeps the other B settings.", weatherApplied:"Weather schedule applied to B.", liveConditions:"Live scenario conditions", railResumes:"Rail reopens at {time}", railResumed:"Rail reopened at {time}", incidentStarts:"{kind} at {stop} from {time}", weatherNext:"{phase} from {time}",
       stressSetup:"Six cases start from the selected scenario. Both plans share the same crowd in each case. A rail delay is tested when service can open; otherwise the test reduces shuttle seat capacity.", stressInvalid:"These plans could not be evaluated under the current scenario settings.", stressDemandCap:"Capped at 2,500", stressHeavyStart:"Heavy rain from the start", stressSeatReduction:"Reduced shuttle seating", stressLaterRail:"Rail opens 10 min later", stressDemandHeavy:"20% more people and heavy rain from the start", stressCombinedSeats:"More people, heavy rain and fewer seats", stressCombinedRail:"More people, heavy rain and later rail", stressSeatsDetail:"Seats per shuttle: {n}", stressRailDetail:"Rail opens at {time}", stressRailClosed:"Rail remains closed",
       stressTitle:"Dispatch stress test", stressWembleySetup:"Six fixed cases use a 35-minute post-match departure. The reference storm starts at +15 min and lasts 10 min, with rail reopening at +20 min. Each pair shares the same seeded crowd. Only the fleet allocation differs.", stressNeedPlans:"Ask the advisor for at least two candidate plans to compare.",
       stressPlanA:"Plan A", stressPlanB:"Plan B", stressRun:"Run six cases",
@@ -2781,6 +2865,7 @@ const CityI18n = (() => {
       timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
+      moreDemos:"更多演示", advancedTools:"进阶工具", commandHeading:"配置模拟", scenarioSettings:"场景设置", timedWeather:"定时天气", weatherExample:"填入示例", weatherApply:"应用到 B", weatherHint:"按模拟时间设置雨势变化，不改 B 的其他条件。", weatherApplied:"定时天气已应用到 B。", liveConditions:"场景实时状态", railResumes:"地铁 {time} 恢复", railResumed:"地铁已于 {time} 恢复", incidentStarts:"{time} 起 · {stop} · {kind}", weatherNext:"{time} 起：{phase}",
       stressSetup:"六组对比以当前场景为基准，每组两案使用同一批人。如果轨道交通会开放，就测试延后开放；如果全程关闭，就测试接驳车座位减少。", stressInvalid:"当前场景设定下，这两个方案无法完成压力测试。", stressDemandCap:"人数已达到 2500 人上限", stressHeavyStart:"开场即下暴雨", stressSeatReduction:"接驳车座位减少", stressLaterRail:"轨道交通晚开放 10 分钟", stressDemandHeavy:"人数 +20% 且开场下暴雨", stressCombinedSeats:"人数增加、开场暴雨且座位减少", stressCombinedRail:"人数增加、开场暴雨且轨道交通晚开放", stressSeatsDetail:"每辆车 {n} 座", stressRailDetail:"轨道交通 {time} 开放", stressRailClosed:"轨道交通全程关闭",
       stressTitle:"调度压力测试", stressWembleySetup:"六组固定条件模拟 35 分钟的球赛散场。参考场景在第 15 分钟下暴雨，持续 10 分钟，轨道交通在第 20 分钟恢复。每组使用同一批乘客，两案只改变接驳车分配。", stressNeedPlans:"先让调度顾问给出至少两个候选方案。",
       stressPlanA:"方案 A", stressPlanB:"方案 B", stressRun:"运行六组对比",
@@ -2798,7 +2883,7 @@ const CityI18n = (() => {
       profileApply:"应用", profilePassengers:"乘客", profileLast:"最后一位接驳乘客上车",
       profileRailRiders:"改乘轨道交通人数",
       profileLabel:"场景类型", profileQuick:"原版快速演示", profileFestival:"音乐节散场", profileConcert:"演唱会散场", profileGala:"晚会／演出结束", profileSports:"球赛结束", profileOther:"其他活动", profileCommute:"晚高峰轨道停运", profileQuickNote:"保留原来的短时散场演示。", profileFestivalNote:"多个舞台和出口陆续放人，形成几波客流。", profileConcertNote:"大部分观众在最后一曲结束后集中离开，之后仍有人陆续离场。", profileGalaNote:"演出结束后有人停留聊天、取物，再逐步离场。", profileSportsNote:"终场后几分钟客流陡增，之后逐步回落。", profileOtherNote:"没有明确的统一结束时刻，离场相对平均。", profileCommuteNote:"先有一小批乘客已在站区，之后从周边持续分批到达。恢复运营后，只有随后到达、愿意改乘轨道交通的乘客会改道。", profileWindow:"客流持续时间（分钟）", profileChartCommute:"模拟到站客流", profileChartEvent:"模拟离场客流", profileChartHint:"每根柱子表示 5 分钟内进入模拟的人数，不是上车人数。客流为模型假设。", profileAxis:"{n} 分钟", profileBin:"第 {from}–{to} 分钟：{n} 人", profileCases:"快捷对比", caseReopen:"20 分钟后恢复地铁", caseReopenInput:"20分钟后恢复地铁", caseCapacity:"接驳车改为 36 座", caseCapacityInput:"每辆车36座", caseRecommend:"用两辆车优化", caseRain:"5 分钟后下暴雨", caseRainInput:"5分钟后下暴雨持续10分钟，然后保持小雨", profileRailAt:"{rail} 将于 {time} 恢复", profileRange:"请输入 5 到 90 之间的整数分钟。", railTimingError:"请输入两小时内的恢复时间，例如「20分钟后恢复地铁」。", profileScenarioEvent:"{site}：{event}，{time}。{n} 人等候接驳。", profileScenarioTransit:"{time}，{rail} 晚高峰轨道停运。接下来有 {n} 人陆续到站，需要接驳。",
-      demoRun:"一键演示", demoCaption:"伦敦 3D · 增派两辆车 · 约 25 秒", demoTitle:"伦敦演示 · 温布利球场", demoSetup:"{n} 人 · 下雨 · 轨道交通关闭", advisorTryRule:"试试站点限制", advisorRuleExample:"最多加两辆，但东门不能加车，尽量让最后一位乘客最早上车", advisorGoalLast:"最后一位乘客最早上车", advisorGoalPeak:"排队峰值最低", advisorGoalWait:"最长排队等待最短", advisorUnderstood:"已理解：目标是{objective} · 最多增派 {n} 辆", advisorWholeQueue:"全部站点", advisorRuleMin:"{stop}：至少加 {n} 辆", advisorRuleMax:"{stop}：最多加 {n} 辆", advisorRuleQueue:"{stop}：排队峰值不超过 {n} 人", advisorFeasible:"其中 {n} 种满足限制。", advisorConflict:"没有可行分配：{stop}要求至少加 {min} 辆，但最多只能加 {max} 辆。", advisorBudgetConflict:"没有可行分配：各站合计至少要加 {n} 辆，但最多能加 {max} 辆。", advisorObserved:"{stop}最低排队峰值是 {n} 人，上限是 {max} 人", advisorQueueFailure:"没有方案满足排队上限。{evidence}。", advisorJointFailure:"各个上限单独能达到，但试跑的方案没有一个能同时满足。", advisorPeakGain:"最佳方案的排队峰值减少了 {n} 人。", advisorWaitGain:"最佳方案的最长排队等待缩短了 {time}。", advisorWorstWait:"最长排队等待：{time}", advisorPartial:"满足限制的方案都未能运完；最佳方案仍有 {n} 人未上车。", advisorUnsupported:"有一条限制没识别到。可以设某站的增派上限、下限，或排队峰值上限。",
+      demoRun:"一键体验", demoCaption:"温布利球场 · 3D 接驳对比 · 约 25 秒", demoTitle:"伦敦演示 · 温布利球场", demoSetup:"{n} 人 · 下雨 · 轨道交通关闭", advisorTryRule:"试试站点限制", advisorRuleExample:"最多加两辆，但东门不能加车，尽量让最后一位乘客最早上车", advisorGoalLast:"最后一位乘客最早上车", advisorGoalPeak:"排队峰值最低", advisorGoalWait:"最长排队等待最短", advisorUnderstood:"已理解：目标是{objective} · 最多增派 {n} 辆", advisorWholeQueue:"全部站点", advisorRuleMin:"{stop}：至少加 {n} 辆", advisorRuleMax:"{stop}：最多加 {n} 辆", advisorRuleQueue:"{stop}：排队峰值不超过 {n} 人", advisorFeasible:"其中 {n} 种满足限制。", advisorConflict:"没有可行分配：{stop}要求至少加 {min} 辆，但最多只能加 {max} 辆。", advisorBudgetConflict:"没有可行分配：各站合计至少要加 {n} 辆，但最多能加 {max} 辆。", advisorObserved:"{stop}最低排队峰值是 {n} 人，上限是 {max} 人", advisorQueueFailure:"没有方案满足排队上限。{evidence}。", advisorJointFailure:"各个上限单独能达到，但试跑的方案没有一个能同时满足。", advisorPeakGain:"最佳方案的排队峰值减少了 {n} 人。", advisorWaitGain:"最佳方案的最长排队等待缩短了 {time}。", advisorWorstWait:"最长排队等待：{time}", advisorPartial:"满足限制的方案都未能运完；最佳方案仍有 {n} 人未上车。", advisorUnsupported:"有一条限制没识别到。可以设某站的增派上限、下限，或排队峰值上限。",
       advisorTitle:"推荐调度", advisorGoal:"最早完成接驳上车", advisorHint:"在 B 输入加车上限，再点「创建对比」。可加 0 至 6 辆，人数、天气和轨道交通沿用 A。", advisorTry:"试试推荐", advisorExample:"最多加两辆车，怎么分配才能让人最快离开？", advisorRunning:"正在试跑 {n}／{total} 种分配…", advisorChecked:"在最多加 {budget} 辆的条件下，试跑了 {n} 种分配。", advisorFaster:"最佳方案的最后一位乘客比 A 提前 {time} 上车。", advisorMoreServed:"最佳方案比 A 多运走 {n} 人。", advisorNoGain:"这个上限内，没有更快或能多运人的方案。", advisorBest:"推荐方案", advisorAlternative:"备选 {n}", advisorAdd:"{stop} +{n} 辆", advisorKeep:"维持原来车队", advisorUnserved:"仍有 {n} 人未上车", advisorBoard:"最后上车：{time}", advisorStale:"场景已改变，请重新运行推荐。", advisorRange:"请输入 0 至 6 辆的整数加车上限。", advisorUseB:"请把加车上限填在 B「改变条件」里。", advisorMixed:"推荐只分配新增车辆；请先在 A 设置其他条件。",
       viewMode:"地图视图", cameraTools:"3D 镜头", cameraLeft:"向左旋转", cameraRight:"向右旋转", cameraIn:"放大", cameraOut:"缩小", cameraReset:"重置镜头", cameraGuide:"拖动旋转，双指或滚轮缩放。双屏共用同一个视角。", cameraFallback:"此浏览器暂时无法显示 3D，模拟已切回 2.5D。", canvas3D:"{name}的可旋转 3D 城市地图",
       rainIntensity:"开场雨势", rainDry:"无雨", rainHeavy:"暴雨", rainLight:"小雨", rainRegular:"中雨", rainHint:"拖动可调两边的开场雨势，之后的天气变化仍按指令执行。", rainTry:"试试定时天气", rainFromText:"按文本设定", rainExample:"30分钟后下暴雨维持10分钟，然后保持小雨", weatherSchedule:"请输入类似「30分钟后下暴雨维持10分钟，然后保持小雨」的指令。天气变化需在模拟开始后的两小时内。", rainOffset:"+{time}",
@@ -2838,6 +2923,7 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
+      moreDemos:"Autres démos", advancedTools:"Outils avancés", commandHeading:"Configurer un scénario", scenarioSettings:"Paramètres du scénario", timedWeather:"Météo programmée", weatherExample:"Insérer un exemple", weatherApply:"Appliquer à B", weatherHint:"Programmez la pluie sur le temps de simulation sans modifier les autres paramètres de B.", weatherApplied:"Météo programmée appliquée à B.", liveConditions:"Conditions en cours", railResumes:"Le métro rouvre à {time}", railResumed:"Le métro a rouvert à {time}", incidentStarts:"{kind} à {stop} dès {time}", weatherNext:"{phase} à partir de {time}",
       stressSetup:"Les six cas partent du scénario choisi. Les deux plans de chaque groupe partagent les mêmes voyageurs. Le test retarde l’ouverture du métro si elle est prévue; sinon il réduit le nombre de places par navette.", stressInvalid:"Ces plans ne peuvent pas être évalués avec les réglages actuels.", stressDemandCap:"Plafond de 2 500 personnes", stressHeavyStart:"Forte pluie dès le départ", stressSeatReduction:"Places réduites par navette", stressLaterRail:"Métro ouvert 10 min plus tard", stressDemandHeavy:"20 % de personnes en plus et forte pluie au départ", stressCombinedSeats:"Plus de monde, pluie forte et moins de places", stressCombinedRail:"Plus de monde, pluie forte et métro retardé", stressSeatsDetail:"Places par navette : {n}", stressRailDetail:"Métro ouvert à {time}", stressRailClosed:"Métro fermé pendant toute la simulation",
       stressTitle:"Test de résistance de la desserte", stressWembleySetup:"Six cas fixes simulent 35 minutes de départs après un match. Dans le cas de référence, la forte pluie commence à +15 min et dure 10 min. Le métro rouvre à +20 min. Chaque paire partage les mêmes voyageurs et seule la répartition des navettes diffère.", stressNeedPlans:"Demandez au conseiller au moins deux plans à comparer.",
       stressPlanA:"Plan A", stressPlanB:"Plan B", stressRun:"Lancer les six cas",
@@ -2894,6 +2980,7 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
+      moreDemos:"Más demos", advancedTools:"Herramientas avanzadas", commandHeading:"Configurar un escenario", scenarioSettings:"Ajustes del escenario", timedWeather:"Clima programado", weatherExample:"Usar ejemplo", weatherApply:"Aplicar a B", weatherHint:"Programa los cambios de lluvia sin modificar los demás ajustes de B.", weatherApplied:"Clima programado aplicado a B.", liveConditions:"Condiciones actuales", railResumes:"El metro reabre a las {time}", railResumed:"El metro reabrió a las {time}", incidentStarts:"{kind} en {stop} desde las {time}", weatherNext:"{phase} desde las {time}",
       stressSetup:"Los seis casos parten del escenario elegido. Ambos planes de cada par comparten los mismos viajeros. La prueba retrasa la apertura del metro si procede; de lo contrario reduce las plazas por autobús.", stressInvalid:"No se pudieron evaluar estos planes con la configuración actual.", stressDemandCap:"Límite de 2500 personas", stressHeavyStart:"Lluvia fuerte desde el inicio", stressSeatReduction:"Menos plazas por autobús", stressLaterRail:"Metro abre 10 min más tarde", stressDemandHeavy:"20 % más de personas y lluvia fuerte al comienzo", stressCombinedSeats:"Más gente, lluvia fuerte y menos plazas", stressCombinedRail:"Más gente, lluvia fuerte y metro retrasado", stressSeatsDetail:"Plazas por autobús: {n}", stressRailDetail:"El metro abre a las {time}", stressRailClosed:"El metro sigue cerrado durante toda la simulación",
       stressTitle:"Prueba de resistencia del transporte", stressWembleySetup:"Seis casos fijos simulan 35 minutos de salidas tras un partido. En el caso de referencia, la lluvia fuerte empieza a los 15 min y dura 10 min. El metro reabre a los 20 min. Cada par comparte los mismos viajeros y solo cambia la distribución de autobuses.", stressNeedPlans:"Pide al asesor al menos dos planes para comparar.",
       stressPlanA:"Plan A", stressPlanB:"Plan B", stressRun:"Simular los seis casos",
@@ -2950,6 +3037,7 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
+      moreDemos:"Другие демо", advancedTools:"Дополнительные инструменты", commandHeading:"Настроить сценарий", scenarioSettings:"Настройки сценария", timedWeather:"Расписание погоды", weatherExample:"Вставить пример", weatherApply:"Применить к B", weatherHint:"Задайте изменение дождя, не меняя остальные настройки B.", weatherApplied:"Расписание погоды применено к B.", liveConditions:"Текущие условия", railResumes:"Метро откроется в {time}", railResumed:"Метро открылось в {time}", incidentStarts:"{kind}: {stop}, с {time}", weatherNext:"{phase} с {time}",
       stressSetup:"Шесть случаев основаны на выбранном сценарии. В каждой паре у обоих планов одни и те же пассажиры. Если метро открывается, тест откладывает открытие; если оно закрыто весь период, сокращается вместимость автобусов.", stressInvalid:"Не удалось проверить эти планы с текущими настройками.", stressDemandCap:"Предельная численность — 2500", stressHeavyStart:"Ливень с начала", stressSeatReduction:"Меньше мест в автобусе", stressLaterRail:"Метро открывается на 10 мин позже", stressDemandHeavy:"На 20% больше людей и ливень с начала", stressCombinedSeats:"Больше людей, ливень и меньше мест", stressCombinedRail:"Больше людей, ливень и позднее открытие метро", stressSeatsDetail:"Мест в автобусе: {n}", stressRailDetail:"Метро открывается в {time}", stressRailClosed:"Метро закрыто на протяжении всей симуляции",
       stressTitle:"Стресс-тест автобусных маршрутов", stressWembleySetup:"Шесть фиксированных сценариев моделируют 35 минут отъезда после матча. В базовом случае ливень начинается через 15 минут и длится 10 минут. Метро открывается через 20 минут. Для каждой пары используются одни и те же пассажиры. Меняется только распределение автобусов.", stressNeedPlans:"Запросите у советника как минимум два плана.",
       stressPlanA:"План A", stressPlanB:"План B", stressRun:"Запустить шесть сравнений",
@@ -3006,6 +3094,7 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      moreDemos:"عروض أخرى", advancedTools:"أدوات متقدمة", commandHeading:"إعداد سيناريو", scenarioSettings:"إعدادات السيناريو", timedWeather:"جدولة الطقس", weatherExample:"إدراج مثال", weatherApply:"تطبيق على B", weatherHint:"جدول تغيّرات المطر دون تعديل بقية إعدادات B.", weatherApplied:"تم تطبيق جدول الطقس على B.", liveConditions:"الحالة الحالية للسيناريو", railResumes:"يُفتح المترو عند {time}", railResumed:"أُعيد فتح المترو عند {time}", incidentStarts:"{kind} عند {stop} من {time}", weatherNext:"{phase} من {time}",
       stressSetup:"تنطلق الحالات الست من السيناريو المختار. وتشترك الخطتان في كل حالة في الركاب أنفسهم. يؤخّر الاختبار فتح المترو إن كان سيُفتح، وإلا يقلل مقاعد الحافلات.", stressInvalid:"تعذر تقييم الخطتين باستخدام إعدادات السيناريو الحالية.", stressDemandCap:"الحد الأقصى 2500 شخص", stressHeavyStart:"مطر غزير منذ البداية", stressSeatReduction:"مقاعد أقل في كل حافلة", stressLaterRail:"يفتح المترو بعد 10 دقائق إضافية", stressDemandHeavy:"زيادة العدد 20٪ ومطر غزير منذ البداية", stressCombinedSeats:"عدد أكبر ومطر غزير ومقاعد أقل", stressCombinedRail:"عدد أكبر ومطر غزير وتأخر فتح المترو", stressSeatsDetail:"المقاعد لكل حافلة: {n}", stressRailDetail:"يفتح المترو عند {time}", stressRailClosed:"يظل المترو مغلقًا طوال المحاكاة",
       stressTitle:"اختبار متانة خطط النقل", stressWembleySetup:"تحاكي ست حالات ثابتة مغادرة الجمهور بعد مباراة خلال 35 دقيقة. في الحالة المرجعية يبدأ المطر الغزير بعد 15 دقيقة ويستمر 10 دقائق، ويعاد فتح المترو بعد 20 دقيقة. يستخدم كل زوج الركاب أنفسهم ويختلف توزيع الحافلات فقط.", stressNeedPlans:"اطلب من المستشار خطتين على الأقل للمقارنة.",
       stressPlanA:"الخطة A", stressPlanB:"الخطة B", stressRun:"شغّل الحالات الست",
@@ -4149,7 +4238,7 @@ function localizePage(previousLanguage,previousVenue=venue) {
   for (const element of document.querySelectorAll('[data-copy]')) {
     element.textContent=msg(element.dataset.copy);
   }
-  for (const [selector,attribute,key] of [['[data-aria]','aria-label','aria'],['[data-title]','title','title']]) {
+  for (const [selector,attribute,key] of [['[data-aria]','aria-label','aria'],['[data-title]','title','title'],['[data-placeholder]','placeholder','placeholder']]) {
     for (const element of document.querySelectorAll(selector)) {
       element.setAttribute(attribute,msg(element.dataset[key]));
     }
@@ -4439,8 +4528,10 @@ function setCommandBusy(active){
   $('branch-example').disabled=active;
   $('branch-form').querySelector('button').disabled=active;
   $('branch-apply').disabled=active;
-  $('demo-play').disabled=active;
-  $('attraction-demo-play').disabled=active;
+  for(const id of ['demo-play','attraction-demo-play','twin-open','history-open','rain-intensity','rain-example','incident-apply','weather-command'])
+    $(id).disabled=active;
+  $('rain-follow').disabled=active||rainOverride===null;
+  $('weather-form').querySelector('[type=submit]').disabled=active;
   $('profile').disabled=active;
   $('arrival-minutes').disabled=active;
   $('profile-apply').disabled=active;
@@ -4588,7 +4679,19 @@ function renderIncidentPanel(){
   }).join(' | ');
 }
 function incidentFeedback(error){
-  feedback={error,sourceLanguage:language};renderFeedback();
+  const note=$('incident-error');
+  note.hidden=false;
+  note.textContent=msg(error);
+}
+function applySettingsToB(next){
+  CityEngine.validate(next);
+  exitDemo();clearAdvisor();invalidateShare();replayFocus=0;
+  clearFork();
+  comparisonSource=next;
+  variant=CityEngine.simulate(effectiveConfig(next),people,venue);
+  time=0;selected=null;feedback={prefix:'B'};
+  rebuild();renderFeedback();
+  setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 function applyIncident(){
   if(commandBusy) return;
@@ -4606,13 +4709,7 @@ function applyIncident(){
     if(type==='exit' && next.profile==='commute'){incidentFeedback('incidentEventOnly');return;}
     next.incident=i;
   }
-  CityEngine.validate(next);
-  exitDemo();clearAdvisor();invalidateShare();replayFocus=0;
-  clearFork();
-  comparisonSource=next;
-  variant=CityEngine.simulate(effectiveConfig(next),people,venue);
-  time=0;selected=null;feedback={prefix:'B'};
-  rebuild();renderFeedback();setPlaying(true);
+  applySettingsToB(next);
 }
 function replayText(run,index,elapsed){
   const info=CityReplay.snapshot(run,elapsed);
@@ -4682,7 +4779,7 @@ function renderRainControl() {
   const label=percentages.format(level);
   $('rain-value').value=label;
   input.setAttribute('aria-valuetext',label+(level===0?' · '+msg('rainDry'):level===1?' · '+msg('rainHeavy'):''));
-  $('rain-follow').disabled=rainOverride===null;
+  $('rain-follow').disabled=commandBusy||rainOverride===null;
   const active=activeRuns();
   const lines=active.flatMap(([run,j])=>!run.config.rainPlan?.length ? [] :
     [isolate(side(j))+': '+run.config.rainPlan.map(change=>
@@ -4785,6 +4882,8 @@ function createCard(run,index) {
   return {element,map,run,weather,incidentBadge,visitors:element.querySelector('.visitor-status'),dispatch:element.querySelector('.reinforcement-badge'),inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
+  $('weather-result').hidden=true;
+  $('incident-error').hidden=true;
   for(const card of cards) card.map.dispose?.();
   cards=[];
   mapRegion.replaceChildren();
@@ -4840,6 +4939,53 @@ function inspect(run,index,time,frame) {
   });
   return status+'\n'+routeDetails(run,index);
 }
+let previousConditions='';
+function renderMapConditions(t){
+  const rows=new Map();
+  for(const [run,index] of activeRuns()){
+    const cfg=run.config;
+    const level=run.weather.at(t);
+    const bits=[];
+    const next=cfg.rainPlan?.find(change=>change.at>t);
+    if(level>0||cfg.rainPlan?.length||rainOverride!==null){
+      bits.push(['weather',phaseLabel(level)]);
+      if(next) bits.push(['next',msg('weatherNext',{phase:phaseLabel(next.intensity??CityRain.initial(cfg)),time:clock(cfg.start+next.at).slice(0,5)})]);
+    }
+    if(cfg.profile!=='attraction'){
+      const reopening=cfg.railReopensAt;
+      bits.push(['rail',reopening===undefined?msg(cfg.metro?'metroOpen':'metroClosed'):
+        msg(t<reopening?'railResumes':'railResumed',{time:clock(cfg.start+reopening).slice(0,5)})]);
+    }
+    const incident=cfg.incident;
+    if(incident && (incident.end===null||t<incident.end)){
+      const kind=msg(incidentKindKey(incident)),stop=incidentRouteName(incident);
+      bits.push(['incident',t<incident.at?msg('incidentStarts',{kind,stop,time:clock(cfg.start+incident.at).slice(0,5)}):kind+' · '+stop]);
+    }
+    const key=JSON.stringify(bits);
+    if(!rows.has(key))rows.set(key,{bits,sides:[]});
+    rows.get(key).sides.push(side(index));
+  }
+  const signature=JSON.stringify([...rows.values()]);
+  if(signature===previousConditions)return;
+  previousConditions=signature;
+  const strip=$('map-conditions');
+  const groups=[];
+  for(const {bits,sides} of rows.values()){
+    if(!bits.length&&rows.size===1)continue;
+    const row=document.createElement('div');row.className='condition-row';
+    if(rows.size>1){
+      const badge=document.createElement('b');badge.className='condition-side';badge.dir='ltr';
+      badge.textContent=sides.join(' / ');row.append(badge);
+    }
+    if(!bits.length)bits.push(['weather',msg('rainDry')]);
+    for(const [kind,label] of bits){
+      const item=document.createElement('span');item.className='condition-item condition-'+kind;
+      item.textContent=label;row.append(item);
+    }
+    groups.push(row);
+  }
+  strip.replaceChildren(...groups);strip.hidden=!groups.length;
+}
 function render() {
   const t=Math.floor(time);
   const finished=t>=endTime();
@@ -4852,6 +4998,7 @@ function render() {
   $('run-status').textContent=msg(finished?'finished':playing?'running':t?'paused':'ready');
   $('live-dot').classList.toggle('active',playing);
   renderAttractionStory();
+  renderMapConditions(t);
   for(const card of cards){
     const frame=card.run.frames[Math.min(card.run.duration,t)];
     // Weather is shown on the shared clock, even when one queue clears early.
@@ -5141,9 +5288,29 @@ $('rain-follow').addEventListener('click',()=>{
   rainOverride=null;
   refreshRain();
 });
+$('scenario-settings-toggle').addEventListener('click',event=>{
+  const panel=$('scenario-settings');
+  panel.hidden=!panel.hidden;
+  event.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));
+});
 $('rain-example').addEventListener('click',()=>{
-  $('intervention').value=commandText('rainExample');
-  $('intervention').focus();
+  $('weather-command').value=commandText('rainExample');
+  $('weather-command').focus();
+});
+$('weather-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(commandBusy)return;
+  const note=$('weather-result');
+  try{
+    // This field may only change timed weather. Keep the active B fleet, rail and incident settings.
+    const schedule=CityRainInput.parse($('weather-command').value.trim(),language);
+    if(!schedule||/[\p{L}\p{N}]/u.test(schedule.rest))throw new CityEngine.InputError('weatherSchedule');
+    applySettingsToB({...(comparisonSource??scenarioSource),rainPlan:schedule.plan});
+    note.textContent=msg('weatherApplied');note.classList.remove('error');
+  }catch(error){
+    note.textContent=msg('weatherSchedule');note.classList.add('error');
+  }
+  note.hidden=false;
 });
 $('profile').addEventListener('change',event=>{
   if(commandBusy) return;
@@ -5164,7 +5331,21 @@ $('arrival-minutes').addEventListener('keydown',event=>{
   if(event.key==='Enter'){event.preventDefault();applyArrivalWindow();}
 });
 $('profile-apply').addEventListener('click',applyArrivalWindow);
-$('demo-play').addEventListener('click',startLondonDemo);
+for(const id of ['more-demos','advanced-tools']){
+  const menu=$(id);
+  menu.addEventListener('toggle',()=>{
+    if(menu.open)$(id==='more-demos'?'advanced-tools':'more-demos').open=false;
+  });
+  menu.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&menu.open){
+      event.preventDefault();menu.open=false;menu.querySelector('summary').focus();
+    }
+  });
+}
+$('demo-play').addEventListener('click',()=>{
+  $('more-demos').open=false;$('advanced-tools').open=false;
+  startLondonDemo();
+});
 $('attraction-demo-play').addEventListener('click',()=>startAttractionDemo());
 $('tour-replay').addEventListener('click',replayTour);
 $('tour-compare').addEventListener('click',()=>seekTour('peak'));
@@ -5856,7 +6037,8 @@ if(typeof module!=='undefined')module.exports=CityTwinModel;
       if(url.searchParams.get('demo')==='districts')url.searchParams.delete('demo');
       history.replaceState(null,'',url);
     }
-    $('twin-open').focus();
+    const menu=$('more-demos');
+    (menu.open?$('twin-open'):menu.querySelector('summary')).focus();
   });
   $('twin-plan').addEventListener('submit',event=>{event.preventDefault();install();});
   for(const btn of panel.querySelectorAll('[data-twin-branch]'))btn.addEventListener('click',()=>{state.branch=Number(btn.dataset.twinBranch);draw();});
@@ -9839,7 +10021,8 @@ if(typeof module!=='undefined')module.exports=CityHistoryTransit;
   }
   $('history-open').addEventListener('click',open);
   $('hist-close').addEventListener('click',()=>{
-    panel.hidden=true;resetBatch();$('history-open').focus();
+    panel.hidden=true;resetBatch();const menu=$('advanced-tools');
+    (menu.open?$('history-open'):menu.querySelector('summary')).focus();
   });
   $('hist-form').addEventListener('submit',event=>{event.preventDefault();install($('hist-date').value);});
   $('hist-run-batch').addEventListener('click',batch);

@@ -248,7 +248,8 @@
   }
   $('history-open').addEventListener('click',open);
   $('hist-close').addEventListener('click',()=>{
-    panel.hidden=true;resetBatch();$('history-open').focus();
+    panel.hidden=true;resetBatch();const menu=$('advanced-tools');
+    (menu.open?$('history-open'):menu.querySelector('summary')).focus();
   });
   $('hist-form').addEventListener('submit',event=>{event.preventDefault();install($('hist-date').value);});
   $('hist-run-batch').addEventListener('click',batch);

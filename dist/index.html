@@ -4,9 +4,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=all-city-stress-1">
+<link rel="stylesheet" href="./style.css?v=homepage-1">
 <script defer src="./venue.js?v=20261203-15"></script>
-<script defer src="./venues.js?v=all-city-stress-1"></script>
+<script defer src="./venues.js?v=homepage-1"></script>
 <script defer src="./rain.js?v=20261203-15"></script>
 <script defer src="./rain-input.js?v=20261203-15"></script>
 <script defer src="./attraction.js?v=20261203-15"></script>
@@ -19,19 +19,19 @@
 <script defer src="./branch.js?v=20261203-15"></script>
 <script defer src="./attraction-demo.js?v=20261203-15"></script>
 <script defer src="./advisor.js?v=20261203-15"></script>
-<script defer src="./stress.js?v=all-city-stress-1"></script>
-<script defer src="./i18n.js?v=all-city-stress-1"></script>
+<script defer src="./stress.js?v=homepage-1"></script>
+<script defer src="./i18n.js?v=homepage-1"></script>
 <script defer src="./locale-input.js?v=20261203-15"></script>
 <script defer src="./map.js?v=rtl-fix-1"></script>
 <script defer src="./map3d.js?v=rtl-fix-1"></script>
-<script defer src="./app.js?v=all-city-stress-1"></script>
+<script defer src="./app.js?v=homepage-1"></script>
 <script defer src="./rain-behavior.js?v=20261203-15"></script>
 <script defer src="./twin-model.js?v=20261203-15"></script>
-<script defer src="./twin-ui.js?v=20261203-15"></script>
+<script defer src="./twin-ui.js?v=homepage-1"></script>
 <script defer src="./weather-data.js?v=20261203-15"></script>
 <script defer src="./history-transit.js?v=20261203-15"></script>
 <script defer src="./history.js?v=20261203-15"></script>
-<script defer src="./history-ui.js?v=20261203-15"></script>
+<script defer src="./history-ui.js?v=homepage-1"></script>
 </head>
 <body>
 <header class="top">
@@ -55,11 +55,25 @@
 <h1><span class="hero-title" data-copy="title"></span><span data-copy="punctuation"></span></h1>
 <p data-copy="subtitle"></p>
 <div class="demo-hero">
-  <button type="button" id="history-open" class="primary" data-hist="launch">Historical replay</button>
-  <button type="button" class="primary" id="twin-open" data-twin="launch">District network</button>
-  <button type="button" id="attraction-demo-play" class="primary"><span aria-hidden="true">▶</span> <span data-copy="tourLaunch"></span></button>
-  <button type="button" id="demo-play" class="ghost"><span aria-hidden="true">▶</span> <span class="button-label" data-copy="demoRun"></span></button>
-  <span class="demo-caption" data-copy="demoCaption"></span>
+  <div class="homepage-feature">
+    <button type="button" id="demo-play" class="primary" aria-describedby="demo-caption"><span aria-hidden="true">▶</span> <span class="button-label" data-copy="demoRun"></span></button>
+    <span class="demo-caption" id="demo-caption" data-copy="demoCaption"></span>
+  </div>
+  <div class="homepage-options">
+    <details class="launch-menu" id="more-demos">
+      <summary data-copy="moreDemos"></summary>
+      <div class="launch-options">
+        <button type="button" id="attraction-demo-play" data-copy="tourLaunch"></button>
+        <button type="button" id="twin-open" data-twin="launch">District network</button>
+      </div>
+    </details>
+    <details class="launch-menu" id="advanced-tools">
+      <summary data-copy="advancedTools"></summary>
+      <div class="launch-options">
+        <button type="button" id="history-open" data-hist="launch">Historical replay</button>
+      </div>
+    </details>
+  </div>
 </div>
 <div class="venue-select">
   <label for="city"><span class="venue-icon" aria-hidden="true">◎</span> <span data-copy="city"></span></label>
@@ -86,6 +100,7 @@
   </div>
 </section>
 <section class="commands" data-aria="inputs">
+<header class="command-head"><h2 data-copy="commandHeading"></h2><button type="button" id="scenario-settings-toggle" class="ghost" aria-expanded="false" aria-controls="scenario-settings"><span class="settings-icon" aria-hidden="true">⚙</span> <span data-copy="scenarioSettings"></span></button></header>
 <form id="scenario-form" class="command">
 <label for="scenario"><span class="step">A</span> <span data-copy="scenario"></span> <small data-copy="scenarioTag"></small></label>
 <textarea id="scenario" rows="2" maxlength="240" dir="auto" required></textarea>
@@ -96,28 +111,7 @@
 <textarea id="intervention" rows="2" maxlength="240" dir="auto" required></textarea>
 <button class="secondary" type="submit"><span aria-hidden="true">◈</span> <span class="button-label" data-copy="compare"></span></button>
 </form>
-</section>
-<section class="branch-panel" aria-labelledby="branch-heading">
-  <div class="branch-head">
-    <div><h2 id="branch-heading" data-copy="branchTitle"></h2><p data-copy="branchHint"></p></div>
-    <button id="branch-example" type="button" class="ghost" data-copy="branchTry"></button>
-  </div>
-  <form id="branch-form">
-    <label class="sr-only" for="branch-command" data-copy="branchTitle"></label>
-    <input id="branch-command" type="text" dir="auto" maxlength="180" required aria-describedby="branch-output">
-    <button class="secondary" type="submit" data-copy="branchPreview"></button>
-  </form>
-  <p id="branch-output" role="status" aria-live="polite"></p>
-  <div class="branch-actions">
-    <button id="branch-apply" type="button" class="primary" data-copy="branchApply" hidden></button>
-    <button id="branch-remove" type="button" class="ghost" data-copy="branchRemove" hidden></button>
-    <button id="branch-jump" type="button" class="ghost" data-copy="branchJump" hidden></button>
-  </div>
-</section>
-<div class="profile-cases" id="profile-cases" hidden>
-  <strong data-copy="profileCases"></strong>
-  <div id="profile-case-buttons"></div>
-</div>
+<div class="scenario-settings" id="scenario-settings" hidden>
 <section class="rain-panel" aria-labelledby="rain-title">
   <div class="rain-control">
     <div class="rain-heading"><label id="rain-title" for="rain-intensity" data-copy="rainIntensity"></label><output id="rain-value" for="rain-intensity"></output></div>
@@ -127,11 +121,20 @@
   <div class="rain-tools">
     <p id="rain-hint" data-copy="rainHint"></p>
     <div class="rain-actions">
-      <button id="rain-example" type="button" class="ghost" data-copy="rainTry"></button>
       <button id="rain-follow" type="button" class="ghost" data-copy="rainFromText" disabled></button>
     </div>
   </div>
 </section>
+<form class="weather-form" id="weather-form">
+  <label for="weather-command" data-copy="timedWeather"></label>
+  <input id="weather-command" type="text" maxlength="240" dir="auto" data-placeholder="rainExample" aria-describedby="weather-hint weather-result" required>
+  <div class="weather-actions">
+    <button type="button" id="rain-example" class="ghost" data-copy="weatherExample"></button>
+    <button type="submit" class="secondary" data-copy="weatherApply"></button>
+  </div>
+  <p id="weather-hint" data-copy="weatherHint"></p>
+  <p id="weather-result" role="status" hidden></p>
+</form>
 <p id="rain-schedule" hidden></p>
 <details class="incident-panel" id="incident-panel">
   <summary><strong data-copy="incidentPanel"></strong> <span data-copy="incidentPanelHint"></span></summary>
@@ -150,44 +153,15 @@
     <button type="button" id="incident-apply" class="ghost" data-copy="incidentApply"></button>
   </div>
   <p id="incident-model-note"></p>
+  <p id="incident-error" role="status" hidden></p>
 </details>
 <p id="incident-schedule" hidden></p>
-<details class="advisor" id="advisor">
-  <summary><strong data-copy="advisorTitle"></strong> <span data-copy="advisorGoal"></span></summary>
-  <div class="advisor-help">
-    <p data-copy="advisorHint"></p>
-    <div class="advisor-examples">
-      <button id="advisor-example" type="button" class="ghost" data-copy="advisorTry"></button>
-      <button id="advisor-rule-example" type="button" class="ghost" data-copy="advisorTryRule"></button>
-    </div>
-  </div>
-  <p id="advisor-understood" class="advisor-understood" hidden></p>
-  <p id="advisor-status" role="status" aria-live="polite" hidden></p>
-  <div id="advisor-options"></div>
-  <section id="stress-panel" class="stress-panel" aria-labelledby="stress-title">
-    <h3 id="stress-title" data-copy="stressTitle"></h3>
-    <p id="stress-setup"></p>
-    <p id="stress-empty" data-copy="stressNeedPlans"></p>
-    <form id="stress-form" class="stress-form" hidden>
-      <label for="stress-a" data-copy="stressPlanA"></label>
-      <select id="stress-a"></select>
-      <label for="stress-b" data-copy="stressPlanB"></label>
-      <select id="stress-b"></select>
-      <button type="submit" class="secondary" data-copy="stressRun"></button>
-    </form>
-    <p id="stress-status" role="status" aria-live="polite" hidden></p>
-    <div id="stress-results" hidden>
-      <div id="stress-summary" class="stress-summary"></div>
-      <p data-copy="stressRule"></p>
-      <div class="stress-table-scroll" tabindex="0" data-aria="stressCases">
-        <table class="stress-table" aria-labelledby="stress-title">
-          <thead><tr><th scope="col" data-copy="stressCases"></th><th scope="col" data-copy="stressPlanA"></th><th scope="col" data-copy="stressPlanB"></th><th scope="col" data-copy="stressResult"></th></tr></thead>
-          <tbody id="stress-rows"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-</details>
+</div>
+</section>
+<div class="profile-cases" id="profile-cases" hidden>
+  <strong data-copy="profileCases"></strong>
+  <div id="profile-case-buttons"></div>
+</div>
 <p id="feedback" role="status" aria-live="polite"></p>
 <section id="demo-story" class="demo-story" aria-labelledby="demo-title" hidden>
   <div class="demo-story-main">
@@ -297,6 +271,7 @@
   <p id="camera-guide" data-copy="cameraGuide" hidden></p>
   <p id="map-fallback" role="status" data-copy="cameraFallback" hidden></p>
 </div>
+<div class="map-conditions" id="map-conditions" role="group" data-aria="liveConditions" hidden></div>
 <div class="maps" id="maps"></div>
 <div class="transport" dir="ltr">
 <button class="play" id="play" type="button">▶</button>
@@ -311,6 +286,59 @@
 <div class="results-title"><h2 data-copy="results"></h2><span data-copy="fullRun"></span></div>
 <div id="metrics" class="metrics"></div>
 </section>
+<section class="branch-panel" aria-labelledby="branch-heading">
+  <div class="branch-head">
+    <div><h2 id="branch-heading" data-copy="branchTitle"></h2><p data-copy="branchHint"></p></div>
+    <button id="branch-example" type="button" class="ghost" data-copy="branchTry"></button>
+  </div>
+  <form id="branch-form">
+    <label class="sr-only" for="branch-command" data-copy="branchTitle"></label>
+    <input id="branch-command" type="text" dir="auto" maxlength="180" required aria-describedby="branch-output">
+    <button class="secondary" type="submit" data-copy="branchPreview"></button>
+  </form>
+  <p id="branch-output" role="status" aria-live="polite"></p>
+  <div class="branch-actions">
+    <button id="branch-apply" type="button" class="primary" data-copy="branchApply" hidden></button>
+    <button id="branch-remove" type="button" class="ghost" data-copy="branchRemove" hidden></button>
+    <button id="branch-jump" type="button" class="ghost" data-copy="branchJump" hidden></button>
+  </div>
+</section>
+<details class="advisor" id="advisor">
+  <summary><strong data-copy="advisorTitle"></strong> <span data-copy="advisorGoal"></span></summary>
+  <div class="advisor-help">
+    <p data-copy="advisorHint"></p>
+    <div class="advisor-examples">
+      <button id="advisor-example" type="button" class="ghost" data-copy="advisorTry"></button>
+      <button id="advisor-rule-example" type="button" class="ghost" data-copy="advisorTryRule"></button>
+    </div>
+  </div>
+  <p id="advisor-understood" class="advisor-understood" hidden></p>
+  <p id="advisor-status" role="status" aria-live="polite" hidden></p>
+  <div id="advisor-options"></div>
+  <section id="stress-panel" class="stress-panel" aria-labelledby="stress-title">
+    <h3 id="stress-title" data-copy="stressTitle"></h3>
+    <p id="stress-setup"></p>
+    <p id="stress-empty" data-copy="stressNeedPlans"></p>
+    <form id="stress-form" class="stress-form" hidden>
+      <label for="stress-a" data-copy="stressPlanA"></label>
+      <select id="stress-a"></select>
+      <label for="stress-b" data-copy="stressPlanB"></label>
+      <select id="stress-b"></select>
+      <button type="submit" class="secondary" data-copy="stressRun"></button>
+    </form>
+    <p id="stress-status" role="status" aria-live="polite" hidden></p>
+    <div id="stress-results" hidden>
+      <div id="stress-summary" class="stress-summary"></div>
+      <p data-copy="stressRule"></p>
+      <div class="stress-table-scroll" tabindex="0" data-aria="stressCases">
+        <table class="stress-table" aria-labelledby="stress-title">
+          <thead><tr><th scope="col" data-copy="stressCases"></th><th scope="col" data-copy="stressPlanA"></th><th scope="col" data-copy="stressPlanB"></th><th scope="col" data-copy="stressResult"></th></tr></thead>
+          <tbody id="stress-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</details>
 <section class="review-panel" id="review-panel" aria-labelledby="review-title">
   <div class="review-head"><div><h2 id="review-title" data-copy="replayTitle"></h2><p data-copy="replayHint"></p></div>
     <button id="share-copy" class="ghost" type="button" data-copy="shareLabel"></button></div>

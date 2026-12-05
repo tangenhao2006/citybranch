@@ -172,7 +172,8 @@
       if(url.searchParams.get('demo')==='districts')url.searchParams.delete('demo');
       history.replaceState(null,'',url);
     }
-    $('twin-open').focus();
+    const menu=$('more-demos');
+    (menu.open?$('twin-open'):menu.querySelector('summary')).focus();
   });
   $('twin-plan').addEventListener('submit',event=>{event.preventDefault();install();});
   for(const btn of panel.querySelectorAll('[data-twin-branch]'))btn.addEventListener('click',()=>{state.branch=Number(btn.dataset.twinBranch);draw();});

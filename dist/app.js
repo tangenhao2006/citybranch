@@ -180,7 +180,7 @@ function localizePage(previousLanguage,previousVenue=venue) {
   for (const element of document.querySelectorAll('[data-copy]')) {
     element.textContent=msg(element.dataset.copy);
   }
-  for (const [selector,attribute,key] of [['[data-aria]','aria-label','aria'],['[data-title]','title','title']]) {
+  for (const [selector,attribute,key] of [['[data-aria]','aria-label','aria'],['[data-title]','title','title'],['[data-placeholder]','placeholder','placeholder']]) {
     for (const element of document.querySelectorAll(selector)) {
       element.setAttribute(attribute,msg(element.dataset[key]));
     }
@@ -470,8 +470,10 @@ function setCommandBusy(active){
   $('branch-example').disabled=active;
   $('branch-form').querySelector('button').disabled=active;
   $('branch-apply').disabled=active;
-  $('demo-play').disabled=active;
-  $('attraction-demo-play').disabled=active;
+  for(const id of ['demo-play','attraction-demo-play','twin-open','history-open','rain-intensity','rain-example','incident-apply','weather-command'])
+    $(id).disabled=active;
+  $('rain-follow').disabled=active||rainOverride===null;
+  $('weather-form').querySelector('[type=submit]').disabled=active;
   $('profile').disabled=active;
   $('arrival-minutes').disabled=active;
   $('profile-apply').disabled=active;
@@ -619,7 +621,19 @@ function renderIncidentPanel(){
   }).join(' | ');
 }
 function incidentFeedback(error){
-  feedback={error,sourceLanguage:language};renderFeedback();
+  const note=$('incident-error');
+  note.hidden=false;
+  note.textContent=msg(error);
+}
+function applySettingsToB(next){
+  CityEngine.validate(next);
+  exitDemo();clearAdvisor();invalidateShare();replayFocus=0;
+  clearFork();
+  comparisonSource=next;
+  variant=CityEngine.simulate(effectiveConfig(next),people,venue);
+  time=0;selected=null;feedback={prefix:'B'};
+  rebuild();renderFeedback();
+  setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 function applyIncident(){
   if(commandBusy) return;
@@ -637,13 +651,7 @@ function applyIncident(){
     if(type==='exit' && next.profile==='commute'){incidentFeedback('incidentEventOnly');return;}
     next.incident=i;
   }
-  CityEngine.validate(next);
-  exitDemo();clearAdvisor();invalidateShare();replayFocus=0;
-  clearFork();
-  comparisonSource=next;
-  variant=CityEngine.simulate(effectiveConfig(next),people,venue);
-  time=0;selected=null;feedback={prefix:'B'};
-  rebuild();renderFeedback();setPlaying(true);
+  applySettingsToB(next);
 }
 function replayText(run,index,elapsed){
   const info=CityReplay.snapshot(run,elapsed);
@@ -713,7 +721,7 @@ function renderRainControl() {
   const label=percentages.format(level);
   $('rain-value').value=label;
   input.setAttribute('aria-valuetext',label+(level===0?' · '+msg('rainDry'):level===1?' · '+msg('rainHeavy'):''));
-  $('rain-follow').disabled=rainOverride===null;
+  $('rain-follow').disabled=commandBusy||rainOverride===null;
   const active=activeRuns();
   const lines=active.flatMap(([run,j])=>!run.config.rainPlan?.length ? [] :
     [isolate(side(j))+': '+run.config.rainPlan.map(change=>
@@ -816,6 +824,8 @@ function createCard(run,index) {
   return {element,map,run,weather,incidentBadge,visitors:element.querySelector('.visitor-status'),dispatch:element.querySelector('.reinforcement-badge'),inspector:element.querySelector('.inspector'),queueButtons,pins};
 }
 function rebuild() {
+  $('weather-result').hidden=true;
+  $('incident-error').hidden=true;
   for(const card of cards) card.map.dispose?.();
   cards=[];
   mapRegion.replaceChildren();
@@ -871,6 +881,53 @@ function inspect(run,index,time,frame) {
   });
   return status+'\n'+routeDetails(run,index);
 }
+let previousConditions='';
+function renderMapConditions(t){
+  const rows=new Map();
+  for(const [run,index] of activeRuns()){
+    const cfg=run.config;
+    const level=run.weather.at(t);
+    const bits=[];
+    const next=cfg.rainPlan?.find(change=>change.at>t);
+    if(level>0||cfg.rainPlan?.length||rainOverride!==null){
+      bits.push(['weather',phaseLabel(level)]);
+      if(next) bits.push(['next',msg('weatherNext',{phase:phaseLabel(next.intensity??CityRain.initial(cfg)),time:clock(cfg.start+next.at).slice(0,5)})]);
+    }
+    if(cfg.profile!=='attraction'){
+      const reopening=cfg.railReopensAt;
+      bits.push(['rail',reopening===undefined?msg(cfg.metro?'metroOpen':'metroClosed'):
+        msg(t<reopening?'railResumes':'railResumed',{time:clock(cfg.start+reopening).slice(0,5)})]);
+    }
+    const incident=cfg.incident;
+    if(incident && (incident.end===null||t<incident.end)){
+      const kind=msg(incidentKindKey(incident)),stop=incidentRouteName(incident);
+      bits.push(['incident',t<incident.at?msg('incidentStarts',{kind,stop,time:clock(cfg.start+incident.at).slice(0,5)}):kind+' · '+stop]);
+    }
+    const key=JSON.stringify(bits);
+    if(!rows.has(key))rows.set(key,{bits,sides:[]});
+    rows.get(key).sides.push(side(index));
+  }
+  const signature=JSON.stringify([...rows.values()]);
+  if(signature===previousConditions)return;
+  previousConditions=signature;
+  const strip=$('map-conditions');
+  const groups=[];
+  for(const {bits,sides} of rows.values()){
+    if(!bits.length&&rows.size===1)continue;
+    const row=document.createElement('div');row.className='condition-row';
+    if(rows.size>1){
+      const badge=document.createElement('b');badge.className='condition-side';badge.dir='ltr';
+      badge.textContent=sides.join(' / ');row.append(badge);
+    }
+    if(!bits.length)bits.push(['weather',msg('rainDry')]);
+    for(const [kind,label] of bits){
+      const item=document.createElement('span');item.className='condition-item condition-'+kind;
+      item.textContent=label;row.append(item);
+    }
+    groups.push(row);
+  }
+  strip.replaceChildren(...groups);strip.hidden=!groups.length;
+}
 function render() {
   const t=Math.floor(time);
   const finished=t>=endTime();
@@ -883,6 +940,7 @@ function render() {
   $('run-status').textContent=msg(finished?'finished':playing?'running':t?'paused':'ready');
   $('live-dot').classList.toggle('active',playing);
   renderAttractionStory();
+  renderMapConditions(t);
   for(const card of cards){
     const frame=card.run.frames[Math.min(card.run.duration,t)];
     // Weather is shown on the shared clock, even when one queue clears early.
@@ -1172,9 +1230,29 @@ $('rain-follow').addEventListener('click',()=>{
   rainOverride=null;
   refreshRain();
 });
+$('scenario-settings-toggle').addEventListener('click',event=>{
+  const panel=$('scenario-settings');
+  panel.hidden=!panel.hidden;
+  event.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));
+});
 $('rain-example').addEventListener('click',()=>{
-  $('intervention').value=commandText('rainExample');
-  $('intervention').focus();
+  $('weather-command').value=commandText('rainExample');
+  $('weather-command').focus();
+});
+$('weather-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if(commandBusy)return;
+  const note=$('weather-result');
+  try{
+    // This field may only change timed weather. Keep the active B fleet, rail and incident settings.
+    const schedule=CityRainInput.parse($('weather-command').value.trim(),language);
+    if(!schedule||/[\p{L}\p{N}]/u.test(schedule.rest))throw new CityEngine.InputError('weatherSchedule');
+    applySettingsToB({...(comparisonSource??scenarioSource),rainPlan:schedule.plan});
+    note.textContent=msg('weatherApplied');note.classList.remove('error');
+  }catch(error){
+    note.textContent=msg('weatherSchedule');note.classList.add('error');
+  }
+  note.hidden=false;
 });
 $('profile').addEventListener('change',event=>{
   if(commandBusy) return;
@@ -1195,7 +1273,21 @@ $('arrival-minutes').addEventListener('keydown',event=>{
   if(event.key==='Enter'){event.preventDefault();applyArrivalWindow();}
 });
 $('profile-apply').addEventListener('click',applyArrivalWindow);
-$('demo-play').addEventListener('click',startLondonDemo);
+for(const id of ['more-demos','advanced-tools']){
+  const menu=$(id);
+  menu.addEventListener('toggle',()=>{
+    if(menu.open)$(id==='more-demos'?'advanced-tools':'more-demos').open=false;
+  });
+  menu.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&menu.open){
+      event.preventDefault();menu.open=false;menu.querySelector('summary').focus();
+    }
+  });
+}
+$('demo-play').addEventListener('click',()=>{
+  $('more-demos').open=false;$('advanced-tools').open=false;
+  startLondonDemo();
+});
 $('attraction-demo-play').addEventListener('click',()=>startAttractionDemo());
 $('tour-replay').addEventListener('click',replayTour);
 $('tour-compare').addEventListener('click',()=>seekTour('peak'));
