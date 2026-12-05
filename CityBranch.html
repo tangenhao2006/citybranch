@@ -340,6 +340,16 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   .scenario-settings{padding-inline:10px}
   .map-conditions{padding-inline:8px}
 }
+
+.command-review{grid-column:1/-1;padding:12px 15px;background:#192532;border:1px solid #7a6650;border-inline-start:3px solid #f2bd89;border-radius:8px;min-width:0}
+.command-review[hidden],.command-review [hidden],.command-applied[hidden]{display:none}
+.command-review h3{margin:0 0 7px;font-size:15px}
+.command-review p,.command-review li{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.command-review p,.command-review ul{margin:6px 0}
+.command-review [role=status]{color:#ffb1a4}
+#command-clarify,.command-review-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;margin-block-start:8px}
+#command-prompt{background:#0e1823;border:1px solid #5a7084;color:var(--ink);padding:8px 10px;border-radius:6px;max-width:100%;min-height:42px}
+.command-applied{margin:0;padding:8px 14px;border-block-start:1px solid #314459;background:#172b31;color:#b9ece0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -420,6 +430,21 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 <textarea id="intervention" rows="2" maxlength="240" dir="auto" required></textarea>
 <button class="secondary" type="submit"><span aria-hidden="true">◈</span> <span class="button-label" data-copy="compare"></span></button>
 </form>
+<section id="command-review" class="command-review" aria-labelledby="command-question" hidden>
+  <h3 id="command-question" tabindex="-1"></h3>
+  <ul id="command-unsupported" hidden></ul>
+  <p id="command-detail" hidden></p>
+  <form id="command-clarify" hidden>
+    <label for="command-prompt" data-copy="commandAnswer"></label>
+    <input id="command-prompt" type="text" maxlength="24" dir="auto" aria-describedby="command-question command-review-error" required>
+    <button type="submit" id="command-continue" class="secondary" data-copy="commandContinue"></button>
+  </form>
+  <div class="command-review-actions">
+    <button type="button" id="command-confirm-partial" class="secondary" data-copy="commandPartial" hidden></button>
+    <button type="button" id="command-cancel" class="ghost" data-copy="commandEdit"></button>
+  </div>
+  <p id="command-review-error" role="status" hidden></p>
+</section>
 <div class="scenario-settings" id="scenario-settings" hidden>
 <section class="rain-panel" aria-labelledby="rain-title">
   <div class="rain-control">
@@ -581,6 +606,7 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   <p id="map-fallback" role="status" data-copy="cameraFallback" hidden></p>
 </div>
 <div class="map-conditions" id="map-conditions" role="group" data-aria="liveConditions" hidden></div>
+<p id="command-applied" class="command-applied" role="status" hidden></p>
 <div class="maps" id="maps"></div>
 <div class="transport" dir="ltr">
 <button class="play" id="play" type="button">▶</button>
@@ -2807,6 +2833,8 @@ if(typeof module!=='undefined') module.exports=CityStress;
 const CityI18n = (() => {
   const locales = {
     en: {
+      commandAnswer:"Time", commandContinue:"Continue", commandPartial:"Run only the supported changes", commandEdit:"Edit instruction", commandUnsupported:"These conditions are not supported", commandKept:"Nothing has been applied. Edit the instruction or run only the supported changes.", commandNothing:"Nothing has been applied. Edit the instruction to continue.", commandAnswerInvalid:"Enter a time such as 20 minutes or 22:20.", commandApplied:"Applied to {side}: {changes}", commandFleet:"{stop} {delta} shuttles", commandWeatherAt:"{phase} at {time}", commandRainNow:"Starting weather: {phase}", commandSeats:"{n} seats per shuttle", commandStart:"Start at {time}", commandNoChange:"No change from the baseline conditions", railWhen:"When should rail reopen?", rainWhen:"When should the weather change?", relativeTo:"What time should this change be relative to?",
+
       moreDemos:"More demos", advancedTools:"Advanced tools", commandHeading:"Build a scenario", scenarioSettings:"Scenario settings", timedWeather:"Timed weather", weatherExample:"Fill example", weatherApply:"Apply to B", weatherHint:"Set when the rain changes on the simulation clock. This keeps the other B settings.", weatherApplied:"Weather schedule applied to B.", liveConditions:"Live scenario conditions", railResumes:"Rail reopens at {time}", railResumed:"Rail reopened at {time}", incidentStarts:"{kind} at {stop} from {time}", weatherNext:"{phase} from {time}",
       stressSetup:"Six cases start from the selected scenario. Both plans share the same crowd in each case. A rail delay is tested when service can open; otherwise the test reduces shuttle seat capacity.", stressInvalid:"These plans could not be evaluated under the current scenario settings.", stressDemandCap:"Capped at 2,500", stressHeavyStart:"Heavy rain from the start", stressSeatReduction:"Reduced shuttle seating", stressLaterRail:"Rail opens 10 min later", stressDemandHeavy:"20% more people and heavy rain from the start", stressCombinedSeats:"More people, heavy rain and fewer seats", stressCombinedRail:"More people, heavy rain and later rail", stressSeatsDetail:"Seats per shuttle: {n}", stressRailDetail:"Rail opens at {time}", stressRailClosed:"Rail remains closed",
       stressTitle:"Dispatch stress test", stressWembleySetup:"Six fixed cases use a 35-minute post-match departure. The reference storm starts at +15 min and lasts 10 min, with rail reopening at +20 min. Each pair shares the same seeded crowd. Only the fleet allocation differs.", stressNeedPlans:"Ask the advisor for at least two candidate plans to compare.",
@@ -2865,6 +2893,8 @@ const CityI18n = (() => {
       timeout:'Parsing timed out. Please try again.', parseFailed:'Could not parse the instruction. Please try again.'
     },
     zh: {
+      commandAnswer:"填写时间", commandContinue:"继续", commandPartial:"仅运行支持的条件", commandEdit:"修改指令", commandUnsupported:"以下条件暂不支持", commandKept:"尚未应用任何条件。你可以修改指令，或选择只运行支持的部分。", commandNothing:"尚未应用任何条件。请修改指令后再试。", commandAnswerInvalid:"请输入具体时间，例如 20 分钟或 22:20。", commandApplied:"已应用到 {side}：{changes}", commandFleet:"{stop} {delta} 辆", commandWeatherAt:"{time} {phase}", commandRainNow:"开场{phase}", commandSeats:"每辆车 {n} 个座位", commandStart:"{time} 开始", commandNoChange:"条件与基准相同", railWhen:"地铁晚多久恢复？", rainWhen:"雨势什么时候变化？", relativeTo:"这个条件应该从什么时间算起？",
+
       moreDemos:"更多演示", advancedTools:"进阶工具", commandHeading:"配置模拟", scenarioSettings:"场景设置", timedWeather:"定时天气", weatherExample:"填入示例", weatherApply:"应用到 B", weatherHint:"按模拟时间设置雨势变化，不改 B 的其他条件。", weatherApplied:"定时天气已应用到 B。", liveConditions:"场景实时状态", railResumes:"地铁 {time} 恢复", railResumed:"地铁已于 {time} 恢复", incidentStarts:"{time} 起 · {stop} · {kind}", weatherNext:"{time} 起：{phase}",
       stressSetup:"六组对比以当前场景为基准，每组两案使用同一批人。如果轨道交通会开放，就测试延后开放；如果全程关闭，就测试接驳车座位减少。", stressInvalid:"当前场景设定下，这两个方案无法完成压力测试。", stressDemandCap:"人数已达到 2500 人上限", stressHeavyStart:"开场即下暴雨", stressSeatReduction:"接驳车座位减少", stressLaterRail:"轨道交通晚开放 10 分钟", stressDemandHeavy:"人数 +20% 且开场下暴雨", stressCombinedSeats:"人数增加、开场暴雨且座位减少", stressCombinedRail:"人数增加、开场暴雨且轨道交通晚开放", stressSeatsDetail:"每辆车 {n} 座", stressRailDetail:"轨道交通 {time} 开放", stressRailClosed:"轨道交通全程关闭",
       stressTitle:"调度压力测试", stressWembleySetup:"六组固定条件模拟 35 分钟的球赛散场。参考场景在第 15 分钟下暴雨，持续 10 分钟，轨道交通在第 20 分钟恢复。每组使用同一批乘客，两案只改变接驳车分配。", stressNeedPlans:"先让调度顾问给出至少两个候选方案。",
@@ -2923,6 +2953,7 @@ const CityI18n = (() => {
       timeout:'解析超时，请重试。', parseFailed:'无法解析这条指令，请重试。'
     },
     fr: {
+      commandAnswer:"Heure", commandContinue:"Continuer", commandPartial:"Exécuter les changements pris en charge", commandEdit:"Modifier l’instruction", commandUnsupported:"Conditions non prises en charge", commandKept:"Aucun changement n’a été appliqué. Modifiez l’instruction ou exécutez uniquement les changements pris en charge.", commandNothing:"Aucun changement n’a été appliqué. Modifiez l’instruction.", commandAnswerInvalid:"Indiquez une heure ou un délai, par exemple 20 minutes ou 22:20.", commandApplied:"Appliqué à {side} : {changes}", commandFleet:"{stop} : {delta} navettes", commandWeatherAt:"{phase} à {time}", commandRainNow:"Météo au départ : {phase}", commandSeats:"{n} places par navette", commandStart:"Départ à {time}", commandNoChange:"Aucun changement par rapport au scénario initial", railWhen:"Quand le métro doit-il rouvrir ?", rainWhen:"Quand la pluie doit-elle changer ?", relativeTo:"À partir de quel moment faut-il compter ?",
       moreDemos:"Autres démos", advancedTools:"Outils avancés", commandHeading:"Configurer un scénario", scenarioSettings:"Paramètres du scénario", timedWeather:"Météo programmée", weatherExample:"Insérer un exemple", weatherApply:"Appliquer à B", weatherHint:"Programmez la pluie sur le temps de simulation sans modifier les autres paramètres de B.", weatherApplied:"Météo programmée appliquée à B.", liveConditions:"Conditions en cours", railResumes:"Le métro rouvre à {time}", railResumed:"Le métro a rouvert à {time}", incidentStarts:"{kind} à {stop} dès {time}", weatherNext:"{phase} à partir de {time}",
       stressSetup:"Les six cas partent du scénario choisi. Les deux plans de chaque groupe partagent les mêmes voyageurs. Le test retarde l’ouverture du métro si elle est prévue; sinon il réduit le nombre de places par navette.", stressInvalid:"Ces plans ne peuvent pas être évalués avec les réglages actuels.", stressDemandCap:"Plafond de 2 500 personnes", stressHeavyStart:"Forte pluie dès le départ", stressSeatReduction:"Places réduites par navette", stressLaterRail:"Métro ouvert 10 min plus tard", stressDemandHeavy:"20 % de personnes en plus et forte pluie au départ", stressCombinedSeats:"Plus de monde, pluie forte et moins de places", stressCombinedRail:"Plus de monde, pluie forte et métro retardé", stressSeatsDetail:"Places par navette : {n}", stressRailDetail:"Métro ouvert à {time}", stressRailClosed:"Métro fermé pendant toute la simulation",
       stressTitle:"Test de résistance de la desserte", stressWembleySetup:"Six cas fixes simulent 35 minutes de départs après un match. Dans le cas de référence, la forte pluie commence à +15 min et dure 10 min. Le métro rouvre à +20 min. Chaque paire partage les mêmes voyageurs et seule la répartition des navettes diffère.", stressNeedPlans:"Demandez au conseiller au moins deux plans à comparer.",
@@ -2980,6 +3011,7 @@ const CityI18n = (() => {
       timeout:'Le délai d’analyse est dépassé. Réessayez.', parseFailed:'Impossible d’analyser cette phrase. Réessayez.'
     },
     es: {
+      commandAnswer:"Hora", commandContinue:"Continuar", commandPartial:"Ejecutar los cambios compatibles", commandEdit:"Editar instrucción", commandUnsupported:"Condiciones no compatibles", commandKept:"No se ha aplicado ningún cambio. Edita la instrucción o ejecuta solo los cambios compatibles.", commandNothing:"No se ha aplicado ningún cambio. Edita la instrucción.", commandAnswerInvalid:"Introduce una hora o un plazo, por ejemplo 20 minutos o 22:20.", commandApplied:"Aplicado a {side}: {changes}", commandFleet:"{stop}: {delta} autobuses", commandWeatherAt:"{phase} a las {time}", commandRainNow:"Clima inicial: {phase}", commandSeats:"{n} asientos por autobús", commandStart:"Inicio a las {time}", commandNoChange:"Sin cambios respecto al escenario inicial", railWhen:"¿Cuándo debe reabrir el metro?", rainWhen:"¿Cuándo debe cambiar la lluvia?", relativeTo:"¿A partir de qué momento debe contar el plazo?",
       moreDemos:"Más demos", advancedTools:"Herramientas avanzadas", commandHeading:"Configurar un escenario", scenarioSettings:"Ajustes del escenario", timedWeather:"Clima programado", weatherExample:"Usar ejemplo", weatherApply:"Aplicar a B", weatherHint:"Programa los cambios de lluvia sin modificar los demás ajustes de B.", weatherApplied:"Clima programado aplicado a B.", liveConditions:"Condiciones actuales", railResumes:"El metro reabre a las {time}", railResumed:"El metro reabrió a las {time}", incidentStarts:"{kind} en {stop} desde las {time}", weatherNext:"{phase} desde las {time}",
       stressSetup:"Los seis casos parten del escenario elegido. Ambos planes de cada par comparten los mismos viajeros. La prueba retrasa la apertura del metro si procede; de lo contrario reduce las plazas por autobús.", stressInvalid:"No se pudieron evaluar estos planes con la configuración actual.", stressDemandCap:"Límite de 2500 personas", stressHeavyStart:"Lluvia fuerte desde el inicio", stressSeatReduction:"Menos plazas por autobús", stressLaterRail:"Metro abre 10 min más tarde", stressDemandHeavy:"20 % más de personas y lluvia fuerte al comienzo", stressCombinedSeats:"Más gente, lluvia fuerte y menos plazas", stressCombinedRail:"Más gente, lluvia fuerte y metro retrasado", stressSeatsDetail:"Plazas por autobús: {n}", stressRailDetail:"El metro abre a las {time}", stressRailClosed:"El metro sigue cerrado durante toda la simulación",
       stressTitle:"Prueba de resistencia del transporte", stressWembleySetup:"Seis casos fijos simulan 35 minutos de salidas tras un partido. En el caso de referencia, la lluvia fuerte empieza a los 15 min y dura 10 min. El metro reabre a los 20 min. Cada par comparte los mismos viajeros y solo cambia la distribución de autobuses.", stressNeedPlans:"Pide al asesor al menos dos planes para comparar.",
@@ -3037,6 +3069,7 @@ const CityI18n = (() => {
       timeout:'Se agotó el tiempo de análisis. Inténtalo de nuevo.', parseFailed:'No se pudo interpretar la frase. Inténtalo de nuevo.'
     },
     ru: {
+      commandAnswer:"Время", commandContinue:"Продолжить", commandPartial:"Запустить только поддерживаемые изменения", commandEdit:"Изменить команду", commandUnsupported:"Эти условия не поддерживаются", commandKept:"Условия ещё не применены. Отредактируйте команду или запустите только поддерживаемые изменения.", commandNothing:"Условия ещё не применены. Отредактируйте команду.", commandAnswerInvalid:"Укажите время или задержку, например 20 минут или 22:20.", commandApplied:"Применено к {side}: {changes}", commandFleet:"{stop}: {delta} автобусов", commandWeatherAt:"{phase} в {time}", commandRainNow:"Погода в начале: {phase}", commandSeats:"{n} мест в автобусе", commandStart:"Начало в {time}", commandNoChange:"Условия не изменились", railWhen:"Когда открыть метро?", rainWhen:"Когда должен измениться дождь?", relativeTo:"От какого времени вести отсчёт?",
       moreDemos:"Другие демо", advancedTools:"Дополнительные инструменты", commandHeading:"Настроить сценарий", scenarioSettings:"Настройки сценария", timedWeather:"Расписание погоды", weatherExample:"Вставить пример", weatherApply:"Применить к B", weatherHint:"Задайте изменение дождя, не меняя остальные настройки B.", weatherApplied:"Расписание погоды применено к B.", liveConditions:"Текущие условия", railResumes:"Метро откроется в {time}", railResumed:"Метро открылось в {time}", incidentStarts:"{kind}: {stop}, с {time}", weatherNext:"{phase} с {time}",
       stressSetup:"Шесть случаев основаны на выбранном сценарии. В каждой паре у обоих планов одни и те же пассажиры. Если метро открывается, тест откладывает открытие; если оно закрыто весь период, сокращается вместимость автобусов.", stressInvalid:"Не удалось проверить эти планы с текущими настройками.", stressDemandCap:"Предельная численность — 2500", stressHeavyStart:"Ливень с начала", stressSeatReduction:"Меньше мест в автобусе", stressLaterRail:"Метро открывается на 10 мин позже", stressDemandHeavy:"На 20% больше людей и ливень с начала", stressCombinedSeats:"Больше людей, ливень и меньше мест", stressCombinedRail:"Больше людей, ливень и позднее открытие метро", stressSeatsDetail:"Мест в автобусе: {n}", stressRailDetail:"Метро открывается в {time}", stressRailClosed:"Метро закрыто на протяжении всей симуляции",
       stressTitle:"Стресс-тест автобусных маршрутов", stressWembleySetup:"Шесть фиксированных сценариев моделируют 35 минут отъезда после матча. В базовом случае ливень начинается через 15 минут и длится 10 минут. Метро открывается через 20 минут. Для каждой пары используются одни и те же пассажиры. Меняется только распределение автобусов.", stressNeedPlans:"Запросите у советника как минимум два плана.",
@@ -3094,6 +3127,7 @@ const CityI18n = (() => {
       timeout:'Время обработки истекло. Попробуйте ещё раз.', parseFailed:'Не удалось разобрать фразу. Попробуйте ещё раз.'
     },
     ar: {
+      commandAnswer:"الوقت", commandContinue:"متابعة", commandPartial:"تشغيل التغييرات المدعومة فقط", commandEdit:"تعديل التعليمة", commandUnsupported:"هذه الشروط غير مدعومة", commandKept:"لم يُطبَّق أي تغيير. عدّل التعليمة أو شغّل التغييرات المدعومة فقط.", commandNothing:"لم يُطبَّق أي تغيير. عدّل التعليمة.", commandAnswerInvalid:"أدخل وقتًا أو مدة، مثل 20 دقيقة أو 22:20.", commandApplied:"طُبّق على {side}: {changes}", commandFleet:"{stop}: {delta} حافلات", commandWeatherAt:"{phase} عند {time}", commandRainNow:"الطقس عند البداية: {phase}", commandSeats:"{n} مقعدًا لكل حافلة", commandStart:"البداية عند {time}", commandNoChange:"لا تغيير عن السيناريو الأصلي", railWhen:"متى يُعاد فتح المترو؟", rainWhen:"متى يتغيّر المطر؟", relativeTo:"من أي وقت يبدأ حساب هذه المدة؟",
       moreDemos:"عروض أخرى", advancedTools:"أدوات متقدمة", commandHeading:"إعداد سيناريو", scenarioSettings:"إعدادات السيناريو", timedWeather:"جدولة الطقس", weatherExample:"إدراج مثال", weatherApply:"تطبيق على B", weatherHint:"جدول تغيّرات المطر دون تعديل بقية إعدادات B.", weatherApplied:"تم تطبيق جدول الطقس على B.", liveConditions:"الحالة الحالية للسيناريو", railResumes:"يُفتح المترو عند {time}", railResumed:"أُعيد فتح المترو عند {time}", incidentStarts:"{kind} عند {stop} من {time}", weatherNext:"{phase} من {time}",
       stressSetup:"تنطلق الحالات الست من السيناريو المختار. وتشترك الخطتان في كل حالة في الركاب أنفسهم. يؤخّر الاختبار فتح المترو إن كان سيُفتح، وإلا يقلل مقاعد الحافلات.", stressInvalid:"تعذر تقييم الخطتين باستخدام إعدادات السيناريو الحالية.", stressDemandCap:"الحد الأقصى 2500 شخص", stressHeavyStart:"مطر غزير منذ البداية", stressSeatReduction:"مقاعد أقل في كل حافلة", stressLaterRail:"يفتح المترو بعد 10 دقائق إضافية", stressDemandHeavy:"زيادة العدد 20٪ ومطر غزير منذ البداية", stressCombinedSeats:"عدد أكبر ومطر غزير ومقاعد أقل", stressCombinedRail:"عدد أكبر ومطر غزير وتأخر فتح المترو", stressSeatsDetail:"المقاعد لكل حافلة: {n}", stressRailDetail:"يفتح المترو عند {time}", stressRailClosed:"يظل المترو مغلقًا طوال المحاكاة",
       stressTitle:"اختبار متانة خطط النقل", stressWembleySetup:"تحاكي ست حالات ثابتة مغادرة الجمهور بعد مباراة خلال 35 دقيقة. في الحالة المرجعية يبدأ المطر الغزير بعد 15 دقيقة ويستمر 10 دقائق، ويعاد فتح المترو بعد 20 دقيقة. يستخدم كل زوج الركاب أنفسهم ويختلف توزيع الحافلات فقط.", stressNeedPlans:"اطلب من المستشار خطتين على الأقل للمقارنة.",
@@ -4058,6 +4092,359 @@ if(typeof module!=='undefined') module.exports=CityMap3D;
 <script>
 'use strict';
 
+const CityNatural=(()=>{
+  const cap=7200, day=86400;
+  const zhNumber='(?:\\d+(?:\\.\\d+)?|[零〇一二两兩三四五六七八九十百]+|半)';
+  const enSmall={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,
+    eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19};
+  const enTens={twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+  const enNumber='(?:\\d+(?:\\.\\d+)?|'+[...Object.keys(enTens).map(t=>t+'(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?'),...Object.keys(enSmall),'half','an?'].join('|')+')';
+  const zhUnit='(?:分钟|分鐘|分|小时|小時|秒钟|秒鐘|秒)';
+  const enUnit='(?:minutes?|mins?|hours?|hrs?|seconds?|secs?)';
+  const plainNumber=s=>/^[+-]?\d+(?:\.\d+)?$/u.test(s);
+  const visible=s=>s.trim().replace(/^[\s,，、;；:：.!?。！？]+|[\s,，、;；:：.!?。！？]+$/gu,'');
+  const fold=s=>s.normalize('NFKC').replace(/[٠-٩۰-۹]/gu,m=>String(m.charCodeAt(0)&15));
+  const strip=(s,m)=>visible(s.slice(0,m.index)+s.slice(m.index+m[0].length));
+  const goodTime=s=>Number.isInteger(s)&&s>=0&&s<cap;
+  function number(raw){
+    const q=raw.toLowerCase();
+    if(plainNumber(q))return Number(q);
+    if(q==='半'||q==='half')return .5;
+    if(q==='a'||q==='an')return 1;
+    if(Object.hasOwn(enSmall,q))return enSmall[q];
+    const [a,b]=q.split(/[- ]/u);
+    if(Object.hasOwn(enTens,a))return enTens[a]+(b?enSmall[b]:0);
+    const digits={零:0,〇:0,一:1,二:2,两:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+    let current=null,total=0,prev=1000;
+    for(const c of q){
+      const unit=c==='百'?100:c==='十'?10:0;
+      if(unit){if(unit>=prev)return NaN;total+=(current??1)*unit;current=null;prev=unit;}
+      else if(!Object.hasOwn(digits,c)||(current!==null&&current!==0))return NaN;
+      else current=digits[c];
+    }
+    return total+(current??0);
+  }
+  function amount(n,unit){
+    const v=number(n)*(/^(?:h|小)/iu.test(unit)?3600:/^(?:s|秒)/iu.test(unit)?1:60);
+    return Math.abs(v-Math.round(v))<1e-7?Math.round(v):NaN;
+  }
+  const relative=[
+    [new RegExp('(?:再过|再過|又过|又過|随后再过|隨後再過)\\s*('+zhNumber+')\\s*('+zhUnit+')(?:之后|之後|后|後)?','iu'),true],
+    [new RegExp('\\b(?:another\\s+|an\\s+additional\\s+)('+enNumber+')\\s*('+enUnit+')(?:\\s+later)?\\b','iu'),true],
+    [new RegExp('(?:经过|經過|开场后|開場後|开始后|開始後|过|過|第)\\s*('+zhNumber+')\\s*('+zhUnit+')(?:之后|之後|后|後|时|時)?','iu'),false],
+    [new RegExp('(?<![\\p{N}.+-])('+zhNumber+')\\s*('+zhUnit+')\\s*(?:之后|之後|以后|以後|后|後)','iu'),false],
+    [new RegExp('\\b(?:in|after)\\s+('+enNumber+')\\s*('+enUnit+')\\b','iu'),false],
+    [new RegExp('\\b('+enNumber+')\\s*('+enUnit+')\\s+(?:later|after\\s+(?:the\\s+)?start)\\b','iu'),false],
+    [new RegExp('\\b(?:at|on)\\s+('+enUnit+')\\s+('+enNumber+')\\b','iu'),false,true]
+  ];
+  const absolute=/(?<![0-9])(?:(晚上|下午|早上|上午)\s*)?(\d{1,2})\s*(?::\s*(\d{2})(?::(\d{2}))?|[点點时時]\s*(?:(\d{1,2})\s*分?)?|(?=\s*(?:am|pm)\b))\s*(am|pm)?(?![0-9])/iu;
+  const immediate=/(?:现在|現在|立即|马上|馬上|即时|即時|立刻|从一开始|從一開始|\bright\s+now\b|\bimmediately\b|\bnow\b|\bat\s+once\b)/iu;
+  function clock(m){
+    const h=+m[2], n=+(m[3]||m[5]||0), s=+(m[4]||0), half=m[6]?.toLowerCase();
+    const pm=half==='pm'||/晚上|下午/u.test(m[1]||''),am=half==='am'||/早上|上午/u.test(m[1]||'');
+    if(h>23||n>59||s>59||(half&&(h===0||h>12)))return NaN;
+    return (pm&&h<12?h+12:am&&h===12?0:h)*3600+n*60+s;
+  }
+  function timing(s,start,anchor){
+    for(const [r,follow,reversed] of relative){
+      const m=s.match(r);
+      if(m){
+        const value=amount(m[reversed?2:1],m[reversed?1:2]);
+        return {at:follow?(anchor===null?null:anchor+value):value,m,follow};
+      }
+    }
+    const instant=s.match(immediate);
+    if(instant)return {at:0,m:instant,instant:true};
+    const abs=s.match(absolute);
+    if(abs)return {at:(clock(abs)-start+day)%day,m:abs};
+    return null;
+  }
+  const railLegacy=s=>(typeof module==='undefined'?CityRailTiming:require('./rail-timing.js')).parse(s);
+  const rainLegacy=(s,lang)=>(typeof module==='undefined'?CityRainInput:require('./rain-input.js')).parse(s,lang);
+  const railSubject=/(?:地铁|地鐵|轨道交通|軌道交通|铁路|鐵路|车站|車站|(?:^|[\s])(?:transit|rail(?:way)?(?: station| service)?|metro|subway|trains?|station)(?![\p{L}]))/iu;
+  const railOpen=/(?:重[新]?[开開]站|重[新]?[开開]放|[开開]放|照常(?:运营|營運|營業|运行|運行)|正常(?:运营|營運|运行|運行)|恢[复復](?:运营|營運|运行|運行|通车|通車|服务|服務)?|重[开開]|重[新]?[开開]通|\breopen(?:s|ed|ing)?\b|\bresum(?:e|es|ed|ing)\b|\bback\s+(?:in\s+service|to\s+normal)\b|\boperat(?:e|es|ing)\s+(?:normally|as\s+usual)\b)/iu;
+  const railImplicit=/重[新]?[开開]站/u;
+  const railClosed=/(?:停运|停運|关闭|關閉|停驶|停駛|\bclosed\b|\bshut\b|\bsuspend(?:ed)?\b|\bservice\s+disruption\b)/iu;
+  const vague=/(?:晚一点|晚一點|晚点|晚點|过会儿|過會兒|迟一点|遲一點|稍后|稍後|一会儿|一會兒|过阵子|過陣子|\blater\b|\bafter\s+a\s+while\b|\bsometime\b|\bshortly\b|\ba\s+bit\b)/iu;
+  const headway=/(?:每\s*[^，,。；;]{0,16}(?:发一班|發一班|发车|發車|一班|间隔|間隔)|发班频率|發班頻率|班距|班次频率|班次頻率|\bheadways?\b|\b(?:run|depart|arrive|leav\w*|frequency|service|trains?)\b.{0,24}\bevery\s+\d+\s*(?:mins?|minutes?|hrs?|hours?)\b|\bevery\s+\d+\s*(?:mins?|minutes?)\s+(?:between|for)\s+(?:trains?|rail))/iu;
+  const metroOff=/(?:不要|不再|不应|不應|不会|不會|暂不|暫不)\s*恢[复復]|(?:地铁|地鐵|车站|車站)\s*不\s*恢[复復]|\b(?:do\s+not|don't|never)\s+reopen\b/iu;
+  const canonRail=(seconds,open=true)=>seconds===0?(open?'恢复地铁':'地铁关闭'):
+    String(seconds/60)+'分钟后地铁恢复';
+  function looksRail(s){
+    return railImplicit.test(s)||railSubject.test(s);
+  }
+  const stripRailTime=(s,m)=>visible(s.slice(0,m.index).replace(/(?:[在于於]|(?<!\p{L})(?:at|by))\s*$/iu,'')+' '+s.slice(m.index+m[0].length));
+  function railInfo(part,start,anchor){
+    const s=fold(part);
+    if(!looksRail(s)&&!/(?:métro|метро|المترو)/iu.test(s))return null;
+    if(headway.test(s))return {unsupported:true};
+    if(metroOff.test(s))return {unsupported:true};
+    const direct=railOpen.test(s);
+    const closing=railClosed.test(s)&&!direct;
+    let t=timing(s,start,anchor);
+    if(!closing&&!direct){
+      try{const parsed=railLegacy(s);if(parsed)return {at:parsed.at,text:canonRail(parsed.at),reopen:true,explicit:true};}
+      catch{return {unsupported:true};}
+      return null;
+    }
+    if(!t&&direct&&vague.test(s))return {question:'railWhen'};
+    if(t?.follow&&t.at===null)return {question:'relativeTo'};
+    if(t&&!goodTime(t.at))return {question:'railWhen'};
+    if(closing && t && t.at>0)return {unsupported:true};
+    // Check timed aliases as whole instructions rather than accepting words
+    // such as “reopen” anywhere inside an unrelated command.
+    if(!railSimple(t?stripRailTime(s,t.m):s))return null;
+    return {at:t?.at??0,text:canonRail(t?.at??0,!closing),reopen:!closing,close:closing,explicit:!!t};
+  }
+  const railSimple=s=>{
+    const core=visible(s).replace(/^(?:请|請|然后|然後|接着|接著|随后|隨後|请把|\s*(?:(?:and\s+)?then|please)\b)\s*/iu,'')
+      .replace(/(?:在|于|於|到|(?:\b(?:at|by))\s*)$/iu,'').trim();
+    return /^(?:重新开站|重新開站|重开站|重開站)$/u.test(core)||
+      /^(?:(?:让|讓|把|给|給|将|將)?(?:地铁(?:站)?|地鐵(?:站)?|轨道交通|軌道交通|铁路|鐵路|(?:[地鐵铁])?车站|車站|站)(?:将|將|会|會|仍然|保持|仍|临时|臨時)?\s*(?:恢[复復](?:运营|營運|运行|運行|服务|服務|通车|通車|正常运营|正常運行)?|重[开開](?:放)?|[开開]放|重新[开開](?:放|站|通)?|照常(?:运营|營運|运行|運行)|正常(?:运营|營運|运行|運行)|关闭|關閉|停运|停運)|(?:恢[复復]|重[开開]|[开開]放|重新[开開]放|关闭|關閉|停运|停運)\s*(?:地铁(?:站)?|地鐵(?:站)?|轨道交通|軌道交通|车站|車站)(?:运营|營運|运行|運行|服务|服務|通车|通車)?)$/u.test(core.replace(/\s*/gu,''))||
+      /^(?:(?:reopen|close|restore|resume|suspend)\s+(?:the\s+)?(?:rail(?:\s+(?:service|station))?|train(?:\s+(?:service|station))?|metro(?:\s+station)?|subway(?:\s+station)?|station)|(?:the\s+)?(?:rail(?:\s+(?:service|station))?|trains?(?:\s+service)?|metro(?:\s+station)?|subway(?:\s+station)?|station)\s+(?:(?:will|is)\s+)?(?:reopen(?:s|ed)?|resum(?:e|es|ed)(?:\s+(?:normal\s+)?(?:operations?|service))?|(?:back\s+)?(?:in\s+service|to\s+normal)|operat(?:e|es|ing)\s+(?:normally|as\s+usual)|closed|shut|suspended))$/iu.test(core);
+  };
+
+  const cleanIntro=s=>visible(s).replace(/^(?:请|請|并且|並且|同时|同時|然后|然後|接着|接著|随后|隨後|再(?:次)?(?!过|過)|(?:and\s+)?then\b|and\b|please\b|now\s*,?\s*(?=\D))/iu,'').trim();
+  const linked=/(?:并且?|並且?|以及|同时|同時|且)(?=\s*(?:给|給|往|在|把|加|增|减|減|调|調|换|換|改|地铁|地鐵|车站|車站|恢复|恢復|重新|开|開|植|建|取消|免费|免費|再过|再過|\d|下|暴雨|小雨|刮|多派|少派|开启|開啟|启用|啟用|设置|設置|让|讓))|\s+(?:and\s+also|as\s+well\s+as|plus|and)\s+(?=(?:add|send|remove|move|assign|reassign|increase|decrease|change|expand|build|open|close|reopen|restore|make|let|enable|allow|turn|charge|waive|start|stop|no |rain|after|in |at |\d))/iu;
+  const continuation=/^(?:然后|然後|接着|接著|随后|隨後|之后|之後|再(?!过|過)|(?:and\s+)?then\b|followed\s+by\b|afterwards\b|puis\b|ensuite\b|luego\b|затем\b|потом\b|ثم)/iu;
+  const timePrefixForeign=/^(?:(?:dans|après|en|dentro\s+de|через|بعد)\s+\d+\s*(?:minutes?|heures?|minutos?|horas?|минут\p{L}*|час\p{L}*|دقيق\p{L}*|دقائق|ساع\p{L}*))$/iu;
+  const chainWeather=/(?:暴雨|大雨|小雨|中雨|毛毛雨|雨停|停雨|无雨|無雨|放晴|\bheavy rain\b|\blight rain\b|\bdrizzle\b|\bdry\b|\brain\b|\bdownpour\b|pluie|bruine|lluvia|дождь|ливень|морось|أمطار|مطر)/iu;
+  function segments(input,start){
+    const raw=input.split(/[，,、；;。！？!?\n]+|(?<!\d)\.|\.(?!\d)/u).flatMap(x=>x.split(linked)).map(visible).filter(Boolean);
+    const all=[];
+    for(const part of raw){
+      const last=all.at(-1);
+      const prev=last?fold(last):'';
+      const pre=last?timing(prev,start,null):null;
+      if(last&&((pre&&!strip(prev,pre.m))||timePrefixForeign.test(prev)||/^(?:现在|現在|立即|晚一点|晚一點|晚点|晚點|稍后|稍後|later)$/iu.test(prev))){
+        all[all.length-1]=last+', '+part;
+      }else if(last&&continuation.test(part)&&chainWeather.test(part)&&chainWeather.test(last)&&!timing(fold(part),start,null)){
+        // A weather "then" after a duration belongs to the same schedule.
+        try{
+          const old=timing(fold(last),start,null);
+          const candidate=old?.follow?fold(last).replace(old.m[0],'0分钟后'):last;
+          const parsed=rainLegacy(candidate,'');
+          if(parsed){all[all.length-1]=last+', '+part;continue;}
+        }catch{}
+        all.push(part);
+      }else all.push(part);
+    }
+    return all;
+  }
+  const rainWords=[
+    [/^(?:让|讓)?(?:下起?|开始下|開始下|转为|轉為|变成|變成|保持|改成|是)?\s*(?:大暴雨|特大暴雨|暴雨|大雨)$|^(?:it\s+(?:starts?\s+)?|start\s+)?(?:heavy rain|downpour|rainstorm|storm|raining heavily)$/iu,'下暴雨'],
+    [/^(?:下起?|开始下|開始下|转为|轉為|变成|變成|保持|改成)?\s*(?:小雨|毛毛雨|细雨|細雨)$|^(?:it\s+(?:starts?\s+)?|start\s+)?(?:light rain|drizzle|raining lightly)$/iu,'下小雨'],
+    [/^(?:保持)?\s*(?:不再下雨|不下雨|无雨|無雨|没雨|沒雨|雨停(?:了)?|停雨|停止下雨|晴天|晴朗|放晴)$|^(?:(?:the\s+)?rain stops?|stop raining|no rain|clear skies|dry(?: weather)?|sunny)$/iu,'无雨'],
+    [/^(?:开始|開始|突然|将|將|会|會|转为|轉為|保持)?\s*(?:下雨(?:了)?|下起雨|中雨|降雨|下中雨|雨)$|^(?:it\s+(?:starts?\s+|is\s+)?)?(?:rains?|raining|moderate rain|rainfall)$/iu,'下雨']
+  ];
+  const weatherWords=s=>rainWords.find(([r])=>r.test(cleanIntro(s)))?.[1];
+  const canonRain=(at,word)=>String(at/60)+'分钟后'+word;
+  const normal=(s,lang)=>typeof module==='undefined'?(typeof CityLocaleInput==='undefined'?s:CityLocaleInput.normalize(s,lang)):
+    require('./locale-input.js').normalize(s,lang);
+  function rainInfo(part,start,anchor,lang){
+    const s=fold(part);
+    const t=timing(s,start,anchor);
+    const qualifierFree=t?cleanIntro(strip(s,t.m)):s;
+    const simple=weatherWords(qualifierFree)||weatherWords(cleanIntro(normal(qualifierFree,lang)));
+    if(t&&simple){
+      if(t.at===null)return {question:'relativeTo',rainWord:simple};
+      if(!goodTime(t.at))return {question:'rainWhen',rainWord:simple};
+      const command=canonRain(t.at,simple);
+      try{
+        const planned=rainLegacy(command,'zh');
+        if(planned)return {at:t.at,text:command,plan:planned.plan};
+      }catch{}
+      return {unsupported:true};
+    }
+    if(!t&&vague.test(s)){
+      const word=weatherWords(strip(s,s.match(vague)));
+      if(word)return {question:'rainWhen',rainWord:word};
+    }
+    if(!t&&simple)return {text:simple,initial:true};
+    if(t?.follow&&chainWeather.test(s)){
+      if(t.at===null)return {question:'relativeTo'};
+      if(!goodTime(t.at))return {unsupported:true};
+    }
+    const normalized=(t?.follow||t?.m===undefined)?(t?.follow&&goodTime(t.at)?s.replace(t.m[0],String(t.at/60)+'分钟后'):s):s;
+    try{
+      const planned=rainLegacy(normalized,lang);
+      if(planned && !/[\p{L}\p{N}]/u.test(planned.rest))return {at:planned.plan[0].at,text:normalized,plan:planned.plan};
+    }catch{return {unsupported:true};}
+    return null;
+  }
+
+  const cnStop='(?:东门|東門|北门|北門|中央(?:接驳站|接駁站|站)?|中心(?:接驳站|接駁站|站)?)';
+  const cnBus='(?:接驳车|接駁車|公交车|公交車|巴士|班车|班車|摆渡车|擺渡車|通勤车|通勤車|车|車)';
+  const addZh=new RegExp('^(?:(?:给|給|往|向|在|到)\\s*)?('+cnStop+')?\\s*(?:(?:再|多)\\s*)?(增加|增派|新增|追加|加派|加开|加開|派|加|减少|減少|撤掉|撤走|减|減)\\s*('+zhNumber+')\\s*(?:辆|輛|台)\\s*('+cnBus+')?(?:\\s*(?:去|往|到|给|給|派往)\\s*('+cnStop+'))?$','u');
+  const cnCount=new RegExp('^('+zhNumber+')\\s*(?:辆|輛|台)\\s*'+cnBus+'$','u');
+  const moveZh=new RegExp('^(?:(?:把|将|將)?\\s*(?:其中)?\\s*(?:的)?\\s*'+zhNumber+'\\s*(?:辆|輛)\\s*'+cnBus+'?\\s*(?:调|調|派|移|分配)(?:到|去|往|给|給)|(?:调|調|派|分配)\\s*'+zhNumber+'\\s*(?:辆|輛)\\s*'+cnBus+'?\\s*(?:到|去|往|给|給))\\s*'+cnStop+'$','u');
+  const enStop='(?:(?:the\\s+)?(?:east gate|north gate|central(?:\\s+shuttle)?\\s+(?:hub|stop|station)|main\\s+(?:hub|stop|station)|princes[’\']?\\s+gates|manitoba drive|bmo field))';
+  const railNames=/(?:Exhibition GO|Kokuritsu-Kyogijo|Wembley Park|Sung Wong Toi|Mets–Willets Point|Mets-Willets Point|Expo Park \/ USC|Olympic Sports Center|Shanghai Indoor Stadium Station|Saint-Denis – Porte de Paris)/iu;
+  const tokensEnBus='(?:shuttle(?:\\s+buses?)?s?|buses?|shuttle\\s+busses)';
+  const addEn=new RegExp('^(add|send|increase(?:\\s+by)?|deploy|dispatch|remove|reduce(?:\\s+by)?)\\s+('+enNumber+')\\s+(?:(?:more|extra|additional)\\s+)?'+tokensEnBus+'(?:\\s+(?:to|at|for|from|toward)\\s+('+enStop+'))?$','iu');
+  const moveEn=new RegExp('^(?:move|assign|reassign)\\s+('+enNumber+')\\s+(?:'+tokensEnBus+'|of\\s+(?:them|those))\\s+(?:to|at|toward)\\s+'+enStop+'$','iu');
+  const capText=new RegExp('^(?:(?:(?:把)?(?:每(?:辆|輛)(?:接驳车|接駁車|车|車)?|接驳车|接駁車|单车|單車)(?:的)?(?:容量|座位数|座位數)?|容量|座位数|座位數)\\s*(?:改为|改成|调到|調到|设成|設成|设为|設為|调整为|調整為|是)?\\s*|(?:每(?:辆|輛)(?:车|車)?)\\s*)?('+zhNumber+')\\s*(?:个|個)?\\s*(?:座位|座)(?:每(?:辆|輛)(?:车|車)?)?$','u');
+  const capEn=new RegExp('^(?:(?:switch|change|set|increase|reduce)(?:\\s+(?:(?:the\\s+)?(?:shuttle\\s+)?capacity|to))?\\s+(?:to\\s+)?)?('+enNumber+')\\s+seats?(?:\\s+(?:per|on\\s+each)\\s+(?:bus|shuttle))?$','iu');
+  const cnPeople=new RegExp('^(?:(?:共有|总共|總共|将有|將有|有|设为|設為|人数为|人數為|人数改为|人數改為)\\s*)?'+zhNumber+'\\s*(?:名\\s*)?(?:人|观众|觀眾|游客|遊客|乘客)(?:\\s*(?:要|正|需要|将|將|准备|準備|等候|需|等|来|來|到|陆续|陸續|同时|同時|散场|散場|出场|出場|离|離|进|進|已|等着).*)?$','u');
+  const enPeople=new RegExp('^(?:there\\s+(?:are|will\\s+be)\\s+|expect\\s+)?'+enNumber+'\\s+(?:people|attendees|visitors)(?:\\s+(?:need|are|will|arrive|leave|wait|left|depart).*)?$','iu');
+  const cnCanonicalStop=s=>s?.replace(/東門/g,'东门').replace(/中心/g,'中央');
+  const countCanonical=q=>String(number(q));
+  function ordinary(part,start,lang){
+    const s=cleanIntro(fold(part));
+    const h=s.match(addZh);
+    if(h){
+      if(h[1]&&h[5]&&cnCanonicalStop(h[1])!==cnCanonicalStop(h[5]))return null;
+      // Preserve the current grammar, normalize only wording the engine lacks.
+      const newWording=/追加|加开|加開|^派$|減少|^減$/u.test(h[2])||/[輛台]/u.test(s)||/[東駁車]/u.test(s);
+      if(!newWording)return part;
+      return (h[1]||h[5]?'给'+cnCanonicalStop(h[1]||h[5]):'')+(/减|減|撤/u.test(h[2])?'减少':'增加')+countCanonical(h[3])+'辆接驳车';
+    }
+    if(cnCount.test(s)||moveZh.test(s)||cnPeople.test(s))return part;
+    const cnCap=s.match(capText);
+    if(cnCap)return /^每辆车\\d*座/u.test(s)||/^[0-9]+座$/u.test(s)?part:String(number(cnCap[1]))+'座';
+    const en=s.match(addEn);
+    if(en){
+      if(/^(?:add|send|remove)$/i.test(en[1])&&!/\bshuttles?\b/iu.test(s))return part;
+      return (/remove|reduce/iu.test(en[1])?'Remove ':'Add ')+countCanonical(en[2])+' buses'+(en[3]?' to '+en[3]:'');
+    }
+    if(moveEn.test(s)||capEn.test(s)||enPeople.test(s))return part;
+    if(!['zh','en'].includes(lang)){
+      const localized=normal(s,lang)
+        .replace(/(?<!\p{L})(?:et|y|и)\s*;/giu,';')
+        .replace(/\s+(?:à\s+la|a\s+la|к|إلى)\s+/giu,' to ');
+      const commands=localized.split(';').map(visible).filter(Boolean);
+      if(commands.length && commands.every(x=>addEn.test(x)||moveEn.test(x)||capEn.test(x)||enPeople.test(x)))return part;
+    }
+    return null;
+  }
+  const eventContext=/(?:音乐节|音樂節|演唱会|演唱會|晚会|晚會|演出|球赛|球賽|散场|散場|游客|遊客|景点|景點|活动|活動|晚高峰|festival|concert|gala|sports match|rush.hour|attraction|visitors|spectacle|música|concierto|фестивал|مهرجان)/iu;
+  const context=s=>eventContext.test(s)||railNames.test(s);
+  const explicitUnsupported=/(?:自动驾驶|自動駕駛|免费停车|免費停車|票价|票價|收费|收費|加价|加價|建(?:桥|橋|站|路)|开(?:新线路|通新线)|開(?:新線路|通新線)|直升机|直升機|自行车道|自行車道|西门|西門|南门|南門|无人机|無人機|改乘比例|优先通行|優先通行|\b(?:fare|price|fees?|free parking|helicopters?|autonomous driving|bike lanes?|new (?:rail )?lines?|west gate|south gate|build a bridge)\b)/iu;
+  const incidentModule=()=>typeof module==='undefined'?CityIncident:require('./incident.js');
+  function scenarioAnchor(parts,start,strict){
+    if(strict)return start;
+    for(const part of parts){
+      const m=fold(part).match(absolute);
+      if(m&&context(part)&&!railOpen.test(part)&&!chainWeather.test(part)){
+        const t=clock(m);
+        if(Number.isInteger(t))return t;
+      }
+    }
+    return start;
+  }
+  function timelineText(steps){
+    let s=String(steps[0].at/60)+'分钟后';
+    const label=x=>x===1?'暴雨':x===.25?'小雨':x===.5?'中雨':x===0?'无雨':null;
+    if(!steps.every(x=>label(x.intensity)))return null;
+    s+=label(steps[0].intensity);
+    for(let i=1;i<steps.length;i++)s+='持续'+String((steps[i].at-steps[i-1].at)/60)+'分钟，然后'+label(steps[i].intensity);
+    return s;
+  }
+  const resultFor=(part,start,anchor,lang,strict)=>{
+    if(explicitUnsupported.test(part))return {unsupported:true};
+    const rail=railInfo(part,start,anchor);
+    if(rail)return rail;
+    const rain=rainInfo(part,start,anchor,lang);
+    if(rain)return rain;
+    const simple=ordinary(part,start,lang);
+    if(simple)return {text:simple};
+    // Retain exact incident clauses only if their established parser consumes them.
+    try{
+      const found=incidentModule().parse(part);
+      if(found && !/[\p{L}\p{N}]/u.test(found.rest))return {text:part,at:found.incident.at,incident:true};
+    }catch{}
+    if(!strict&&(context(part)||/\d{1,2}:\d{2}/u.test(part)))return {text:part};
+    return {unsupported:true};
+  };
+  function plan(text,startSec,lang,options={}){
+    const result={text:'',question:null,unsupported:[]};
+    if(typeof text!=='string'||!text.trim())return {result,parts:[],questions:[]};
+    const strict=options!=='scenario'&&options.strict!==false;
+    const initial=Number.isInteger(startSec)?((startSec%day)+day)%day:0;
+    const parts=segments(text,initial),start=scenarioAnchor(parts,initial,strict);
+    const seen=[],questions=[],slots={reopen:[],close:[],rain:[],initial:[],incident:[]};
+    let anchor=null;
+    for(let index=0;index<parts.length;index++){
+      const part=parts[index];
+      const entry={...resultFor(part,start,anchor,lang,strict),part,index};
+      if(entry.question){questions.push(entry);continue;}
+      if(entry.unsupported){seen.push(entry);continue;}
+      if(entry.reopen)slots.reopen.push(entry);
+      if(entry.close)slots.close.push(entry);
+      if(entry.plan)slots.rain.push(entry);
+      if(entry.initial)slots.initial.push(entry);
+      if(entry.incident)slots.incident.push(entry);
+      seen.push(entry);
+      if(Number.isInteger(entry.at)&&(entry.explicit||entry.at>0||entry.plan||entry.incident))anchor=entry.at;
+    }
+    result.question=questions[0]?.question??null;
+    const dedupe=(list,key,canCombine=false)=>{
+      if(list.length<2)return;
+      const distinct=new Map();
+      for(const entry of list){
+        const sig=key(entry);
+        if(distinct.has(sig))entry.discard=true;
+        else distinct.set(sig,entry);
+      }
+      if(distinct.size<=1)return;
+      const retained=[...distinct.values()];
+      if(canCombine&&retained.every(x=>x.plan.length===1)&&retained.every((x,i)=>!i||retained[i-1].at<x.at)){
+        const merged=timelineText(retained.map(x=>x.plan[0]));
+        if(merged){
+          try{
+            const parsed=rainLegacy(merged,'zh');
+            if(parsed&&parsed.plan.length===retained.length){
+              retained[0].text=merged;
+              retained.slice(1).forEach(x=>x.discard=true);
+              return;
+            }
+          }catch{}
+        }
+      }
+      retained.forEach(entry=>{entry.unsupported=true;});
+    };
+    if(slots.close.length&&slots.reopen.some(x=>x.at===0)){
+      for(const entry of [...slots.close,...slots.reopen])entry.unsupported=true;
+    }
+    dedupe(slots.reopen,x=>x.at);
+    dedupe(slots.close,x=>x.at);
+    dedupe(slots.rain,x=>JSON.stringify(x.plan),true);
+    dedupe(slots.initial,x=>x.text);
+    dedupe(slots.incident,x=>x.text);
+    for(const x of seen)if(x.unsupported&&!x.discard)result.unsupported.push(x.part);
+    result.text=seen.filter(x=>!x.discard&&!x.unsupported).map(x=>x.text).filter(Boolean).join('; ');
+    return {result,parts,questions,start};
+  }
+  const prepare=(text,start,lang,options)=>plan(text,start,lang,options).result;
+  function resolve(draft,answer,startSec,lang,options){
+    if(typeof answer!=='string')return null;
+    const {parts,questions,start}=plan(draft,startSec,lang,options);
+    const question=questions[0];
+    if(!question)return null;
+    const input=visible(fold(answer)).replace(/^(?:就|那就|大概|差不多|about\s+)/iu,'');
+    const bare=new RegExp('^('+zhNumber+'|'+enNumber+')\\s*('+zhUnit+'|'+enUnit+')$','iu');
+    const m=input.match(bare), t=timing(input,start,null);
+    const at=m?amount(m[1],m[2]):t&&!t.follow&&!strip(input,t.m)?t.at:null;
+    if(!goodTime(at))return null;
+    let replacement;
+    if(question.question==='railWhen'||(question.question==='relativeTo'&&looksRail(question.part)))replacement=canonRail(at);
+    else if(question.rainWord)replacement=canonRain(at,question.rainWord);
+    else if(question.question==='relativeTo' && chainWeather.test(question.part)){
+      const old=timing(fold(question.part),start,null);
+      if(old)replacement=canonRain(at,'')+strip(fold(question.part),old.m);
+    }
+    if(!replacement)return null;
+    const check=resultFor(replacement,start,null,lang,options?.strict!==false);
+    if(check.unsupported||check.question)return null;
+    return parts.map((x,i)=>i===question.index?replacement:x).join('; ');
+  }
+  return {prepare,resolve};
+})();
+if(typeof module!=='undefined')module.exports=CityNatural;
+</script>
+<script>
+'use strict';
+
 const $ = id => document.getElementById(id);
 const mapRegion = $('maps');
 const transport = {play:$('play'),timeline:$('timeline'),clock:$('clock'),elapsed:$('elapsed'),speed:$('speed')};
@@ -4119,6 +4506,7 @@ let feedback={prefix:variant?'B':'A'};
 let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
 let stressSelection=null, stressReport=null, stressMessage=null;
 let demoActive=false,commandBusy=false;
+let pendingCommand=null, appliedCommand=null;
 let attractionStory=null,tourPlayback=false,tourStart=null;
 let numbers = new Intl.NumberFormat(language);
 const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
@@ -4532,6 +4920,7 @@ function setCommandBusy(active){
     $(id).disabled=active;
   $('rain-follow').disabled=active||rainOverride===null;
   $('weather-form').querySelector('[type=submit]').disabled=active;
+  for(const id of ['command-prompt','command-continue','command-confirm-partial','command-cancel'])$(id).disabled=active;
   $('profile').disabled=active;
   $('arrival-minutes').disabled=active;
   $('profile-apply').disabled=active;
@@ -4543,7 +4932,7 @@ async function startLondonDemo() {
   try{
     if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
     setPlaying(false);
-    exitDemo();clearAdvisor();
+    exitDemo();clearAdvisor();clearPendingCommand();
     const previous=venue;
     demoActive=true;city='london';venue=CityVenues.all[city];
     mapMode='3d';mapFallback=false;Object.assign(camera,CityMap3D.viewDefault);
@@ -4743,6 +5132,7 @@ function renderReplay(){
   $('replay-detail').textContent=[...runs.map(([r,i])=>replayText(r,i,elapsed)),...stops].join(language==='ar'?'\n':' | ');
 }
 function invalidateShare(){
+  clearPendingCommand();
   $('share-status').hidden=true;$('share-fallback').hidden=true;
   $('share-url').value='';
 }
@@ -4794,6 +5184,7 @@ function renderFeedback() {
     ? (language===sourceLanguage && detail ? detail : msg(error))
     : isolate(prefix)+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
   $('feedback').classList.toggle('error',Boolean(error));
+  renderAppliedCommand();
 }
 function syncViewControls() {
   const in3D=mapMode==='3d';
@@ -4905,6 +5296,8 @@ function rebuild() {
   renderReplay();
   renderMetrics();
   renderBranch();
+  renderCommandReview();
+  renderAppliedCommand();
   renderAttractionStory(true);
   render();
 }
@@ -5205,68 +5598,174 @@ function refreshRain(){
   renderFeedback();
   render();
 }
-async function submit(event,kind) {
-  event.preventDefault();
-  if(commandBusy) return;
+function clearPendingCommand(){
+  if(!pendingCommand)return;
+  pendingCommand=null;
+  $('command-prompt').value='';
+  $('command-review-error').hidden=true;
+  renderCommandReview();
+}
+function renderCommandReview(){
+  const p=pendingCommand;
+  $('command-review').hidden=!p;
+  if(!p)return;
+  const {question,unsupported,text}=p.prepared;
+  $('command-question').textContent=msg(question||'commandUnsupported');
+  $('command-clarify').hidden=!question;
+  $('command-detail').hidden=Boolean(question);
+  $('command-detail').textContent=msg(text?'commandKept':'commandNothing');
+  $('command-confirm-partial').hidden=Boolean(question||!text);
+  $('command-unsupported').hidden=!unsupported.length;
+  $('command-unsupported').replaceChildren(...unsupported.map(line=>{
+    const item=document.createElement('li');item.dir='auto';item.textContent=line;return item;
+  }));
+}
+function requestCommandReview(kind,input,prepared,start){
+  clearPendingCommand();
+  pendingCommand={kind,input,prepared,start,source:baseline,language};
+  renderCommandReview();
+  if(!prepared.question)$('command-question').focus();
+}
+function renderAppliedCommand(){
+  const p=appliedCommand,node=$('command-applied');
+  if(!p||p.run!==(p.kind==='scenario'?baseline:variant)){
+    node.hidden=true;
+    appliedCommand=null;
+    return;
+  }
+  const {run,base,kind}=p,c=run.config,out=[];
+  const hhmm=(sec)=>clock(sec).slice(0,5);
+  for(const [idx,n] of c.fleet.entries()){
+    const d=n-base.fleet[idx];
+    if(d)out.push(msg('commandFleet',{stop:msg(CityEngine.stations[idx].id),delta:(d>0?'+':'−')+numbers.format(Math.abs(d))}));
+  }
+  if(c.people!==base.people)out.push(countLabel(c.people));
+  if(c.start!==base.start)out.push(msg('commandStart',{time:hhmm(c.start)}));
+  if(c.capacity!==base.capacity)out.push(msg('commandSeats',{n:numbers.format(c.capacity)}));
+  if(c.metro!==base.metro||c.railReopensAt!==base.railReopensAt){
+    out.push(c.railReopensAt!==undefined?msg('railResumes',{time:hhmm(c.start+c.railReopensAt)}):msg(c.metro?'metroOpen':'metroClosed'));
+  }
+  if(CityRain.initial(c)!==CityRain.initial(base))out.push(msg('commandRainNow',{phase:phaseLabel(CityRain.initial(c))}));
+  if(JSON.stringify(c.rainPlan)!==JSON.stringify(base.rainPlan)&&c.rainPlan){
+    for(const {at} of c.rainPlan)out.push(msg('commandWeatherAt',{time:hhmm(c.start+at),phase:phaseLabel(run.weather.at(at))}));
+  }
+  if(c.incident&&JSON.stringify(c.incident)!==JSON.stringify(base.incident)){
+    out.push(msg('incidentStarts',{kind:msg(incidentKindKey(c.incident)),stop:incidentRouteName(c.incident),time:hhmm(c.start+c.incident.at)}));
+  }
+  const label=msg('commandApplied',{side:kind==='scenario'?'A':'B',changes:out.join(' · ')||msg('commandNoChange')});
+  node.hidden=false;
+  if(node.textContent!==label)node.textContent=label;
+}
+function commandStart(input,base,kind){
+  if(kind!=='scenario')return base.start;
+  // Do not confuse 22:20 in an opening instruction with a scenario start.
+  const onset=input.split(/[，,。；;]+/u).find(clause=>/散场|散場|开场|開始|开始|starts?|ends?|starting/i.test(clause));
+  if(!onset)return base.start;
+  try{return CityEngine.parse(CityLocaleInput.normalize(onset,language),'scenario',base).start;}
+  catch{return base.start;}
+}
+async function executeCommand(kind,input,approved=null){
+  if(commandBusy)return;
   setCommandBusy(true);
-  invalidateShare();replayFocus=0;
-  exitDemo();
   try {
     const isScenario=kind==='scenario';
-    const input=$(kind).value.trim();
-    if(!input) throw new CityEngine.InputError('empty');
+    if(!input)throw new CityEngine.InputError('empty');
     const request=CityAdvisor.parseRequest(input,language);
     if(request!==null){
-      if(isScenario) throw new CityEngine.InputError('advisorUseB');
+      if(isScenario)throw new CityEngine.InputError('advisorUseB');
+      clearPendingCommand();exitDemo();
       await recommendShuttles(request);
       return;
     }
     let base=scenarioSource;
+    const legacySample=isScenario&&input===sample('scenario',language,venue) && scenarioSource.profile!=='attraction';
     if(isScenario){
-      const legacySample=input===sample('scenario',language,venue) && scenarioSource.profile!=='attraction';
       const detected=legacySample?null:CityScenarios.detect(input);
       const profile=legacySample?null:(detected||scenarioSource.profile);
       base=profile?{...CityEngine.defaults,...CityScenarios.inputs(profile)}:CityEngine.defaults;
       if(profile&&profile===scenarioSource.profile)
         for(const key of ['arrivalMinutes','dwellMinutes','closingMinutes','entryRate'])
-          if(scenarioSource[key]!==undefined) base[key]=scenarioSource[key];
+          if(scenarioSource[key]!==undefined)base[key]=scenarioSource[key];
     }
-    const next=await parseInput(input,kind,base);
+    const start=commandStart(input,base,kind);
+    const contextualSample=isScenario&&base.profile&&input===profileSample(base.profile,language,venue,base);
+    const publishedSample=input===sample(kind,language,venue);
+    const prepared=approved??(publishedSample||contextualSample?{text:input,question:null,unsupported:[]}:CityNatural.prepare(input,start,language,{strict:!isScenario}));
+    if(!approved&&(prepared.question||prepared.unsupported.length)){
+      requestCommandReview(kind,input,prepared,start);
+      return;
+    }
+    const next=await parseInput(prepared.text,kind,base);
     const previous=venue;
-    clearAdvisor();
-    clearFork();
+    // Validate and run first. An error or a clarification never changes A, B, C, or a share link.
+    let run,newPeople,newVenue,activeConfig;
     if(isScenario){
-      scenarioSource=next;
-      venue=siteFor(next.profile,city);
-      config=effectiveConfig(scenarioSource);
-      comparisonSource=null;
-      people=CityEngine.population(config.people,venue,config);
-      baseline=CityEngine.simulate(config,people,venue);
-      variant=null;
-    } else {
-      if(next.people!==config.people || next.start!==config.start) throw new CityEngine.InputError('sameOrigin');
-      comparisonSource=next;
-      variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
+      newVenue=siteFor(next.profile,city);
+      activeConfig=effectiveConfig(next);
+      newPeople=CityEngine.population(activeConfig.people,newVenue,activeConfig);
+      run=CityEngine.simulate(activeConfig,newPeople,newVenue);
+    }else{
+      if(next.people!==config.people||next.start!==config.start)throw new CityEngine.InputError('sameOrigin');
+      run=CityEngine.simulate(effectiveConfig(next),people,venue);
     }
+    exitDemo();invalidateShare();replayFocus=0;clearAdvisor();clearFork();
+    if(isScenario){
+      scenarioSource=next;venue=newVenue;config=activeConfig;people=newPeople;baseline=run;
+      comparisonSource=null;variant=null;
+    }else{
+      comparisonSource=next;variant=run;
+    }
+    appliedCommand={kind,base:effectiveConfig(base),run};
     time=0;
-    if(previous!==venue) localizePage(language,previous);
+    if(previous!==venue)localizePage(language,previous);
     rebuild();
-    setPlaying(true);
+    setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
     renderFeedback();
-  } catch(error) {
+  }catch(error){
     const type=error.code==='advisorMixed'?'advisorUnsupported':error.code;
-    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type) ? type : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
-    if(code.startsWith('advisor')){clearAdvisor();$('advisor').open=true;}
-    feedback={error:code,
-      detail:error.detail,sourceLanguage:language};
-    renderFeedback();
-  } finally {
+    const code=error instanceof CityEngine.InputError||['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type)?type:error.name==='TimeoutError'?'timeout':'parseFailed';
+    if(code.startsWith('advisor')){$('advisor').open=true;}
+    feedback={error:code,detail:error.detail,sourceLanguage:language};renderFeedback();
+  }finally{
     setCommandBusy(false);
+    if(pendingCommand?.prepared.question)$('command-prompt').focus();
   }
+}
+function submit(event,kind){
+  event.preventDefault();
+  if(commandBusy)return;
+  clearPendingCommand();
+  executeCommand(kind,$(kind).value.trim());
 }
 $('scenario-form').addEventListener('submit',event=>submit(event,'scenario'));
 $('intervention-form').addEventListener('submit',event=>submit(event,'intervention'));
+for(const id of ['scenario','intervention'])$(id).addEventListener('input',clearPendingCommand);
+$('command-cancel').addEventListener('click',()=>{
+  const p=pendingCommand;clearPendingCommand();if(p)$(p.kind).focus();
+});
+$('command-confirm-partial').addEventListener('click',()=>{
+  const p=pendingCommand;
+  if(!p||commandBusy||p.source!==baseline||p.language!==language||p.prepared.question||!p.prepared.text)return;
+  clearPendingCommand();
+  executeCommand(p.kind,p.input,p.prepared);
+});
+$('command-clarify').addEventListener('submit',event=>{
+  event.preventDefault();
+  const p=pendingCommand;
+  if(!p||commandBusy||p.source!==baseline||p.language!==language)return;
+  let resolved=null;
+  try{resolved=CityNatural.resolve(p.input,$('command-prompt').value,p.start,p.language,{strict:p.kind!=="scenario"});}
+  catch{}
+  if(typeof resolved!=='string'||!resolved.trim()||resolved===p.input){
+    const error=$('command-review-error');
+    error.textContent=msg('commandAnswerInvalid');error.hidden=false;
+    $('command-prompt').focus();return;
+  }
+  clearPendingCommand();
+  $(p.kind).value=resolved;
+  executeCommand(p.kind,resolved);
+});
 transport.play.addEventListener('click',()=>{
   if(time>=endTime()) time=0;
   setPlaying(!playing);
@@ -5360,6 +5859,7 @@ $('advisor-example').addEventListener('click',()=>{
 });
 $('language').addEventListener('change',event=>{
   const previous=language;
+  clearPendingCommand();
   language=event.target.value;
   numbers=new Intl.NumberFormat(language);
   percentages=percentFormat(language);

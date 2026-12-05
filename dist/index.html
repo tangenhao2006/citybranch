@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=homepage-1">
+<link rel="stylesheet" href="./style.css?v=natural-1">
 <script defer src="./venue.js?v=20261203-15"></script>
 <script defer src="./venues.js?v=homepage-1"></script>
 <script defer src="./rain.js?v=20261203-15"></script>
@@ -20,11 +20,12 @@
 <script defer src="./attraction-demo.js?v=20261203-15"></script>
 <script defer src="./advisor.js?v=20261203-15"></script>
 <script defer src="./stress.js?v=homepage-1"></script>
-<script defer src="./i18n.js?v=homepage-1"></script>
+<script defer src="./i18n.js?v=natural-1"></script>
 <script defer src="./locale-input.js?v=20261203-15"></script>
 <script defer src="./map.js?v=rtl-fix-1"></script>
 <script defer src="./map3d.js?v=rtl-fix-1"></script>
-<script defer src="./app.js?v=homepage-1"></script>
+<script defer src="./natural-input.js?v=natural-1"></script>
+<script defer src="./app.js?v=natural-1"></script>
 <script defer src="./rain-behavior.js?v=20261203-15"></script>
 <script defer src="./twin-model.js?v=20261203-15"></script>
 <script defer src="./twin-ui.js?v=homepage-1"></script>
@@ -111,6 +112,21 @@
 <textarea id="intervention" rows="2" maxlength="240" dir="auto" required></textarea>
 <button class="secondary" type="submit"><span aria-hidden="true">◈</span> <span class="button-label" data-copy="compare"></span></button>
 </form>
+<section id="command-review" class="command-review" aria-labelledby="command-question" hidden>
+  <h3 id="command-question" tabindex="-1"></h3>
+  <ul id="command-unsupported" hidden></ul>
+  <p id="command-detail" hidden></p>
+  <form id="command-clarify" hidden>
+    <label for="command-prompt" data-copy="commandAnswer"></label>
+    <input id="command-prompt" type="text" maxlength="24" dir="auto" aria-describedby="command-question command-review-error" required>
+    <button type="submit" id="command-continue" class="secondary" data-copy="commandContinue"></button>
+  </form>
+  <div class="command-review-actions">
+    <button type="button" id="command-confirm-partial" class="secondary" data-copy="commandPartial" hidden></button>
+    <button type="button" id="command-cancel" class="ghost" data-copy="commandEdit"></button>
+  </div>
+  <p id="command-review-error" role="status" hidden></p>
+</section>
 <div class="scenario-settings" id="scenario-settings" hidden>
 <section class="rain-panel" aria-labelledby="rain-title">
   <div class="rain-control">
@@ -272,6 +288,7 @@
   <p id="map-fallback" role="status" data-copy="cameraFallback" hidden></p>
 </div>
 <div class="map-conditions" id="map-conditions" role="group" data-aria="liveConditions" hidden></div>
+<p id="command-applied" class="command-applied" role="status" hidden></p>
 <div class="maps" id="maps"></div>
 <div class="transport" dir="ltr">
 <button class="play" id="play" type="button">▶</button>

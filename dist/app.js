@@ -61,6 +61,7 @@ let feedback={prefix:variant?'B':'A'};
 let advisorEpoch=0, advisorReport=null, advisorProgress=null, advisorStale=false;
 let stressSelection=null, stressReport=null, stressMessage=null;
 let demoActive=false,commandBusy=false;
+let pendingCommand=null, appliedCommand=null;
 let attractionStory=null,tourPlayback=false,tourStart=null;
 let numbers = new Intl.NumberFormat(language);
 const percentFormat=lang=>new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1});
@@ -474,6 +475,7 @@ function setCommandBusy(active){
     $(id).disabled=active;
   $('rain-follow').disabled=active||rainOverride===null;
   $('weather-form').querySelector('[type=submit]').disabled=active;
+  for(const id of ['command-prompt','command-continue','command-confirm-partial','command-cancel'])$(id).disabled=active;
   $('profile').disabled=active;
   $('arrival-minutes').disabled=active;
   $('profile-apply').disabled=active;
@@ -485,7 +487,7 @@ async function startLondonDemo() {
   try{
     if(rainFrame){cancelAnimationFrame(rainFrame);rainFrame=0;}
     setPlaying(false);
-    exitDemo();clearAdvisor();
+    exitDemo();clearAdvisor();clearPendingCommand();
     const previous=venue;
     demoActive=true;city='london';venue=CityVenues.all[city];
     mapMode='3d';mapFallback=false;Object.assign(camera,CityMap3D.viewDefault);
@@ -685,6 +687,7 @@ function renderReplay(){
   $('replay-detail').textContent=[...runs.map(([r,i])=>replayText(r,i,elapsed)),...stops].join(language==='ar'?'\n':' | ');
 }
 function invalidateShare(){
+  clearPendingCommand();
   $('share-status').hidden=true;$('share-fallback').hidden=true;
   $('share-url').value='';
 }
@@ -736,6 +739,7 @@ function renderFeedback() {
     ? (language===sourceLanguage && detail ? detail : msg(error))
     : isolate(prefix)+' / '+configSummary(current)+(parsed?' · '+msg('llm'):'');
   $('feedback').classList.toggle('error',Boolean(error));
+  renderAppliedCommand();
 }
 function syncViewControls() {
   const in3D=mapMode==='3d';
@@ -847,6 +851,8 @@ function rebuild() {
   renderReplay();
   renderMetrics();
   renderBranch();
+  renderCommandReview();
+  renderAppliedCommand();
   renderAttractionStory(true);
   render();
 }
@@ -1147,68 +1153,174 @@ function refreshRain(){
   renderFeedback();
   render();
 }
-async function submit(event,kind) {
-  event.preventDefault();
-  if(commandBusy) return;
+function clearPendingCommand(){
+  if(!pendingCommand)return;
+  pendingCommand=null;
+  $('command-prompt').value='';
+  $('command-review-error').hidden=true;
+  renderCommandReview();
+}
+function renderCommandReview(){
+  const p=pendingCommand;
+  $('command-review').hidden=!p;
+  if(!p)return;
+  const {question,unsupported,text}=p.prepared;
+  $('command-question').textContent=msg(question||'commandUnsupported');
+  $('command-clarify').hidden=!question;
+  $('command-detail').hidden=Boolean(question);
+  $('command-detail').textContent=msg(text?'commandKept':'commandNothing');
+  $('command-confirm-partial').hidden=Boolean(question||!text);
+  $('command-unsupported').hidden=!unsupported.length;
+  $('command-unsupported').replaceChildren(...unsupported.map(line=>{
+    const item=document.createElement('li');item.dir='auto';item.textContent=line;return item;
+  }));
+}
+function requestCommandReview(kind,input,prepared,start){
+  clearPendingCommand();
+  pendingCommand={kind,input,prepared,start,source:baseline,language};
+  renderCommandReview();
+  if(!prepared.question)$('command-question').focus();
+}
+function renderAppliedCommand(){
+  const p=appliedCommand,node=$('command-applied');
+  if(!p||p.run!==(p.kind==='scenario'?baseline:variant)){
+    node.hidden=true;
+    appliedCommand=null;
+    return;
+  }
+  const {run,base,kind}=p,c=run.config,out=[];
+  const hhmm=(sec)=>clock(sec).slice(0,5);
+  for(const [idx,n] of c.fleet.entries()){
+    const d=n-base.fleet[idx];
+    if(d)out.push(msg('commandFleet',{stop:msg(CityEngine.stations[idx].id),delta:(d>0?'+':'−')+numbers.format(Math.abs(d))}));
+  }
+  if(c.people!==base.people)out.push(countLabel(c.people));
+  if(c.start!==base.start)out.push(msg('commandStart',{time:hhmm(c.start)}));
+  if(c.capacity!==base.capacity)out.push(msg('commandSeats',{n:numbers.format(c.capacity)}));
+  if(c.metro!==base.metro||c.railReopensAt!==base.railReopensAt){
+    out.push(c.railReopensAt!==undefined?msg('railResumes',{time:hhmm(c.start+c.railReopensAt)}):msg(c.metro?'metroOpen':'metroClosed'));
+  }
+  if(CityRain.initial(c)!==CityRain.initial(base))out.push(msg('commandRainNow',{phase:phaseLabel(CityRain.initial(c))}));
+  if(JSON.stringify(c.rainPlan)!==JSON.stringify(base.rainPlan)&&c.rainPlan){
+    for(const {at} of c.rainPlan)out.push(msg('commandWeatherAt',{time:hhmm(c.start+at),phase:phaseLabel(run.weather.at(at))}));
+  }
+  if(c.incident&&JSON.stringify(c.incident)!==JSON.stringify(base.incident)){
+    out.push(msg('incidentStarts',{kind:msg(incidentKindKey(c.incident)),stop:incidentRouteName(c.incident),time:hhmm(c.start+c.incident.at)}));
+  }
+  const label=msg('commandApplied',{side:kind==='scenario'?'A':'B',changes:out.join(' · ')||msg('commandNoChange')});
+  node.hidden=false;
+  if(node.textContent!==label)node.textContent=label;
+}
+function commandStart(input,base,kind){
+  if(kind!=='scenario')return base.start;
+  // Do not confuse 22:20 in an opening instruction with a scenario start.
+  const onset=input.split(/[，,。；;]+/u).find(clause=>/散场|散場|开场|開始|开始|starts?|ends?|starting/i.test(clause));
+  if(!onset)return base.start;
+  try{return CityEngine.parse(CityLocaleInput.normalize(onset,language),'scenario',base).start;}
+  catch{return base.start;}
+}
+async function executeCommand(kind,input,approved=null){
+  if(commandBusy)return;
   setCommandBusy(true);
-  invalidateShare();replayFocus=0;
-  exitDemo();
   try {
     const isScenario=kind==='scenario';
-    const input=$(kind).value.trim();
-    if(!input) throw new CityEngine.InputError('empty');
+    if(!input)throw new CityEngine.InputError('empty');
     const request=CityAdvisor.parseRequest(input,language);
     if(request!==null){
-      if(isScenario) throw new CityEngine.InputError('advisorUseB');
+      if(isScenario)throw new CityEngine.InputError('advisorUseB');
+      clearPendingCommand();exitDemo();
       await recommendShuttles(request);
       return;
     }
     let base=scenarioSource;
+    const legacySample=isScenario&&input===sample('scenario',language,venue) && scenarioSource.profile!=='attraction';
     if(isScenario){
-      const legacySample=input===sample('scenario',language,venue) && scenarioSource.profile!=='attraction';
       const detected=legacySample?null:CityScenarios.detect(input);
       const profile=legacySample?null:(detected||scenarioSource.profile);
       base=profile?{...CityEngine.defaults,...CityScenarios.inputs(profile)}:CityEngine.defaults;
       if(profile&&profile===scenarioSource.profile)
         for(const key of ['arrivalMinutes','dwellMinutes','closingMinutes','entryRate'])
-          if(scenarioSource[key]!==undefined) base[key]=scenarioSource[key];
+          if(scenarioSource[key]!==undefined)base[key]=scenarioSource[key];
     }
-    const next=await parseInput(input,kind,base);
+    const start=commandStart(input,base,kind);
+    const contextualSample=isScenario&&base.profile&&input===profileSample(base.profile,language,venue,base);
+    const publishedSample=input===sample(kind,language,venue);
+    const prepared=approved??(publishedSample||contextualSample?{text:input,question:null,unsupported:[]}:CityNatural.prepare(input,start,language,{strict:!isScenario}));
+    if(!approved&&(prepared.question||prepared.unsupported.length)){
+      requestCommandReview(kind,input,prepared,start);
+      return;
+    }
+    const next=await parseInput(prepared.text,kind,base);
     const previous=venue;
-    clearAdvisor();
-    clearFork();
+    // Validate and run first. An error or a clarification never changes A, B, C, or a share link.
+    let run,newPeople,newVenue,activeConfig;
     if(isScenario){
-      scenarioSource=next;
-      venue=siteFor(next.profile,city);
-      config=effectiveConfig(scenarioSource);
-      comparisonSource=null;
-      people=CityEngine.population(config.people,venue,config);
-      baseline=CityEngine.simulate(config,people,venue);
-      variant=null;
-    } else {
-      if(next.people!==config.people || next.start!==config.start) throw new CityEngine.InputError('sameOrigin');
-      comparisonSource=next;
-      variant=CityEngine.simulate(effectiveConfig(comparisonSource),people,venue);
+      newVenue=siteFor(next.profile,city);
+      activeConfig=effectiveConfig(next);
+      newPeople=CityEngine.population(activeConfig.people,newVenue,activeConfig);
+      run=CityEngine.simulate(activeConfig,newPeople,newVenue);
+    }else{
+      if(next.people!==config.people||next.start!==config.start)throw new CityEngine.InputError('sameOrigin');
+      run=CityEngine.simulate(effectiveConfig(next),people,venue);
     }
+    exitDemo();invalidateShare();replayFocus=0;clearAdvisor();clearFork();
+    if(isScenario){
+      scenarioSource=next;venue=newVenue;config=activeConfig;people=newPeople;baseline=run;
+      comparisonSource=null;variant=null;
+    }else{
+      comparisonSource=next;variant=run;
+    }
+    appliedCommand={kind,base:effectiveConfig(base),run};
     time=0;
-    if(previous!==venue) localizePage(language,previous);
+    if(previous!==venue)localizePage(language,previous);
     rebuild();
-    setPlaying(true);
+    setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
     feedback={prefix:isScenario?'A':'B',parsed:llmEnabled};
     renderFeedback();
-  } catch(error) {
+  }catch(error){
     const type=error.code==='advisorMixed'?'advisorUnsupported':error.code;
-    const code=error instanceof CityEngine.InputError || ['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type) ? type : error.name==='TimeoutError' ? 'timeout' : 'parseFailed';
-    if(code.startsWith('advisor')){clearAdvisor();$('advisor').open=true;}
-    feedback={error:code,
-      detail:error.detail,sourceLanguage:language};
-    renderFeedback();
-  } finally {
+    const code=error instanceof CityEngine.InputError||['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type)?type:error.name==='TimeoutError'?'timeout':'parseFailed';
+    if(code.startsWith('advisor')){$('advisor').open=true;}
+    feedback={error:code,detail:error.detail,sourceLanguage:language};renderFeedback();
+  }finally{
     setCommandBusy(false);
+    if(pendingCommand?.prepared.question)$('command-prompt').focus();
   }
+}
+function submit(event,kind){
+  event.preventDefault();
+  if(commandBusy)return;
+  clearPendingCommand();
+  executeCommand(kind,$(kind).value.trim());
 }
 $('scenario-form').addEventListener('submit',event=>submit(event,'scenario'));
 $('intervention-form').addEventListener('submit',event=>submit(event,'intervention'));
+for(const id of ['scenario','intervention'])$(id).addEventListener('input',clearPendingCommand);
+$('command-cancel').addEventListener('click',()=>{
+  const p=pendingCommand;clearPendingCommand();if(p)$(p.kind).focus();
+});
+$('command-confirm-partial').addEventListener('click',()=>{
+  const p=pendingCommand;
+  if(!p||commandBusy||p.source!==baseline||p.language!==language||p.prepared.question||!p.prepared.text)return;
+  clearPendingCommand();
+  executeCommand(p.kind,p.input,p.prepared);
+});
+$('command-clarify').addEventListener('submit',event=>{
+  event.preventDefault();
+  const p=pendingCommand;
+  if(!p||commandBusy||p.source!==baseline||p.language!==language)return;
+  let resolved=null;
+  try{resolved=CityNatural.resolve(p.input,$('command-prompt').value,p.start,p.language,{strict:p.kind!=="scenario"});}
+  catch{}
+  if(typeof resolved!=='string'||!resolved.trim()||resolved===p.input){
+    const error=$('command-review-error');
+    error.textContent=msg('commandAnswerInvalid');error.hidden=false;
+    $('command-prompt').focus();return;
+  }
+  clearPendingCommand();
+  $(p.kind).value=resolved;
+  executeCommand(p.kind,resolved);
+});
 transport.play.addEventListener('click',()=>{
   if(time>=endTime()) time=0;
   setPlaying(!playing);
@@ -1302,6 +1414,7 @@ $('advisor-example').addEventListener('click',()=>{
 });
 $('language').addEventListener('change',event=>{
   const previous=language;
+  clearPendingCommand();
   language=event.target.value;
   numbers=new Intl.NumberFormat(language);
   percentages=percentFormat(language);

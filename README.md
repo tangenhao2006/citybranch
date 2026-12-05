@@ -15,6 +15,14 @@ For a quick walkthrough, click **One-click demo** or [open the London demo direc
 
 The original Toronto example adds three shuttles and assigns one of those to East Gate. The Toronto baseline assigns 303 people to the central stop, 107 to East Gate and 190 to North Gate. East Gate clears at 22:25:11 in the original run and 22:22:12 after the change. The final boarding moves from 22:25:11 to 22:23:44 because North Gate becomes the last stop to clear. These figures describe the illustrative model.
 
+## Natural-language comparisons
+
+In B, `Reopen the metro in 20 minutes` and `22:20 重新开站` schedule the same change when A begins at 22:00. You can combine conditions: `给北门加一辆接驳车，20 分钟后恢复地铁，再过 10 分钟下暴雨`. The “another 10 minutes” is relative to reopening, so heavy rain begins at 22:30. B keeps A's crowd and starting time. The strip above the map states the changes actually applied.
+
+A missing time, as in `晚一点恢复地铁`, asks only for that time and keeps the rest of the draft. A request for an unsupported capability such as `地铁每 5 分钟发一班` does not change the simulation. If the same input contains supported changes, you can edit it or explicitly choose to run only those changes. Rules and supported model operations still bound what the browser can interpret; an unrecognized request is not a simulated result. No API key is needed for these comparisons.
+
+Browser acceptance: install Python Playwright, install its Chromium browser, then run `python3 tests/browser_natural_input.py`. You can set `CHROMIUM_PATH` to use an existing compatible Chromium binary.
+
 ## Crowd-flow scenarios
 
 Choose a city and then choose **Scenario type**. The 5-minute histogram shows when people enter the simulation, not when they board. The arrival window is editable (5–90 minutes); A and B share the same seeded people and initial demand schedule. You can also name a scenario in the original prompt or edit the preset's text.

@@ -333,3 +333,13 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
   .scenario-settings{padding-inline:10px}
   .map-conditions{padding-inline:8px}
 }
+
+.command-review{grid-column:1/-1;padding:12px 15px;background:#192532;border:1px solid #7a6650;border-inline-start:3px solid #f2bd89;border-radius:8px;min-width:0}
+.command-review[hidden],.command-review [hidden],.command-applied[hidden]{display:none}
+.command-review h3{margin:0 0 7px;font-size:15px}
+.command-review p,.command-review li{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.command-review p,.command-review ul{margin:6px 0}
+.command-review [role=status]{color:#ffb1a4}
+#command-clarify,.command-review-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;margin-block-start:8px}
+#command-prompt{background:#0e1823;border:1px solid #5a7084;color:var(--ink);padding:8px 10px;border-radius:6px;max-width:100%;min-height:42px}
+.command-applied{margin:0;padding:8px 14px;border-block-start:1px solid #314459;background:#172b31;color:#b9ece0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
