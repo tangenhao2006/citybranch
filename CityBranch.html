@@ -13175,6 +13175,12 @@ const CityFutureVenues=(()=>{
     return {sample:peaks.length,kinds:[scenario(.5),scenario(.85)]};
   }
 
+  function scenarioWeather(requested,forecastStatus,hasHistory){
+    if(requested==='forecast'&&forecastStatus!=='ok')return hasHistory?'history':'dry';
+    if(requested==='history'&&!hasHistory)return 'dry';
+    return requested;
+  }
+
   function assumedRail(start,horizon,headway,end){
     const departures=[];
     if(headway>0){
@@ -13185,7 +13191,7 @@ const CityFutureVenues=(()=>{
     return {status:'assumed',departures};
   }
 
-  return {local,layout,roadRoute,displayName,googleMapsURL,seasonalRain,assumedRail};
+  return {local,layout,roadRoute,displayName,googleMapsURL,seasonalRain,scenarioWeather,assumedRail};
 })();
 if(typeof module!=='undefined')module.exports=CityFutureVenues;
 </script>
@@ -13298,7 +13304,8 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     clockChange:['This window crosses a Toronto clock change. Choose another time.','此时段跨越多伦多夏令时切换，请换一个时段。','Cette plage traverse un changement d’heure à Toronto.','El intervalo cruza un cambio de hora de Toronto.','Интервал пересекает перевод часов в Торонто.','الفترة تعبر تغيير التوقيت في تورونتو.'],
     ready:['Comparison updated','已更新对照结果','Comparaison mise à jour','Comparación actualizada','Сравнение обновлено','تم تحديث المقارنة'],
     stale:['Inputs changed. Compare again to update the results.','输入已变更，请重新比较以刷新结果。','Paramètres modifiés. Relancez la comparaison.','Datos modificados. Compara de nuevo.','Данные изменились. Повторите сравнение.','تغيرت المدخلات. أعد المقارنة.'],
-    missingForecast:['Choose a weather scenario for any plan without hourly forecast coverage.','至少一个方案缺少逐小时预报，请为该方案选择天气情景。','Choisissez une météo pour les plans sans prévision horaire.','Elige un escenario para los planes sin pronóstico por hora.','Выберите погоду для планов без почасового прогноза.','اختر حالة طقس للخطط بلا توقع ساعي.'],
+    weatherFallback:['Weather replacement used','已采用替代天气情景','Météo de remplacement utilisée','Se usó una opción meteorológica alternativa','Использован запасной вариант погоды','استُخدم طقس بديل'],
+    updating:['Refreshing the timetable','正在更新班表','Horaires en cours de mise à jour','Actualizando horarios','Расписание обновляется','جارٍ تحديث الجدول'],
     mapNote:['Toronto Centreline. The green line is the modeled shuttle route to the district boundary.','底图来自 Toronto Centreline。绿色为模拟接驳车驶离场区的路线。','Fond Toronto Centreline. Vert : trajet de navette jusqu’à la limite du secteur.','Fondo Toronto Centreline. En verde, la ruta hasta el límite del área.','Toronto Centreline. Зелёным показан маршрут до границы района.','الخريطة من Toronto Centreline. الخط الأخضر مسار الحافلة إلى حدود المنطقة.'],
     mapLabel:['BMO Field, Exhibition GO and the district shuttle route','BMO Field、Exhibition GO 和场区接驳路线','BMO Field, Exhibition GO et trajet de navette','BMO Field, Exhibition GO y ruta de lanzadera','BMO Field, Exhibition GO и маршрут шаттла','BMO Field وExhibition GO ومسار الحافلة'],
     googleMaps:['View venue in Google Maps ↗','在 Google 地图查看场馆 ↗','Voir le site dans Google Maps ↗','Ver recinto en Google Maps ↗','Площадка в Google Картах ↗','عرض المكان في خرائط Google ↗'],
@@ -13451,9 +13458,6 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     $id('future-rail-title').textContent=locale()==='zh'?(site.venue.railZh||site.venue.railName):site.venue.railName;
     $id('future-rail-link').href=site.rail;
     $id('future-rail-link').textContent=isToronto()?'Metrolinx GTFS · Access and Use Agreement':t('operatorSource');
-    $id('future-weather-title').textContent=isToronto()?'ECCC':'Open-Meteo';
-    $id('future-weather-link').href=isToronto()?'https://api.weather.gc.ca/collections/citypageweather-realtime':'https://open-meteo.com/en/docs';
-    $id('future-weather-link').textContent=isToronto()?'Environment and Climate Change Canada':'Open-Meteo';
     $id('future-road-panel').hidden=!isToronto()&&cityId!=='london';
     $id('future-road-title').textContent=isToronto()?'Toronto RoDARS':'TfL';
     $id('future-road-link').href=isToronto()?'https://open.toronto.ca/dataset/road-restrictions/':'https://api.tfl.gov.uk/';
@@ -13600,38 +13604,45 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     button.disabled=false;
     if(result?.clockChange){current=null;setStatus('clockChange');return;}
     data=result||{rail:empty,roads:empty,weather:empty};
-    if(!isToronto()&&input.headway>0&&!['ok','regular','headway'].includes(data.rail.status)){
+    const railStatus=data.rail.status;
+    if(!isToronto()&&input.headway>0&&!['ok','regular','headway','partial'].includes(railStatus)){
       const [hour,minute]=input.lastRail.split(':').map(Number);
       let last=hour*60+minute;
       if(last<360&&base.start>=1080)last+=1440;
-      data.rail=CityFutureVenues.assumedRail(base.start,base.horizon,input.headway,last);
+      data.rail={...CityFutureVenues.assumedRail(base.start,base.horizon,input.headway,last),sourceStatus:railStatus};
     }
     data.seasonal=CityFutureVenues.seasonalRain(cityId,base.date,base.start,base.horizon);
     route=CityFutureVenues.roadRoute(cityId,data.roads,input.roadMinutes);
+    const weatherChanges=[];
+    for(const plans of input.plans){
+      for(const [i,plan] of plans.entries()){
+        const effective=CityFutureVenues.scenarioWeather(plan.weather,data.weather.status,Boolean(data.seasonal));
+        if(effective!==plan.weather&&plans===input.plans[0])weatherChanges.push([letters[i].toUpperCase(),effective]);
+        plan.weather=effective;
+      }
+    }
+    const weatherStatus=weatherChanges.length?'weatherFallback':null;
+    data.weatherChanges=weatherChanges;
     drawMap();
     showSources();
-    if(data.weather.status!=='ok'&&input.plans[0].some(plan=>plan.weather==='forecast')){
-      current=null;
-      setStatus('missingForecast');
-      return;
-    }
-    if(!data.seasonal&&input.plans[0].some(plan=>plan.weather==='history')){
-      current=null;
-      setStatus('missingForecast');
-      return;
-    }
     const rideHistory=hasRideData()?CityFutureRideHistory.estimate(isToronto()?CityTorontoRideData:CityNYCRideData,base):null;
     current={...input,rideHistory,results:input.cases.map((a,i)=>CityFutureToronto.compare(
       {...a,rideProfile:rideHistory?.cases[i]}, {...data,shuttle:route,historyWeather:data.seasonal?.kinds[i]},input.plans[i]))};
     showResults();
     $id('future-results').hidden=false;
     replay.install(current,route,data.rail.status,site);
-    setStatus(dirty?'stale':result?'ready':'static');
+    setStatus(dirty?'stale':weatherStatus||(result?'ready':'static'));
     if(!panel.hidden)$id('future-results-title').focus();
   }
 
   function showSources(){
     const {rail,roads,weather}=data;
+    const usingMet=weather.provider==='met-no';
+    $id('future-weather-title').textContent=isToronto()?'ECCC':usingMet?'MET Norway':'Open-Meteo';
+    $id('future-weather-link').href=isToronto()?'https://api.weather.gc.ca/collections/citypageweather-realtime':
+      usingMet?'https://docs.api.met.no/doc/TermsOfService.html':'https://open-meteo.com/en/docs';
+    $id('future-weather-link').textContent=isToronto()?'Environment and Climate Change Canada':
+      usingMet?'MET Norway · CC BY 4.0':'Open-Meteo';
     const span=(id,source,suffix='')=>{
       $id(id).textContent=t(source.status==='headway'?'headwaySource':source.status)+(suffix?' · '+suffix:'')+(source.fetched?' · '+stamp(source.fetched):'');
     };
@@ -13643,6 +13654,7 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     $id('future-local-coverage').textContent=t(cityId==='london'?'londonSourceNote':cityId==='newyork'?'nyCoverage':'localSourceNote');
     const trains=(rail.departures||[]).map(train=>departureClock(data.date,train.minute)+' · '+t(train.direction)+' · '+(train.headsign||$id('future-rail-title').textContent));
     if(rail.kind==='regular')trains.unshift(t('regularNote'));
+    if(rail.sourceStatus==='updating')trains.unshift(t('updating'));
     if(rail.kind==='headway')trains.unshift(t('headwayDataNote'));
     if(rail.live?.length)trains.unshift(t('liveArrivals')+' · '+rail.live.map(train=>
       departureClock(data.date,train.minute)+' '+train.headsign).join(' / '));
@@ -13655,7 +13667,10 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
     ].join(' · '));
     if(route.status==='blocked')report.unshift(t('blocked'));
     list('future-restrictions',report.length?report:roads.status==='ok'?[t(roads.kind==='context'?'noTflRestrictions':'noRestrictions')]:[]);
-    const hours=(weather.hours||[]).map(hour=>stamp(hour.at)+' · '+(hour.condition?.[locale()]||hour.condition?.en||n(hour.rain)+' mm / '+n(hour.snow)+' cm')+' · '+t(hour.kind));
+    const hours=(weather.hours||[]).map(hour=>stamp(hour.at)+' · '+(hour.condition?.[locale()]||hour.condition?.en||
+      (usingMet?n(hour.precipitation)+' mm':n(hour.rain)+' mm / '+n(hour.snow)+' cm'))+' · '+t(hour.kind));
+    if(data.weatherChanges?.length)hours.unshift(t('weatherFallback')+' · '+
+      data.weatherChanges.map(([plan,kind])=>plan+' '+t(kind)).join(' / '));
     if(weather.status==='ok')hours.unshift(t('forecastBasis'));
     if(data.seasonal)hours.push(t('historyNote')+' · '+n(data.seasonal.sample)+' · '+data.seasonal.kinds.map(t).join(' / '));
     list('future-hours',hours);
@@ -13882,8 +13897,9 @@ if(typeof module!=='undefined')module.exports=CityFutureVenues;
         $id('future-ttc-'+letter).value='same';
       }
     }
-    $id('future-headway').value=0;
-    $id('future-last-rail').value='00:30';
+    const estimatedRail=['beijing','shanghai'].includes(cityId);
+    $id('future-headway').value=estimatedRail?10:0;
+    $id('future-last-rail').value=estimatedRail?'23:00':'00:30';
     $id('future-road-minutes').value=10;
     $id('future-local-ride-wait').value=10;
     $id('future-local-ride-rate').value=3;

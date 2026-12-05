@@ -1,17 +1,24 @@
 """Public weather and transit feeds for the future-event simulator."""
 from concurrent.futures import ThreadPoolExecutor
+from csv import DictWriter
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
+from io import TextIOWrapper
+from os import fstat
 import math
 import time
 import json
+import logging
+from pathlib import Path
 from subprocess import SubprocessError, run
-from tempfile import TemporaryFile
-from threading import Lock
+from tempfile import NamedTemporaryFile, TemporaryFile
+from threading import Lock, Thread
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
+from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 
-from future_toronto import HORIZON, iso, now, parse_gtfs, protect, source
+from future_toronto import HORIZON, iso, now, parse_gtfs, protect, rows, source
 
 # Keep these venue coordinates in step with scripts/build_weather.py.
 CITIES = {
@@ -37,16 +44,33 @@ GTFS = {
 }
 WMO = ["dry", "light", "flurries", "rain", "snow"]
 paris_feed_lock = Lock()
+PARIS_FEED = Path(__file__).resolve().parent / ".generated" / "paris-station.zip"
+paris_refresh_attempt = None
+log = logging.getLogger(__name__)
+
+
+def covered_forecast(hours, begin, zone):
+    finish = begin.astimezone(timezone.utc) + timedelta(minutes=HORIZON)
+    begin = begin.astimezone(timezone.utc)
+    result, minutes = [], 0
+    for start, kind, measurements in hours:
+        until = start + timedelta(hours=1)
+        if until <= begin or start >= finish:
+            continue
+        minutes += (min(finish, until) - max(begin, start)).total_seconds() / 60
+        result.append({"at": iso(start.astimezone(zone)), "kind": kind, **measurements})
+    status = "outside" if not result else "ok" if minutes >= HORIZON else "partial"
+    return {"status": status, "hours": result,
+            "kind": max((hour["kind"] for hour in result), key=WMO.index, default=None)}
 
 
 def forecast_window(hourly, begin, zone):
-    finish = begin + timedelta(minutes=HORIZON)
-    result = []
+    hours = []
     for time, rain, snow, code in zip(*(hourly[key] for key in ("time", "rain", "snowfall", "weather_code")), strict=True):
-        # Forecast rain and snow are preceding-hour accumulations.
-        start = datetime.fromisoformat(time).replace(tzinfo=timezone.utc) - timedelta(hours=1)
-        if start + timedelta(hours=1) <= begin or start >= finish or None in (rain, snow, code):
+        if None in (rain, snow, code):
             continue
+        # Open-Meteo precipitation describes the preceding hour.
+        start = datetime.fromisoformat(time).replace(tzinfo=timezone.utc) - timedelta(hours=1)
         if snow >= 1 or code in (56, 57, 66, 67, 75, 77, 86):
             kind = "snow"
         elif snow > 0 or code in (71, 73, 85):
@@ -57,14 +81,28 @@ def forecast_window(hourly, begin, zone):
             kind = "light"
         else:
             kind = "dry"
-        result.append({"at": iso(start.astimezone(zone)), "kind": kind, "rain": rain, "snow": snow})
-    overlap = sum(
-        (min(finish, timestamp + timedelta(hours=1)) - max(begin, timestamp)).total_seconds()
-        for row in result for timestamp in [datetime.fromisoformat(row["at"])]
-    )
-    status = "outside" if not result else "ok" if overlap >= HORIZON * 60 else "partial"
-    return {"status": status, "hours": result,
-            "kind": max((hour["kind"] for hour in result), key=WMO.index, default=None)}
+        hours.append((start, kind, {"rain": rain, "snow": snow}))
+    return covered_forecast(hours, begin, zone)
+
+
+def met_forecast_window(times, begin, zone):
+    hours = []
+    for point in times:
+        forecast = point["data"].get("next_1_hours")
+        if not forecast:
+            continue
+        # MET Norway's precipitation describes the hour beginning at this time.
+        start = datetime.fromisoformat(point["time"])
+        amount = forecast["details"]["precipitation_amount"]
+        symbol = forecast["summary"]["symbol_code"]
+        if "snow" in symbol or "sleet" in symbol:
+            kind = "flurries" if "light" in symbol else "snow"
+        elif amount >= 5 or "heavyrain" in symbol or "thunder" in symbol:
+            kind = "rain"
+        else:
+            kind = "light" if amount > 0 else "dry"
+        hours.append((start, kind, {"precipitation": amount}))
+    return covered_forecast(hours, begin, zone)
 
 
 def get_forecast(city, begin, zone):
@@ -73,30 +111,90 @@ def get_forecast(city, begin, zone):
     lat, lon, _ = CITIES[city]
     params = urlencode({"latitude": lat, "longitude": lon, "timezone": "UTC",
                         "forecast_days": 16, "hourly": "rain,snowfall,weather_code"})
-    fetched, body = source("https://api.open-meteo.com/v1/forecast?" + params)
-    return {**forecast_window(json.loads(body)["hourly"], begin, zone), "fetched": fetched}
+    attempts = [
+        ("open-meteo", "https://api.open-meteo.com/v1/forecast?" + params,
+         lambda payload: forecast_window(payload["hourly"], begin, zone)),
+        ("met-no", "https://api.met.no/weatherapi/locationforecast/2.0/compact?"
+         + urlencode({"lat": round(lat, 4), "lon": round(lon, 4)}),
+         lambda payload: met_forecast_window(payload["properties"]["timeseries"], begin, zone)),
+    ]
+    best = {"status": "unavailable", "hours": []}
+    for provider, url, parse in attempts:
+        try:
+            fetched, body = source(url, 1800, timeout=6)
+            window = {**parse(json.loads(body)), "fetched": fetched, "provider": provider}
+        except (OSError, SubprocessError, ValueError, KeyError, TypeError) as error:
+            reason = f"HTTP {error.code}" if isinstance(error, HTTPError) else type(error).__name__
+            log.warning("%s weather %s: %s", city, provider, reason)
+            continue
+        if window["status"] == "ok":
+            return window
+        if best["status"] == "unavailable" or len(window["hours"]) > len(best["hours"]):
+            best = window
+    return best
 
 
-@lru_cache(maxsize=1)
-def paris_feed(bucket):
-    feed = TemporaryFile()
-    try:
-        run(["curl", "-fLsS", "--max-time", "42", "--max-filesize", "190000000", GTFS["paris"][0]],
+def compact_paris_feed(source_file, output_file):
+    _, _, route_types, stop_ids = GTFS["paris"]
+    with ZipFile(source_file) as source_zip, ZipFile(output_file, "w", ZIP_DEFLATED) as output_zip:
+        # Keep the official service calendar and stop metadata for window and
+        # direction checks. Only station-serving rail trips need stop times.
+        for name in ("feed_info.txt", "calendar.txt", "calendar_dates.txt", "stops.txt", "routes.txt"):
+            if name in source_zip.namelist():
+                output_zip.writestr(name, source_zip.read(name))
+        stations = set(stop_ids)
+        platforms = stations | {r["stop_id"] for r in rows(source_zip, "stops", column="parent_station", values=stations)}
+        boarding_trips = {r["trip_id"] for r in rows(source_zip, "stop_times", column="stop_id", values=platforms)}
+        routes = {r["route_id"] for r in rows(source_zip, "routes", column="route_type", values=route_types)}
+        trips = [r for r in rows(source_zip, "trips", column="trip_id", values=boarding_trips) if r["route_id"] in routes]
+        if not trips:
+            raise ValueError("No rail trips found at Saint-Denis – Porte de Paris")
+        trip_ids = {r["trip_id"] for r in trips}
+        for name, records in (("trips", iter(trips)),
+                              ("stop_times", rows(source_zip, "stop_times", column="trip_id", values=trip_ids))):
+            with output_zip.open(name + ".txt", "w") as target, TextIOWrapper(target, encoding="utf-8", newline="") as stream:
+                first = next(records)
+                writer = DictWriter(stream, fieldnames=list(first))
+                writer.writeheader()
+                writer.writerow(first)
+                writer.writerows(records)
+
+
+def refresh_paris_feed(path=PARIS_FEED):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryFile() as feed:
+        run(["curl", "-fLsS", "--max-time", "90", "--max-filesize", "190000000", GTFS["paris"][0]],
             stdout=feed, check=True)
-        feed.seek(0)
-        return now().isoformat(timespec="seconds"), feed
-    except (OSError, SubprocessError):
-        feed.close()
-        raise
+        with NamedTemporaryFile(dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+        try:
+            compact_paris_feed(feed, temporary)
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def refresh_paris_if_stale(path, stamp):
+    global paris_refresh_attempt
+    with paris_feed_lock:
+        current = time.time()
+        if current - stamp < 24*3600 or (paris_refresh_attempt is not None and current - paris_refresh_attempt < 3600):
+            return
+        paris_refresh_attempt = current
+
+    def refresh():
+        try:
+            refresh_paris_feed(path)
+        except (OSError, ValueError, BadZipFile, SubprocessError):
+            log.exception("Paris timetable refresh failed")
+
+    Thread(target=refresh, name="paris-timetable-refresh", daemon=True).start()
 
 
 @lru_cache(maxsize=36)
 def station_window(city, day, start, end, bucket):
     url, names, route_types, stops = GTFS[city]
-    if city == "paris":
-        fetched, body = paris_feed(bucket)
-    else:
-        fetched, body = source(url, 3600)
+    fetched, body = source(url, 3600)
     schedule = parse_gtfs(body, day, start, end, names, route_types, stops)
     return {**schedule, "fetched": fetched}
 
@@ -104,10 +202,17 @@ def station_window(city, day, start, end, bucket):
 def get_gtfs(city, day, start, end):
     bucket = int(time.time()) // 3600
     if city == "paris":
-        # Serialize access to the shared archive and reuse any window cached
-        # while a duplicate request was waiting.
-        with paris_feed_lock:
-            return station_window(city, day, start, end, bucket)
+        try:
+            feed = PARIS_FEED.open("rb")
+        except FileNotFoundError:
+            refresh_paris_if_stale(PARIS_FEED, 0)
+            return {"status": "updating", "departures": []}
+        with feed:
+            stamp = fstat(feed.fileno()).st_mtime
+            refresh_paris_if_stale(PARIS_FEED, stamp)
+            _, names, types, stops = GTFS["paris"]
+            schedule = parse_gtfs(feed, day, start, end, names, types, stops)
+        return {**schedule, "fetched": iso(datetime.fromtimestamp(stamp, timezone.utc))}
     return station_window(city, day, start, end, bucket)
 
 def get_london(day, start, end):

@@ -3,6 +3,6 @@ services:
     name: citybranch
     runtime: python
     plan: free
-    buildCommand: python --version
+    buildCommand: python scripts/build_paris_timetable.py
     startCommand: python server.py --host 0.0.0.0
     healthCheckPath: /api/status

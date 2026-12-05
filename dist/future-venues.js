@@ -65,6 +65,12 @@ const CityFutureVenues=(()=>{
     return {sample:peaks.length,kinds:[scenario(.5),scenario(.85)]};
   }
 
+  function scenarioWeather(requested,forecastStatus,hasHistory){
+    if(requested==='forecast'&&forecastStatus!=='ok')return hasHistory?'history':'dry';
+    if(requested==='history'&&!hasHistory)return 'dry';
+    return requested;
+  }
+
   function assumedRail(start,horizon,headway,end){
     const departures=[];
     if(headway>0){
@@ -75,6 +81,6 @@ const CityFutureVenues=(()=>{
     return {status:'assumed',departures};
   }
 
-  return {local,layout,roadRoute,displayName,googleMapsURL,seasonalRain,assumedRail};
+  return {local,layout,roadRoute,displayName,googleMapsURL,seasonalRain,scenarioWeather,assumedRail};
 })();
 if(typeof module!=='undefined')module.exports=CityFutureVenues;

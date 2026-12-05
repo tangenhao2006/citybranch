@@ -1,6 +1,15 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
+const {scenarioWeather}=require('../dist/future-venues.js');
+
+test('missing forecast coverage falls back without overriding other plans',()=>{
+  assert.equal(scenarioWeather('forecast','partial',true),'history');
+  assert.equal(scenarioWeather('forecast','unavailable',false),'dry');
+  assert.equal(scenarioWeather('forecast','ok',true),'forecast');
+  assert.equal(scenarioWeather('history','ok',false),'dry');
+  assert.equal(scenarioWeather('snow','unavailable',true),'snow');
+});
 const {local,layout,roadRoute,displayName,googleMapsURL,seasonalRain,assumedRail}=require('../dist/future-venues.js');
 const {all}=require('../dist/venues.js');
 

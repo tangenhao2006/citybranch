@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from html import unescape
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -30,14 +31,18 @@ def now():
 
 
 def download(url, limit=32_000_000, timeout=12):
-    req = Request(url, headers={"User-Agent": "CityBranch/1.0"})
+    user_agent = "CityBranch/1.0 https://github.com/tangenhao2006/citybranch"
+    req = Request(url, headers={"User-Agent": user_agent})
     try:
         with urlopen(req, timeout=timeout) as response:
             body = response.read(limit + 1)
+    except HTTPError:
+        raise
     except OSError:
         # curl can use the operating system trust store when Python's differs.
         body = subprocess.run(
-            ["curl", "-fLsS", "--max-time", str(timeout), "--max-filesize", str(limit), url],
+            ["curl", "-fLsS", "--user-agent", user_agent, "--max-time", str(timeout),
+             "--max-filesize", str(limit), url],
             check=True, capture_output=True
         ).stdout
     if len(body) > limit:
@@ -46,12 +51,12 @@ def download(url, limit=32_000_000, timeout=12):
 
 
 @lru_cache(maxsize=24)
-def cached(url, bucket):
-    return now().isoformat(timespec="seconds"), download(url)
+def cached(url, bucket, timeout):
+    return now().isoformat(timespec="seconds"), download(url, timeout=timeout)
 
 
-def source(url, ttl=600):
-    return cached(url, (ttl, int(time.time()) // ttl))
+def source(url, ttl=600, *, timeout=12):
+    return cached(url, (ttl, int(time.time()) // ttl), timeout)
 
 
 def rows(archive, name, *, column=None, values=None):
