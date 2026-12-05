@@ -237,9 +237,10 @@ def get_london(day, start, end):
                     for item in schedule["knownJourneys"]:
                         minute = day_offset * 1440 + int(item["hour"]) * 60 + int(item["minute"])
                         if start <= minute < end:
-                            key = (minute, item["intervalId"])
-                            seen[key] = {"minute": minute, "direction": "east" if direction == "outbound" else "west",
-                                         "headsign": destinations.get(item["intervalId"], line.title())}
+                            # TfL sends stationIntervals ids as strings and intervalId as a number.
+                            interval = str(item["intervalId"])
+                            seen[(minute, interval)] = {"minute": minute, "direction": "east" if direction == "outbound" else "west",
+                                                        "headsign": destinations.get(interval, line.title())}
         return fetched, list(seen.values())
 
     with ThreadPoolExecutor(max_workers=4) as pool:

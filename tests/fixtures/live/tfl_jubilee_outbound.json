@@ -1,0 +1,111 @@
+{
+ "$type": "Tfl.Api.Presentation.Entities.TimetableResponse, Tfl.Api.Presentation.Entities",
+ "lineId": "jubilee",
+ "lineName": "Jubilee",
+ "direction": "outbound",
+ "stations": [
+  {
+   "id": "940GZZLUWYP",
+   "name": "Wembley Park Underground Station"
+  },
+  {
+   "id": "940GZZLUSTD",
+   "name": "Stratford Underground Station"
+  },
+  {
+   "id": "940GZZLUNGW",
+   "name": "North Greenwich Underground Station"
+  }
+ ],
+ "timetable": {
+  "departureStopId": "940GZZLUWYP",
+  "routes": [
+   {
+    "stationIntervals": [
+     {
+      "id": "0",
+      "intervals": [
+       {
+        "stopId": "940GZZLUFYR",
+        "timeToArrival": 2.0
+       },
+       {
+        "stopId": "940GZZLUSTD",
+        "timeToArrival": 20.0
+       }
+      ]
+     },
+     {
+      "id": "1",
+      "intervals": [
+       {
+        "stopId": "940GZZLUFYR",
+        "timeToArrival": 2.0
+       },
+       {
+        "stopId": "940GZZLUNGW",
+        "timeToArrival": 20.0
+       }
+      ]
+     }
+    ],
+    "schedules": [
+     {
+      "name": "Monday - Thursday",
+      "knownJourneys": [
+       {
+        "hour": "20",
+        "minute": "04",
+        "intervalId": 0
+       },
+       {
+        "hour": "20",
+        "minute": "11",
+        "intervalId": 1
+       },
+       {
+        "hour": "23",
+        "minute": "58",
+        "intervalId": 0
+       },
+       {
+        "hour": "24",
+        "minute": "10",
+        "intervalId": 0
+       }
+      ],
+      "firstJourney": {},
+      "lastJourney": {},
+      "periods": []
+     },
+     {
+      "name": "Friday",
+      "knownJourneys": [
+       {
+        "hour": "20",
+        "minute": "05",
+        "intervalId": 0
+       }
+      ],
+      "firstJourney": {},
+      "lastJourney": {},
+      "periods": []
+     },
+     {
+      "name": "Saturday (also Good Friday)",
+      "knownJourneys": [
+       {
+        "hour": "20",
+        "minute": "06",
+        "intervalId": 0
+       }
+      ],
+      "firstJourney": {},
+      "lastJourney": {},
+      "periods": []
+     }
+    ]
+   }
+  ]
+ }
+}

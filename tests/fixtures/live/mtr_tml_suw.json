@@ -1,0 +1,53 @@
+{
+ "status": 1,
+ "message": "successful",
+ "sys_time": "2026-12-09 04:00:05",
+ "curr_time": "2026-12-09 04:00:05",
+ "isdelay": "N",
+ "data": {
+  "TML-SUW": {
+   "curr_time": "2026-12-09 04:00:05",
+   "sys_time": "2026-12-09 04:00:05",
+   "UP": [
+    {
+     "ttnt": "3",
+     "valid": "Y",
+     "plat": "1",
+     "time": "2026-12-09 04:03:00",
+     "source": "-",
+     "dest": "WKS",
+     "seq": "1"
+    },
+    {
+     "ttnt": "3",
+     "valid": "N",
+     "plat": "1",
+     "time": "2026-12-09 04:15:00",
+     "source": "-",
+     "dest": "WKS",
+     "seq": "2"
+    },
+    {
+     "ttnt": "3",
+     "valid": "Y",
+     "plat": "1",
+     "time": "2026-12-09 05:20:00",
+     "source": "-",
+     "dest": "WKS",
+     "seq": "3"
+    }
+   ],
+   "DOWN": [
+    {
+     "ttnt": "3",
+     "valid": "Y",
+     "plat": "1",
+     "time": "2026-12-09 04:07:00",
+     "source": "-",
+     "dest": "TUM",
+     "seq": "1"
+    }
+   ]
+  }
+ }
+}
