@@ -48,8 +48,8 @@
   function rideName(leg){
     if(/RAIL/.test(leg.mode)){
       if(R.venue==='toronto')return /UP/i.test(leg.agency+leg.route)?'UP Express':'GO '+leg.route;
-      // Some feeds put the train number where the line name goes (LIRR "6397"): use the operator.
-      return (/^\d{3,}$/.test(leg.route)?leg.agency:leg.route)||leg.agency||leg.mode;
+      // Some feeds put the train number where the line name goes (LIRR "6397", Chiltern "CH383000"): use the operator.
+      return (/^[A-Z]{0,3}\d{3,}$/.test(leg.route)?leg.agency:leg.route)||leg.agency||leg.mode;
     }
     if(leg.mode==='SUBWAY'||leg.mode==='METRO')return say(/^\w{1,2}$/.test(leg.route)?'lineN':'lineNamed',{n:leg.route});
     if(/replacement bus/i.test(leg.headsign))return say('replacementBus',{n:leg.route});
