@@ -107,15 +107,9 @@
     $id('future-event-field').hidden=!isToronto()||!events.length;
   }
 
-  async function get(path){
-    if(location.protocol==='file:')return null;
-    try{
-      const response=await fetch(new URL('../api/'+path,document.baseURI),
-        {signal:AbortSignal.timeout(cityId==='paris'?65000:30000),headers:{Accept:'application/json'}});
-      if(response.status===400)return {clockChange:true};
-      if(response.ok&&response.headers.get('Content-Type')?.includes('application/json'))return await response.json();
-    }catch{/* The offline view still uses the bundled municipal data. */}
-    return null;
+  // Static data published by GitHub Actions first, the Render API as a fallback (data-source.js).
+  function get(file,api){
+    return CityDataSource.load({file,api,timeout:cityId==='paris'?65000:30000});
   }
 
   async function open(){
@@ -128,7 +122,7 @@
     runDefaults();
     if(isToronto()&&!eventsLoaded){
       eventsLoaded=true;
-      const source=await get('toronto/events');
+      const source=await get(CityDataSource.eventsPath,'toronto/events');
       if(source?.status==='ok'){
         events=source.items;
         updateCalendar();
@@ -226,7 +220,8 @@
     replay.reset();
     reportStatus('');
     $id('future-results').hidden=true;
-    const result=await get('future/window?'+new URLSearchParams({city:input.cityId,date:base.date,start:String(base.start)}));
+    const result=await get(CityDataSource.windowPath(input.cityId,base.date,base.start),
+      'future/window?'+new URLSearchParams({city:input.cityId,date:base.date,start:String(base.start)}));
     if(revision!==requestId)return;
     button.disabled=false;
     if(result?.clockChange){current=null;setStatus('clockChange');return;}
@@ -474,8 +469,18 @@
     dateField.value=localDate(nextDate);
   }
 
-  citySelect.addEventListener('change',()=>{
-    cityId=citySelect.value;
+  citySelect.addEventListener('change',async()=>{
+    const chosen=citySelect.value;
+    // The eight non-Toronto district maps are one large file, loaded the first time one is chosen.
+    if(chosen!=='toronto'&&typeof CityLazy!=='undefined'&&!CityLazy.ready('futureMaps')){
+      citySelect.disabled=true;
+      citySelect.setAttribute('aria-busy','true');
+      try{await CityLazy.load('futureMaps');}
+      catch(error){console.warn(error);citySelect.value=cityId;return;}
+      finally{citySelect.disabled=false;citySelect.removeAttribute('aria-busy');}
+      if(citySelect.value!==chosen)return;
+    }
+    cityId=chosen;
     site=CityFutureVenues.layout(cityId);
     requestId++;
     replay.reset();
@@ -507,7 +512,7 @@
     translate();
     if(!panel.hidden)runDefaults();
     if(isToronto()&&!eventsLoaded){
-      get('toronto/events').then(result=>{
+      get(CityDataSource.eventsPath,'toronto/events').then(result=>{
         if(result?.status==='ok'){events=result.items;eventsLoaded=true;updateCalendar();}
       });
     }

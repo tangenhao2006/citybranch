@@ -43,24 +43,26 @@
 <script defer src="./app.js?v=split-1"></script>
 <script defer src="./report.js?v=report-1"></script>
 <script defer src="./report-ui.js?v=report-1"></script>
+<script defer src="./lazy.js?v=lazy-1"></script>
 <script defer src="./rain-behavior.js?v=20261203-15"></script>
-<script defer src="./weather-data.js?v=20261203-15"></script>
-<script defer src="./history-transit.js?v=20261203-15"></script>
-<script defer src="./history.js?v=20261203-15"></script>
-<script defer src="./history-ui.js?v=homepage-1"></script>
-<script defer src="./toronto-streets.js?v=future-1"></script>
-<script defer src="./future-streets.js?v=future-1"></script>
-<script defer src="./toronto-ride-data.js?v=future-cities-1"></script>
-<script defer src="./nyc-ride-data.js?v=future-cities-1"></script>
-<script defer src="./future-ride-history.js?v=future-cities-1"></script>
-<script defer src="./future-toronto.js?v=ui-p0-1"></script>
-<script defer src="./future-replay.js?v=ui-p1-1"></script>
-<script defer src="./future-map-data.js?v=future-maps-1"></script>
-<script defer src="./future-venues.js?v=future-coverage-1"></script>
-<script defer src="./future-words.js?v=split-1"></script>
-<script defer src="./future-report.js?v=split-1"></script>
-<script defer src="./future-district-map.js?v=split-1"></script>
-<script defer src="./future-toronto-ui.js?v=split-1"></script>
+<script data-lazy="future history" data-src="./weather-data.js?v=20261203-15"></script>
+<script data-lazy="history" data-src="./history-transit.js?v=20261203-15"></script>
+<script data-lazy="history" data-src="./history.js?v=20261203-15"></script>
+<script data-lazy="history" data-src="./history-ui.js?v=homepage-1"></script>
+<script data-lazy="future" data-src="./toronto-streets.js?v=future-1"></script>
+<script data-lazy="future" data-src="./future-streets.js?v=future-1"></script>
+<script data-lazy="future" data-src="./toronto-ride-data.js?v=future-cities-1"></script>
+<script data-lazy="future" data-src="./nyc-ride-data.js?v=future-cities-1"></script>
+<script data-lazy="future" data-src="./future-ride-history.js?v=future-cities-1"></script>
+<script data-lazy="future" data-src="./future-toronto.js?v=ui-p0-1"></script>
+<script data-lazy="future" data-src="./future-replay.js?v=ui-p1-1"></script>
+<script data-lazy="futureMaps" data-src="./future-map-data.js?v=future-maps-1"></script>
+<script data-lazy="future" data-src="./future-venues.js?v=future-coverage-1"></script>
+<script data-lazy="future" data-src="./future-words.js?v=split-1"></script>
+<script data-lazy="future" data-src="./data-source.js?v=static-1"></script>
+<script data-lazy="future" data-src="./future-report.js?v=split-1"></script>
+<script data-lazy="future" data-src="./future-district-map.js?v=split-1"></script>
+<script data-lazy="future" data-src="./future-toronto-ui.js?v=split-1"></script>
 </head>
 <body>
 <header class="top">
@@ -89,11 +91,11 @@
     <span class="demo-caption" id="demo-caption" data-copy="demoCaption"></span>
   </div>
   <div class="homepage-options">
-    <button type="button" id="future-open" class="ghost" data-future="launch">Future events</button>
+    <button type="button" id="future-open" class="ghost" data-copy="futureLaunch">Future events</button>
     <details class="launch-menu" id="advanced-tools">
       <summary data-copy="advancedTools"></summary>
       <div class="launch-options">
-        <button type="button" id="history-open" data-hist="launch">Historical replay</button>
+        <button type="button" id="history-open" data-copy="historyLaunch">Historical replay</button>
       </div>
     </details>
   </div>

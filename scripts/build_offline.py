@@ -19,7 +19,11 @@ def collect(match):
     scripts.append(f"<script>\n{js}</script>")
     return ""
 
-page = re.sub(r'<script defer src="\./([\w.-]+\.js)(?:\?[^"]*)?"></script>\n', collect, page)
+# Scripts the hosted page loads on demand (data-lazy, see dist/lazy.js) are inlined too, in
+# page order, so every panel works from the single file without a network.
+page = re.sub(r'<script (?:defer src|data-lazy="[\w ]+" data-src)="\./([\w.-]+\.js)(?:\?[^"]*)?"></script>\n', collect, page)
+if "data-lazy" in page:
+    raise ValueError("A lazy script tag was not inlined")
 if not scripts:
     raise ValueError("No CityBranch scripts found")
 page = page.replace("</body>", "\n".join(scripts) + "\n</body>")

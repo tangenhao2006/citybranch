@@ -355,14 +355,15 @@ def rail_window(city, day, start, begin, end, zone):
     return {"status": "unavailable", "departures": []}
 
 
-def get_city_window(city, day, start):
+def get_city_window(city, day, start, rail=None):
+    """rail(city, day, start, begin, end, zone) replaces rail_window; the static data build uses it."""
     zone = ZoneInfo(CITIES[city][2])
     begin = datetime.combine(day, datetime.min.time(), zone) + timedelta(minutes=start)
     end = begin + timedelta(minutes=HORIZON)
     if begin.utcoffset() != end.utcoffset() or begin.utcoffset() != begin.replace(fold=1).utcoffset():
         raise ValueError("Choose a window outside the local clock change")
     with ThreadPoolExecutor(max_workers=3) as pool:
-        rail = pool.submit(protect, rail_window, city, day, start, begin, end, zone)
+        rail = pool.submit(protect, rail or rail_window, city, day, start, begin, end, zone)
         weather = pool.submit(protect, get_forecast, city, begin, zone)
         roads = pool.submit(protect, london_roads, begin, end) if city == "london" else None
         return {"rail": rail.result(), "roads": roads.result() if roads else {"status": "unavailable"}, "weather": weather.result(),

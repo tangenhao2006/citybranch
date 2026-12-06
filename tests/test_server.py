@@ -48,6 +48,10 @@ class ServerTests(unittest.TestCase):
         self.assertEqual((data["ok"], data["commit"], data["sources"]), (True, "0123456789ab", {}))
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
 
+    def test_api_answers_can_be_read_by_the_github_pages_copy(self):
+        _, _, response = self.call("GET", "/api/status", headers={"Origin": "https://tangenhao2006.github.io"})
+        self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
+
     def test_status_reports_the_last_source_statuses_without_fetching(self):
         self.patch("LAST_SOURCES", {})
         self.patch("get_city_window", mock.Mock(return_value={

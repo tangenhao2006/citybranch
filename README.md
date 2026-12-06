@@ -4,9 +4,9 @@ Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator 
 
 ## Run the demo
 
-**[Open CityBranch with online data](https://citybranch.onrender.com/)** to query available schedules, road restrictions and weather for your event. The free service may take about a minute to wake up after idle time.
+**[Open CityBranch](https://tangenhao2006.github.io/citybranch/dist/)** on GitHub Pages. It opens at once: GitHub Actions (`.github/workflows/static-data.yml`, script `scripts/build_static_data.py`) refreshes the schedules, road restrictions and weather for every venue every 30 minutes and publishes them as static files next to the page (`dist/data/windows/<city>/<date>/<start>.json`, local starts 06:00–23:45 every 15 minutes, today plus 9 days). The page reads those first and asks the [Render server](https://citybranch.onrender.com/) only for a time that is not covered or a file more than three hours old; the free server may take about a minute to wake up. The first screen loads only the main simulator; Future events, the other districts' maps and the historical replay load when they are opened (`dist/lazy.js`).
 
-Use the [static demo on GitHub Pages](https://tangenhao2006.github.io/citybranch/dist/) to try the bundled data. For offline use, download [CityBranch.html](https://github.com/tangenhao2006/citybranch/releases/download/offline/CityBranch.html), the single-file build that CI publishes from `main`, or open `dist/index.html` from a local checkout.
+For offline use, download [CityBranch.html](https://github.com/tangenhao2006/citybranch/releases/download/offline/CityBranch.html), the single-file build that CI publishes from `main`, or open `dist/index.html` from a local checkout.
 
 For a quick walkthrough, click **One-click demo** or [open the London demo directly](https://tangenhao2006.github.io/citybranch/dist/?demo=london). It loads the two synchronized 3D views and plays the tested Wembley scenario in about 25 seconds. Open **Advanced tools → Historical replay** for the 2024 rainfall data. Open **Scenario settings** beside the A/B inputs for weather and incidents. The strip just above the maps shows live conditions on the shared clock; it labels individual scenarios when their conditions differ.
 

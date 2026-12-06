@@ -217,6 +217,27 @@ def get_rail(day, start, end):
     return schedule
 
 
+# A GTFS service day read once, from midnight to the end of the last window that can start
+# that day, so the static data build can cut every window from it without rereading the feed.
+DAY_SPAN = 1440 + HORIZON
+
+
+def slice_gtfs(whole, day, start, end):
+    """Return what parse_gtfs(body, day, start, end) returns, cut from parse_gtfs(body, day, 0, DAY_SPAN)."""
+    first, last = date.fromisoformat(whole["first"]), date.fromisoformat(whole["last"])
+    result = {"status": "outside", "first": whole["first"], "last": whole["last"],
+              "version": whole.get("version"), "departures": []}
+    last_day = day + timedelta(days=(end - 1) // 1440)
+    if last_day < first or day > last + timedelta(days=1):
+        return result
+    result["status"] = "ok" if first <= day and last_day <= last else "partial"
+    result["dayTrains"] = whole["dayTrains"]
+    result["departures"] = [train for train in whole["departures"] if start <= train["minute"] < end]
+    if result["status"] == "ok" and not result["dayTrains"] and not result["departures"]:
+        result["suspended"] = True
+    return result
+
+
 def inside(lon, lat):
     west, south, east, north = BOUNDS
     return west <= lon <= east and south <= lat <= north
@@ -316,13 +337,14 @@ def protect(fetch, *args):
         return {"status": "unavailable"}
 
 
-def get_window(day, start):
+def get_window(day, start, rail=None):
+    """rail(day, start, end) replaces the GO lookup; the static data build passes a cut of a whole day."""
     begin = datetime.combine(day, datetime.min.time(), TORONTO) + timedelta(minutes=start)
     end = begin + timedelta(minutes=HORIZON)
     if begin.utcoffset() != end.utcoffset() or begin.utcoffset() != begin.replace(fold=1).utcoffset():
         raise ValueError("Choose a window outside the Toronto clock change")
     with ThreadPoolExecutor(max_workers=3) as pool:
-        rail = pool.submit(protect, get_rail, day, start, start+HORIZON)
+        rail = pool.submit(protect, rail or get_rail, day, start, start+HORIZON)
         roads = pool.submit(protect, get_roads, begin, end)
         weather = pool.submit(protect, get_weather, begin, end)
         return {"rail": rail.result(), "roads": roads.result(), "weather": weather.result(),

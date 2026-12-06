@@ -3,7 +3,8 @@
 const CityFutureVenues=(()=>{
   const venues=typeof module==='undefined'?CityVenues:require('./venues.js');
   const places=typeof module==='undefined'?CityPlaceNames:require('./place-names.js');
-  const maps=typeof module==='undefined'?CityFutureMapData:require('./future-map-data.js');
+  // future-map-data.js (the eight non-Toronto districts) loads only when one is chosen (lazy.js).
+  const mapOf=id=>(typeof module==='undefined'?CityFutureMapData:require('./future-map-data.js'))[id];
   const local={
     toronto:{zone:'America/Toronto',rail:'https://www.gotransit.com/en/partner-with-us/software-developers'},
     beijing:{zone:'Asia/Shanghai',rail:'https://www.bjsubway.com/station/xltcx/line8/2013-12-27/371.html?sk=1'},
@@ -21,7 +22,7 @@ const CityFutureVenues=(()=>{
     if(id==='toronto')return {...local[id],venue,project:CityFutureReplay.project,
       railPoint:CityFutureStreets.go,pickup:CityFutureStreets.pickup,field:CityFutureStreets.field,
       location:[...CityFutureStreets.field].reverse()};
-    const streets=maps[id];
+    const streets=mapOf(id);
     const scale=840/streets.width;
     const project=([x,y])=>[x*scale,y*scale];
     return {...local[id],venue,streets,project,railPoint:streets.rail,
@@ -39,7 +40,7 @@ const CityFutureVenues=(()=>{
 
   function roadRoute(id,roads,minutes){
     if(id==='toronto')return CityFutureStreets.plan(CityTorontoStreets,roads);
-    return {status:'modeled',outbound:minutes,return:minutes,outgoing:maps[id].outgoing};
+    return {status:'modeled',outbound:minutes,return:minutes,outgoing:mapOf(id).outgoing};
   }
 
   function seasonalRain(id,date,start,horizon,data=CityWeatherData){

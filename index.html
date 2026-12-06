@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CityBranch</title>
   <script>
-    const publicPages = location.hostname === 'tangenhao2006.github.io';
-    const destination = publicPages ? 'https://citybranch.onrender.com/' : './dist/';
-    location.replace(destination);
+    // The app on GitHub Pages opens at once: it reads data that GitHub Actions publishes
+    // every 30 minutes and asks the Render server only for what is missing.
+    location.replace('./dist/' + location.search + location.hash);
   </script>
 </head>
 <body>
   <main>
-    <a href="https://citybranch.onrender.com/">Open CityBranch with online data</a>
-    <a href="./dist/">Open the static demo</a>
+    <a href="./dist/">Open CityBranch</a>
+    <a href="https://citybranch.onrender.com/">Open the copy on the Render server</a>
   </main>
 </body>
 </html>

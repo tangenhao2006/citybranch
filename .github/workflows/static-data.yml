@@ -1,0 +1,72 @@
+name: Publish site and data
+
+# Builds the Future events data as static JSON (scripts/build_static_data.py) and
+# publishes it with the site to GitHub Pages, so visitors never wait for the free
+# Render server to wake up. Runs every 30 minutes, by hand, and from ci.yml after
+# the tests pass on main (Settings → Pages → Source must be "GitHub Actions").
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The Paris timetable is cut from a ~100 MB regional feed; refresh it once a day.
+      - name: Day stamp
+        id: day
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: .generated/paris-station.zip
+          key: paris-station-${{ steps.day.outputs.day }}
+          restore-keys: paris-station-
+      - name: Paris timetable
+        run: |
+          if [ ! -f .generated/paris-station.zip ] || [ -n "$(find .generated/paris-station.zip -mmin +1440)" ]; then
+            python scripts/build_paris_timetable.py || echo "::warning::Paris timetable refresh failed; using the cached copy if any"
+          fi
+      - uses: actions/cache/save@v4
+        if: hashFiles('.generated/paris-station.zip') != ''
+        continue-on-error: true  # already saved today
+        with:
+          path: .generated/paris-station.zip
+          key: paris-station-${{ steps.day.outputs.day }}
+      - name: Build static data
+        run: python scripts/build_static_data.py > static-data-summary.json
+      - name: Summary
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          s = json.load(open("static-data-summary.json"))
+          print(f"Generated {s['generated']} · events: {s['events']}\n")
+          print("| City | Files | Rail | Weather | Roads | Seconds |\n|---|---|---|---|---|---|")
+          for city, c in s["cities"].items():
+              print(f"| {city} | {c['files']} | {c['rail']} | {c['weather']} | {c['roads']} | {c['seconds']} |")
+          PY
+      - name: Keep only the site
+        run: rm -rf .generated static-data-summary.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4

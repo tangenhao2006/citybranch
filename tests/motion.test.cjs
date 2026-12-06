@@ -5,7 +5,8 @@ const path=require('node:path');
 
 const read=file=>fs.readFileSync(path.join(__dirname,'../dist',file),'utf8');
 const html=read('index.html');
-const scripts=[...html.matchAll(/<script defer src="\.\/([\w.-]+\.js)(?:\?[^"]*)?"><\/script>\n/g)].map(m=>m[1]);
+// Page order, including the panels lazy.js loads on demand (they always run after the deferred scripts).
+const scripts=[...html.matchAll(/<script (?:defer src|data-lazy="[\w ]+" data-src)="\.\/([\w.-]+\.js)(?:\?[^"]*)?"><\/script>\n/g)].map(m=>m[1]);
 
 // Load motion.js with a fake GSAP, reduce-motion setting and page direction.
 function load({gsap=true,reduce=false,dir='ltr'}={}){
