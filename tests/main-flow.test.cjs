@@ -45,7 +45,7 @@ test('advanced analysis tabs each control one pane and start on timeline C',()=>
 });
 
 test('the advisor no longer relies on its own fold',()=>{
-  const app=read('app.js');
+  const app=read('app-advanced.js');
   assert.doesNotMatch(app,/\$\('advisor'\)\.open/);
   assert.match(app,/showAdvanced\('advisor',false\)/,'a B advisor run selects the tab without unfolding it');
   assert.match(html,/<section class="advisor" id="advisor"/);
