@@ -403,7 +403,12 @@ test('Citi Field online: the LIRR, which the stadium-side answer leaves out, is 
   const api={
     transit:async(from,to,date,minute,{zone})=>{
       asked.push(from);
-      if(near(from,'lirr'))return O.readPlan({itineraries:[ride(minute+3,stop('lirr'),'RAIL','Port Washington Branch',22)]},date,zone);
+      if(near(from,'lirr')){
+        // Asked from the place (not the stop itself), Transitous starts with its own 4-minute walk.
+        const answer=ride(minute+3,stop('lirr'),'RAIL','Port Washington Branch',22);
+        if(!from.name)answer.legs.unshift({mode:'WALK',startTime:iso(minute),endTime:iso(minute+4),from:{name:'START',lat:from.lat,lon:from.lon},to:stop('lirr')});
+        return O.readPlan({itineraries:[answer]},date,zone);
+      }
       return O.readPlan({itineraries:[ride(minute+9,stop('willets'),'SUBWAY','7',40)]},date,zone);
     },
     drive:async()=>null,
@@ -413,7 +418,9 @@ test('Citi Field online: the LIRR, which the stadium-side answer leaves out, is 
   assert.deepEqual(transit.map(option=>option.crowd).sort(),['lirr','subway']);
   const lirr=transit.find(option=>option.crowd==='lirr');
   assert.equal(lirr.legs[0].mode,'WALK','the walk from the stands comes first');
+  assert.equal(lirr.legs[1].mode,'RAIL','and replaces the answer\'s own walk to the platform');
   assert.ok(lirr.line[1]>0,'the LIRR platform queue counts');
+  assert.deepEqual(NEWYORK.railNames,[['Long Island|LIRR','modeLirr']],'shown as the LIRR in the page language');
   assert.ok(asked.length<=10,'a handful of requests: '+asked.length);
   // When the first answer already has the LIRR, nobody asks again.
   const again=await O.build({base,dest:gct,date:DATE,route:NEWYORK,api:{drive:async()=>null,transit:async(from,to,date,minute,{zone})=>{

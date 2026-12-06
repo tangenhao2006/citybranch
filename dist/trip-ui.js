@@ -48,6 +48,8 @@
   function rideName(leg){
     if(/RAIL/.test(leg.mode)){
       if(R.venue==='toronto')return /UP/i.test(leg.agency+leg.route)?'UP Express':'GO '+leg.route;
+      // A line the venue names itself (the LIRR at Citi Field), in the page's language.
+      for(const [pattern,key] of R.railNames||[])if(new RegExp(pattern,'i').test(leg.agency+' '+leg.route))return say(key);
       // Some feeds put the train number where the line name goes (LIRR "6397", Chiltern "CH383000"): use the operator.
       return (/^[A-Z]{0,3}\d{3,}$/.test(leg.route)?leg.agency:leg.route)||leg.agency||leg.mode;
     }

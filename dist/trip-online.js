@@ -231,8 +231,9 @@ const CityTripOnline=(()=>{
         const ride=firstRide(itinerary);
         const crowd=ride&&crowdStop(ride,route);
         if(!ride||busNear(itinerary)||crowd===null||(mode.kind==='rail'&&crowd!==id))continue;
-        const rest=itinerary.legs.filter((leg,i)=>!(i===0&&leg.mode==='WALK'&&leg.end-leg.start<=2));
-        const start=ride.start-mode.walk-(rest[0]===ride?0:rest[0].end-rest[0].start);
+        // The walk from the stands to the platform replaces the answer's own first walk.
+        const rest=itinerary.legs.slice(itinerary.legs.indexOf(ride));
+        const start=ride.start-mode.walk;
         const walk={mode:'WALK',start,end:start+mode.walk,path:stop.walk||null,
           from:{name:null,lat:route.places.field.at[1],lon:route.places.field.at[0]},to:{name:ride.from.name,lat:at.lat,lon:at.lon},
           route:'',headsign:'',agency:'',color:null,realTime:false,distance:null};

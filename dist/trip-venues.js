@@ -160,6 +160,7 @@ const CityTripVenues=(()=>{
       lirr:{word:'placeLirr',at:[-73.8437,40.7525],walk:[[-73.8458,40.7571],[-73.8466,40.7560],[-73.8456,40.7546],[-73.8437,40.7525]]},
       union:{word:'placeUnion',at:[-73.9772,40.7527]}, // Grand Central, the preset destination
     },
+    railNames:[['Long Island|LIRR','modeLirr']], // the operator, shown as "LIRR" in the page's language
     defaultModes:['subway','lirr','rideshare'], // Grand Central is 12 km: no walking
     modes:{
       // The 7 from Mets–Willets Point to Grand Central–42 St: about 30 min local, less on the
