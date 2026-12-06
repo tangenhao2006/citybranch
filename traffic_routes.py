@@ -137,7 +137,16 @@ def drive_time(place, lat, lon, depart=None, client="", opener=urlopen, now=None
     try:
         with opener(request, timeout=10) as response:
             data = json.loads(response.read())
-    except (HTTPError, URLError, OSError, ValueError):
+    except HTTPError as error:
+        # Google's error code (e.g. PERMISSION_DENIED when the API or billing is off) helps set-up;
+        # its message can name the project, so it goes only to the server log.
+        try:
+            detail = json.loads(error.read()).get("error", {})
+        except (OSError, ValueError, AttributeError):
+            detail = {}
+        print("Routes API", error.code, detail.get("status"), detail.get("message", "")[:300], flush=True)
+        return {"status": "off", "reason": "google", "code": error.code, "error": detail.get("status")}
+    except (URLError, OSError, ValueError):
         return {"status": "off", "reason": "google"}
     route = (data.get("routes") or [None])[0]
     if not route or "duration" not in route:

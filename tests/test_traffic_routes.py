@@ -82,8 +82,11 @@ class TrafficTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"GOOGLE_ROUTES_KEY": ""}):
             self.assertEqual(self.ask(), {"status": "off", "reason": "no key"})
         def broken(request, timeout):
-            raise HTTPError(T.URL, 429, "quota", {}, None)
-        self.assertEqual(T.drive_time("meet", 43.78, -79.41, None, opener=broken, now=NOW)["reason"], "google")
+            raise HTTPError(T.URL, 403, "denied", {}, io.BytesIO(
+                b'{"error": {"code": 403, "status": "PERMISSION_DENIED", "message": "Routes API has not been used in project 123"}}'))
+        with mock.patch("builtins.print"):
+            answer = T.drive_time("meet", 43.78, -79.41, None, opener=broken, now=NOW)
+        self.assertEqual(answer, {"status": "off", "reason": "google", "code": 403, "error": "PERMISSION_DENIED"})
 
     def test_only_stadium_pickups_to_toronto_area_destinations(self):
         with self.assertRaises(ValueError):
