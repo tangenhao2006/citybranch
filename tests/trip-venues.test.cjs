@@ -449,3 +449,24 @@ test('Wembley online: a bus that joins the Tube at Wembley Park is left out (it 
   assert.ok(transit.length>0);
   assert.ok(transit.every(option=>option.firstMode!=='BUS'),transit.map(option=>option.firstMode).join());
 });
+
+test('Wembley online: the later trip after the Chiltern queue is a train, not the bus from a stop by the station',async()=>{
+  const base=plan(LONDON,[...every(3,'east')]);
+  const iso=minute=>O.isoAt(DATE,minute,LONDON.zone);
+  const at=LONDON.places.stadiumStn.at;
+  const station={name:'Wembley Stadium',lat:at[1],lon:at[0]}, busStop={name:'Wembley Stadium',lat:at[1]+.0004,lon:at[0]};
+  const marylebone={name:'Marylebone',lat:51.5225,lon:-0.1631};
+  const trip=(start,from,mode,route,minutes)=>({startTime:iso(start),endTime:iso(start+minutes),transfers:0,legs:[
+    {mode,routeShortName:route,startTime:iso(start),endTime:iso(start+minutes),from,to:marylebone}]});
+  const api={
+    transit:async(from,to,date,minute,{zone})=>O.readPlan({itineraries:[
+      trip(minute+6,busStop,'BUS','83',30),
+      trip(minute+12,station,'RAIL','Chiltern Railways',12)]},date,zone),
+    drive:async()=>null,
+  };
+  const result=await O.build({base,dest:marylebone,date:DATE,api,route:LONDON});
+  const chiltern=result.options.find(option=>option.crowd==='chiltern');
+  assert.ok(chiltern,'the Chiltern way is offered');
+  const rides=chiltern.legs.filter(leg=>leg.mode!=='WALK');
+  assert.deepEqual(rides.map(leg=>leg.mode),['RAIL']);
+});

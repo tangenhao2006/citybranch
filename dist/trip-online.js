@@ -182,11 +182,14 @@ const CityTripOnline=(()=>{
       if(!leg)return {end:itinerary.end,legs:itinerary.legs};
       if(leg.start>=at)return {end:itinerary.end,legs:itinerary.legs};
       const later=await from(leg.from,at);
-      const same=later.itineraries.filter(next=>{
+      // The rider queued for this kind of vehicle: a bus from a stop by the station (the 83 by
+      // Wembley Stadium station) is not the later Chiltern train.
+      const sameKind=later.itineraries.filter(next=>firstRide(next)?.mode===leg.mode);
+      const same=sameKind.filter(next=>{
         const ride=firstRide(next);
-        return ride&&metres(lonLat(ride.from),lonLat(leg.from))<NEAR&&ride.start>=at;
+        return metres(lonLat(ride.from),lonLat(leg.from))<NEAR&&ride.start>=at;
       });
-      const pick=(same.length?same:later.itineraries.filter(next=>next.start>=at-1))
+      const pick=(same.length?same:sameKind.filter(next=>next.start>=at-1))
         .sort((a,b)=>a.end-b.end)[0];
       if(!pick)return null;
       // Keep the walk from the stadium, then the later trip from the first stop.
