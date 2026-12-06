@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=ui-p0-1">
+<link rel="stylesheet" href="./style.css?v=report-1">
 <script defer src="./place-names.js?v=names-1"></script>
 <script defer src="./venue.js?v=20261203-15"></script>
 <script defer src="./venues.js?v=homepage-1"></script>
@@ -21,13 +21,15 @@
 <script defer src="./branch.js?v=20261203-15"></script>
 <script defer src="./advisor.js?v=20261203-15"></script>
 <script defer src="./stress.js?v=homepage-1"></script>
-<script defer src="./i18n.js?v=ui-p0-1"></script>
+<script defer src="./i18n.js?v=report-1"></script>
 <script defer src="./locale-input.js?v=20261203-15"></script>
 <script defer src="./pin-layout.js?v=ui-p0-1"></script>
 <script defer src="./map.js?v=ui-p0-1"></script>
 <script defer src="./map3d.js?v=ui-p0-1"></script>
 <script defer src="./natural-input.js?v=natural-1"></script>
 <script defer src="./app.js?v=ui-p0-1"></script>
+<script defer src="./report.js?v=report-1"></script>
+<script defer src="./report-ui.js?v=report-1"></script>
 <script defer src="./rain-behavior.js?v=20261203-15"></script>
 <script defer src="./weather-data.js?v=20261203-15"></script>
 <script defer src="./history-transit.js?v=20261203-15"></script>
@@ -42,7 +44,7 @@
 <script defer src="./future-replay.js?v=future-cities-1"></script>
 <script defer src="./future-map-data.js?v=future-maps-1"></script>
 <script defer src="./future-venues.js?v=future-coverage-1"></script>
-<script defer src="./future-toronto-ui.js?v=ui-p0-1"></script>
+<script defer src="./future-toronto-ui.js?v=report-1"></script>
 </head>
 <body>
 <header class="top">
@@ -276,7 +278,9 @@
 </div>
 </section>
 <section class="results" data-aria="results">
-<div class="results-title"><h2 data-copy="results"></h2><span data-copy="fullRun"></span></div>
+<div class="results-title"><h2 data-copy="results"></h2><span data-copy="fullRun"></span>
+  <span class="report-actions"><button id="report-export" class="ghost" type="button" data-copy="reportExport"></button><button id="report-csv" class="ghost" type="button" data-copy="reportCsv"></button></span></div>
+<p id="report-status" class="report-status" role="status" aria-live="polite" hidden></p>
 <div id="metrics" class="metrics"></div>
 </section>
 <section class="branch-panel" aria-labelledby="branch-heading">
@@ -448,6 +452,11 @@
       <section id="future-results" hidden aria-labelledby="future-results-title">
         <h2 id="future-results-title" tabindex="-1" data-future="results"></h2>
         <div id="future-insight" class="future-insight" role="status"></div>
+        <div class="future-report">
+          <button id="future-report-export" class="secondary" type="button" data-future-shared="reportExport"></button>
+          <button id="future-report-csv" class="ghost" type="button" data-future-shared="reportCsv"></button>
+          <p id="future-report-status" role="status" aria-live="polite" hidden></p>
+        </div>
         <p class="future-note" data-future="modelNote"></p>
         <p class="future-note" data-future="caseNote"></p>
         <div class="future-table">
