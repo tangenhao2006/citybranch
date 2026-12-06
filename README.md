@@ -27,7 +27,7 @@ Browser acceptance: install Python Playwright, install its Chromium browser, the
 
 ## Public hosting with online data
 
-Deploy this repository as a [Render Blueprint](https://render.com/docs/infrastructure-as-code) using `render.yaml`. Open the web service URL to run the app with its data APIs on the same origin. The status endpoint is `/api/status`. Check **Data used** after running a nearby event date to confirm each source's coverage. For the local equivalent, run `python3 server.py` and open [CityBranch on localhost](http://127.0.0.1:8765/).
+Deploy this repository as a [Render Blueprint](https://render.com/docs/infrastructure-as-code) using `render.yaml`. Open the web service URL to run the app with its data APIs on the same origin. The status endpoint is `/api/status`. Both sites deploy only after CI passes: GitHub Pages is published by the `pages` job in `.github/workflows/ci.yml`, and Render waits for the commit's checks (`autoDeployTrigger: checksPass`). Check **Data used** after running a nearby event date to confirm each source's coverage. For the local equivalent, run `python3 server.py` and open [CityBranch on localhost](http://127.0.0.1:8765/).
 
 ## Crowd-flow scenarios
 

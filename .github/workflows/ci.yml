@@ -28,6 +28,30 @@ jobs:
           name: CityBranch-offline
           path: CityBranch.html
 
+  # GitHub Pages only updates after the tests above pass. Settings → Pages →
+  # Source must be "GitHub Actions" (not "Deploy from a branch").
+  pages:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
   # Publish the offline build on every change to main, at a fixed download URL:
   # https://github.com/<owner>/<repo>/releases/download/offline/CityBranch.html
   offline-release:
