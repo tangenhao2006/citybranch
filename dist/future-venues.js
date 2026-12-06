@@ -82,6 +82,15 @@ const CityFutureVenues=(()=>{
     return {status:'assumed',departures};
   }
 
-  return {local,layout,roadRoute,displayName,googleMapsURL,seasonalRain,scenarioWeather,assumedRail};
+  // GO publishes roughly half-hourly Lakeshore West service each way. When the timetable is
+  // missing, estimate from that interval instead of leaving GO riders with no train at all.
+  const GO_HEADWAY=30;
+  function torontoRail(rail,start,horizon){
+    if(['ok','partial'].includes(rail?.status))return rail;
+    return {...assumedRail(start,horizon,GO_HEADWAY,start+horizon),status:'estimated',kind:'estimate',
+      sourceStatus:rail?.status??'unavailable'};
+  }
+
+  return {local,layout,roadRoute,displayName,googleMapsURL,seasonalRain,scenarioWeather,assumedRail,torontoRail};
 })();
 if(typeof module!=='undefined')module.exports=CityFutureVenues;

@@ -30,7 +30,7 @@ def now():
     return datetime.now(timezone.utc)
 
 
-def download(url, limit=32_000_000, timeout=12):
+def download(url, limit=80_000_000, timeout=12):
     user_agent = "CityBranch/1.0 https://github.com/tangenhao2006/citybranch"
     req = Request(url, headers={"User-Agent": user_agent})
     try:
@@ -56,6 +56,9 @@ def cached(url, bucket, timeout):
 
 
 def source(url, ttl=600, *, timeout=12):
+    if url == GO:
+        # go_feed() keeps the one copy of this large archive.
+        return now().isoformat(timespec="seconds"), download(url, timeout=timeout)
     return cached(url, (ttl, int(time.time()) // ttl), timeout)
 
 
@@ -131,13 +134,21 @@ def parse_gtfs(body, day, start, end, station_names=("Exhibition GO",), route_ty
         platforms = stations | {key for key, r in stops.items() if r.get("parent_station") in stations}
         day_offsets = [(value - day).days * 86400 for value in dates.values()]
         boarding = {}
+        station_trips = set()
         for row in rows(archive, "stop_times", column="stop_id", values=platforms):
             if row.get("pickup_type", "") in ("", "0") and row["departure_time"]:
+                station_trips.add(row["trip_id"])
                 at = seconds(row["departure_time"])
                 if any(start * 60 <= at + offset < end * 60 for offset in day_offsets):
                     boarding.setdefault(row["trip_id"], []).append(row)
-        trips = {r["trip_id"]: r for r in rows(archive, "trips", column="trip_id", values=boarding)
-                 if r["service_id"] in offsets and r["route_id"] in rail}
+        day_key = day.strftime("%Y%m%d")
+        same_day = active.get(day_key, set())
+        all_trips = {r["trip_id"]: r for r in rows(archive, "trips", column="trip_id", values=station_trips)
+                     if r["route_id"] in rail}
+        # Count the trains that stop here at any time on the event's service day. None at all
+        # means the operator has suspended the station that day (for example a weekend closure).
+        result["dayTrains"] = sum(1 for r in all_trips.values() if r["service_id"] in same_day)
+        trips = {key: r for key, r in all_trips.items() if key in boarding and r["service_id"] in offsets}
         times = {trip: boarding[trip] for trip in trips}
         if times:
             for row in rows(archive, "stop_times", column="trip_id", values=times):
@@ -166,12 +177,44 @@ def parse_gtfs(body, day, start, end, station_names=("Exhibition GO",), route_ty
                             "serviceDate": (day + timedelta(days=offset//86400)).isoformat(),
                         })
         result["departures"].sort(key=lambda item: item["minute"])
+        if result["status"] == "ok" and day_key in dates and not result["dayTrains"] and not result["departures"]:
+            result["suspended"] = True
         return result
 
 
+GO_FEED = {"fetched": None, "body": None, "bucket": None, "failed": 0.0}
+GO_TTL = 3600
+GO_RETRY = 300
+
+
+def go_feed():
+    """Return the GO feed, keeping one copy in memory.
+
+    The archive is tens of megabytes, so it is not kept in the shared LRU cache, which could
+    hold several hourly copies at once on a small server. A failed refresh keeps serving the
+    last archive that downloaded and waits a few minutes before it tries again.
+    """
+    bucket = int(time.time()) // GO_TTL
+    if GO_FEED["body"] is not None and (GO_FEED["bucket"] == bucket or time.time() - GO_FEED["failed"] < GO_RETRY):
+        return GO_FEED["fetched"], GO_FEED["body"], GO_FEED["bucket"] != bucket
+    try:
+        fetched, body = source(GO, GO_TTL, timeout=60)
+        zipfile.ZipFile(io.BytesIO(body)).close()
+    except (OSError, ValueError, zipfile.BadZipFile, subprocess.SubprocessError):
+        GO_FEED["failed"] = time.time()
+        if GO_FEED["body"] is None:
+            raise
+        return GO_FEED["fetched"], GO_FEED["body"], True
+    GO_FEED.update(fetched=fetched, body=body, bucket=bucket, failed=0.0)
+    return fetched, body, False
+
+
 def get_rail(day, start, end):
-    fetched, body = source(GO, 3600)
-    return {**parse_gtfs(body, day, start, end), "fetched": fetched}
+    fetched, body, stale = go_feed()
+    schedule = {**parse_gtfs(body, day, start, end), "fetched": fetched}
+    if stale:
+        schedule["stale"] = True
+    return schedule
 
 
 def inside(lon, lat):

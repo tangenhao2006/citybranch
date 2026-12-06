@@ -54,6 +54,17 @@ class FutureTorontoTests(unittest.TestCase):
         self.assertEqual(parse_gtfs(gtfs(), date(2026, 12, 8), 1380, 1500)["status"], "partial")
         self.assertEqual(parse_gtfs(gtfs(), date(2026, 12, 6), 1380, 1500)["status"], "ok")
 
+    def test_a_day_with_no_trains_at_the_station_is_marked_suspended(self):
+        # 2026-12-06 removes the only regular service, like GO's Lakeshore West weekend closures.
+        closed = parse_gtfs(gtfs(), date(2026, 12, 6), 17*60, 21*60)
+        self.assertEqual((closed["status"], closed["departures"], closed["dayTrains"]), ("ok", [], 0))
+        self.assertTrue(closed.get("suspended"))
+        served = parse_gtfs(gtfs(), date(2026, 12, 5), 17*60, 21*60)
+        self.assertEqual((served["departures"], served["dayTrains"]), ([], 2))
+        self.assertNotIn("suspended", served)
+        # A train carried over from the previous service day still runs, so this is not a closure.
+        self.assertNotIn("suspended", parse_gtfs(gtfs(), date(2026, 12, 6), 0, 60))
+
     def test_closure_uses_local_weekday_and_overnight_hours(self):
         start = datetime(2026, 12, 4, 0, tzinfo=TORONTO)
         end = datetime(2026, 12, 10, 0, tzinfo=TORONTO)

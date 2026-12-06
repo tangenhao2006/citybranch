@@ -145,3 +145,34 @@ test('a branch with the primary venue station closed reallocates passengers to t
   assert.equal(closed.frames[20].trains,0);
   assert.equal(closed.shuttle,100);
 });
+
+test('a GO closure day sends GO riders to shuttles instead of leaving them stranded',()=>{
+  // 2026-12-06: GO's published timetable had no Lakeshore West trains at Exhibition all day.
+  const a={people:100,release:1,gates:[100,0,0],railShare:100,eastbound:50,ttcShare:0,
+    weather:'dry',goSeats:100,shuttleSeats:50,start:1020,horizon:240};
+  const [closed]=compare(a,{rail:{status:'ok',departures:[],dayTrains:0,suspended:true},
+    shuttle:{status:'ok',outbound:5,return:5}},[{fleet:4}]);
+  assert.equal(closed.remaining,0);
+  assert.notEqual(closed.clear,null);
+  assert.equal(closed.rail,0);
+  assert.equal(closed.shuttle,100);
+});
+
+test('a missing GO timetable falls back to a labelled half-hourly estimate',()=>{
+  const {torontoRail}=require('../dist/future-venues.js');
+  const loaded={status:'ok',departures:[{minute:1026,direction:'east'}]};
+  assert.equal(torontoRail(loaded,1020,240),loaded);
+  for(const status of ['unavailable','outside',undefined]){
+    const rail=torontoRail(status&&{status},1020,240);
+    assert.equal(rail.status,'estimated');
+    assert.equal(rail.kind,'estimate');
+    assert.equal(rail.departures.filter(train=>train.direction==='east').length,8);
+    assert.equal(rail.departures[0].minute,1020);
+  }
+  const a={people:100,release:10,gates:[100,0,0],railShare:100,eastbound:50,ttcShare:0,
+    weather:'dry',goSeats:200,shuttleSeats:50,start:1020,horizon:240};
+  const [result]=compare(a,{rail:torontoRail({status:'unavailable'},1020,240),
+    shuttle:{status:'ok',outbound:5,return:5}},[{fleet:0}]);
+  assert.equal(result.remaining,0);
+  assert.equal(result.rail,100);
+});

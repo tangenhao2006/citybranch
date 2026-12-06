@@ -42,6 +42,8 @@ const CityFutureToronto = (() => {
 
   function run(base,sources,plan){
     const a={...base,...plan};
+    // A published timetable with no trains at the station all day is a closure, not a wait.
+    if(sources.rail?.suspended)a.railOpen=false;
     const {people,horizon,start}=a;
     const sourceWeather=sources.weather?.kind;
     const weather=a.weather==='forecast'?sourceWeather||'dry':

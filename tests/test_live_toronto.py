@@ -106,6 +106,29 @@ class TorontoWindowTests(unittest.TestCase):
         self.assertEqual(ft.protect(ft.get_rail, date(2026, 12, 8), 1140, 1380), {"status": "unavailable"})
 
 
+class GoFeedCacheTests(unittest.TestCase):
+    def test_a_failed_refresh_keeps_the_last_feed_and_waits_before_retrying(self):
+        from test_future_toronto import gtfs
+        feed = gtfs()
+        install(self, {"GO-GTFS": feed})
+        first = ft.get_rail(date(2026, 12, 5), 23*60, 25*60)
+        self.assertNotIn("stale", first)
+        self.assertEqual(len(first["departures"]), 2)
+        fake = install(self, {"GO-GTFS": timeout})
+        ft.GO_FEED.update(fetched=FETCHED, body=feed, bucket=0, failed=0.0)  # an hour-old copy
+        stale = ft.get_rail(date(2026, 12, 5), 23*60, 25*60)
+        self.assertTrue(stale["stale"])
+        self.assertEqual(stale["departures"], first["departures"])
+        ft.get_rail(date(2026, 12, 5), 23*60, 25*60)
+        self.assertEqual(fake.hits("GO-GTFS"), 1)
+
+    def test_the_archive_is_not_held_in_the_shared_cache(self):
+        with mock.patch.object(ft, "download", return_value=b"zip") as download:
+            ft.source(ft.GO, 3600, timeout=60)
+            ft.source(ft.GO, 3600, timeout=60)
+        self.assertEqual(download.call_count, 2)
+
+
 class TorontoEventTests(unittest.TestCase):
     def test_calendar_keeps_current_events_and_wraps_year_end(self):
         install(self, {"explace": "explace_upcoming_events.html"})

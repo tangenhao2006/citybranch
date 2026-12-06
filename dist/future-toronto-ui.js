@@ -154,6 +154,10 @@
     replayNoGO:['No published GO schedule was loaded for this window.','此时段未载入已发布的 GO 班表。','Aucun horaire GO publié n’a été chargé pour cette période.','No se cargó un horario publicado de GO para este periodo.','Для этого периода расписание GO не загружено.','لم يُحمّل جدول GO منشور لهذه الفترة.'],
     outside:['Outside published coverage','超出已发布数据范围','Hors couverture publiée','Fuera de cobertura','Вне опубликованного периода','خارج التغطية المنشورة'],
     partial:['Partial coverage','部分时段有数据','Couverture partielle','Cobertura parcial','Частичное покрытие','تغطية جزئية'],
+    railSuspended:['GO’s published timetable has no trains stopping at Exhibition on this day (often a weekend construction closure). Riders planning to take GO are counted as taking shuttles instead. GO usually runs replacement buses; check GO service alerts.','GO 官方班表显示当天没有列车停靠展览馆站（常见于周末施工停运）。原计划乘 GO 的观众改按接驳车计算。GO 通常会安排替代巴士，请以 GO 公告为准。','Les horaires GO publiés n’ont aucun train à Exhibition ce jour-là (souvent des travaux de fin de semaine). Les voyageurs GO sont comptés en navette. Vérifiez les avis GO.','El horario publicado de GO no tiene trenes en Exhibition ese día (a menudo por obras de fin de semana). Los viajeros de GO se cuentan en lanzadera. Consulta los avisos de GO.','В опубликованном расписании GO в этот день нет поездов на Эксибишн (часто это ремонт в выходные). Пассажиры GO учтены как пассажиры шаттлов. Проверьте уведомления GO.','لا يتضمن جدول GO المنشور أي قطار يتوقف في إكزيبيشن في هذا اليوم (غالبًا بسبب أعمال نهاية الأسبوع). يُحتسب ركاب GO على الحافلات. راجع تنبيهات GO.'],
+    railEstimated:['The GO timetable could not be loaded. Departures are estimated from GO’s published service of about one train every 30 minutes each way. Treat the result as a rough guide.','未能载入 GO 班表。发车按 GO 公布的约每方向 30 分钟一班估算，结果仅供粗略参考。','Horaires GO indisponibles. Départs estimés selon le service publié d’environ un train toutes les 30 minutes par sens. Résultat indicatif.','No se pudo cargar el horario de GO. Las salidas se estiman con el servicio publicado de un tren cada 30 minutos por sentido. Resultado orientativo.','Расписание GO не загрузилось. Отправления оценены по опубликованному интервалу около 30 минут в каждую сторону. Результат ориентировочный.','تعذر تحميل جدول GO. قُدّرت المغادرات وفق الخدمة المنشورة بقطار كل 30 دقيقة تقريبًا في كل اتجاه. النتيجة تقريبية.'],
+    railStale:['The latest GO timetable download failed. Using the last copy that loaded.','本次 GO 班表更新失败，使用上次成功载入的版本。','Le dernier téléchargement GO a échoué. Dernière copie chargée utilisée.','Falló la última descarga de GO. Se usa la última copia cargada.','Последняя загрузка GO не удалась. Используется предыдущая копия.','فشل آخر تنزيل لجدول GO. تُستخدم آخر نسخة محمّلة.'],
+    estimated:['Estimated from published intervals','按公布班距估算','Estimé selon les intervalles publiés','Estimado con intervalos publicados','Оценка по опубликованным интервалам','تقدير وفق الفواصل المنشورة'],
     unavailable:['Unavailable','暂不可用','Indisponible','No disponible','Недоступно','غير متاح'],
     ok:['Loaded','已载入','Chargé','Cargado','Загружено','تم التحميل'],
     static:['Live sources require the CityBranch server. Showing estimates from the bundled municipal data and available inputs.','实时数据需通过 CityBranch 服务加载。当前使用随应用附带的市府资料及已输入的假设。','Les sources en direct nécessitent le serveur CityBranch. Estimations à partir des données municipales intégrées.','Las fuentes en vivo requieren el servidor CityBranch. Se usan datos municipales incluidos y supuestos.','Для актуальных источников нужен сервер CityBranch. Используются встроенные данные и оценки.','تتطلب المصادر المباشرة خادم CityBranch. تُستخدم بيانات البلدية المضمنة والافتراضات.'],
@@ -181,6 +185,7 @@
     limitRide:['ride-hail riders','网约车乘客','clients VTC','pasajeros de VTC','пассажиры такси по приложению','ركاب سيارات الأجرة عبر التطبيقات'],
   };
   const localWords={
+    railSuspended:['The published timetable has no trains at this station on this day. Rail riders are counted as taking shuttles instead. Check the operator’s service alerts.','官方班表显示当天没有列车停靠此站。原计划乘轨道交通的观众改按接驳车计算，请以运营方公告为准。','Les horaires publiés n’ont aucun train à cette gare ce jour-là. Les voyageurs rail sont comptés en navette. Vérifiez les avis de l’opérateur.','El horario publicado no tiene trenes en esta estación ese día. Los viajeros se cuentan en lanzadera. Consulta los avisos del operador.','В опубликованном расписании в этот день нет поездов на станции. Пассажиры учтены как пассажиры шаттлов. Проверьте уведомления оператора.','لا يتضمن الجدول المنشور أي قطار في هذه المحطة في هذا اليوم. يُحتسب ركاب القطار على الحافلات. راجع تنبيهات المشغل.'],
     limitRail:['train riders','列车乘客','voyageurs du train','viajeros de tren','пассажиры поездов','ركاب القطار'],
     parsed:['Review the filled fields before comparing. The model covers the area around the selected venue.','已填入识别到的条件，请在比较前核对。模型覆盖所选场馆周边。','Vérifiez les champs remplis avant de comparer. Le modèle couvre les environs du site choisi.','Revisa los campos completados antes de comparar. El modelo cubre los alrededores del recinto elegido.','Проверьте заполненные поля перед сравнением. Модель охватывает район выбранной площадки.','راجع الحقول المعبأة قبل المقارنة. يغطي النموذج محيط المكان المختار.'],
     exampleButton:['Use venue example','填入场馆示例','Exemple du site','Ejemplo del recinto','Пример площадки','مثال المكان'],
@@ -426,6 +431,7 @@
       if(last<360&&base.start>=1080)last+=1440;
       data.rail={...CityFutureVenues.assumedRail(base.start,base.horizon,input.headway,last),sourceStatus:railStatus};
     }
+    if(isToronto())data.rail=CityFutureVenues.torontoRail(data.rail,base.start,base.horizon);
     data.seasonal=CityFutureVenues.seasonalRain(cityId,base.date,base.start,base.horizon);
     route=CityFutureVenues.roadRoute(cityId,data.roads,input.roadMinutes);
     const weatherChanges=[];
@@ -471,6 +477,7 @@
     if(rail.kind==='regular')trains.unshift(t('regularNote'));
     if(rail.sourceStatus==='updating')trains.unshift(t('updating'));
     if(rail.kind==='headway')trains.unshift(t('headwayDataNote'));
+    for(const note of railNotes(rail))trains.unshift(t(note));
     if(rail.live?.length)trains.unshift(t('liveArrivals')+' · '+rail.live.map(train=>
       departureClock(data.date,train.minute)+' '+CityPlaceNames.local(train.headsign,locale())).join(' / '));
     if(rail.kind==='live')trains.unshift(t('liveNote'));
@@ -497,6 +504,15 @@
       sample.name,sample.date,n(sample.vehicles)+' '+t('vehicles'),n(sample.pedestrians)+' '+t('pedestrians'),n(sample.hours)+' h'
     ].join(' · '));
     list('future-counts',[...speed,...counts]);
+  }
+
+  // Notes that explain a GO closure or a timetable gap. Shown with the sources and under the result.
+  function railNotes(rail){
+    const notes=[];
+    if(rail.suspended)notes.push('railSuspended');
+    if(rail.kind==='estimate')notes.push('railEstimated');
+    if(rail.stale)notes.push('railStale');
+    return notes;
   }
 
   function showResults(){
@@ -539,11 +555,17 @@
         for(const count of [...counts,walking])modeRow.insertCell().textContent=n(count);
       }
     }
+    const notes=railNotes(data.rail).filter(note=>note!=='railStale').map(note=>{
+      const line=document.createElement('p');
+      line.className='future-insight-warning';
+      line.textContent=t(note);
+      return line;
+    });
     $id('future-insight').replaceChildren(...current.results.map((results,caseIndex)=>{
       const line=document.createElement('p');
       line.textContent=resultInsight(results,t(caseIndex?'higher':'lower'));
       return line;
-    }));
+    }),...notes);
   }
 
   // One plain-language line per case: which plan finishes first, and which group sets the finish time.

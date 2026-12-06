@@ -402,3 +402,4 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 .future-insight{display:grid;gap:5px;margin:8px 0 12px;padding:10px 13px;border:1px solid #508478;border-radius:9px;background:linear-gradient(125deg,#163b3b,#111e2b 83%)}
 .future-insight:empty{display:none}
 .future-insight p{margin:0;font-size:14px;line-height:1.5;color:var(--ink)}
+.future-insight p.future-insight-warning{color:#ffd9a0;font-size:13px}

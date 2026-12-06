@@ -54,6 +54,9 @@ def install(test, routes, now=NOW):
     """Patch both modules' source() and now() for the duration of a test."""
     from unittest import mock
     fake = FakeSource(routes)
+    saved = dict(future_toronto.GO_FEED)
+    future_toronto.GO_FEED.update(fetched=None, body=None, bucket=None, failed=0.0)
+    test.addCleanup(future_toronto.GO_FEED.update, saved)
     for target in (future_toronto, future_cities):
         for name, value in (("source", fake), ("now", lambda: now)):
             patcher = mock.patch.object(target, name, value)
