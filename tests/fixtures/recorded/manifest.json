@@ -1,0 +1,133 @@
+{
+ "files": {
+  "eccc_toronto.json": {
+   "url": "https://api.weather.gc.ca/collections/citypageweather-realtime/items/on-143?f=json",
+   "fetched": "2026-12-06T01:12:14+00:00",
+   "originalBytes": 37533,
+   "bytes": 17226,
+   "licence": "Environment and Climate Change Canada, Open Government Licence – Canada",
+   "terms": "https://eccc-msc.github.io/open-data/licence/readme_en/"
+  },
+  "explace_upcoming_events.html": {
+   "url": "https://www.explace.on.ca/upcoming-events/",
+   "fetched": "2026-12-06T01:12:20+00:00",
+   "originalBytes": 146065,
+   "bytes": 5070,
+   "licence": "Exhibition Place public events page, trimmed to event titles, dates and links",
+   "terms": "https://www.explace.on.ca/upcoming-events/"
+  },
+  "gtfs_go_exhibition.zip": {
+   "url": "https://assets.metrolinx.com/raw/upload/Documents/Metrolinx/Open%20Data/GO-GTFS.zip",
+   "fetched": "2026-12-06T01:12:20+00:00",
+   "originalBytes": 10949259,
+   "bytes": 16951,
+   "licence": "Metrolinx GO Transit open data",
+   "terms": "https://www.metrolinx.com/en/about-us/open-data"
+  },
+  "gtfs_losangeles_expo_park.zip": {
+   "url": "https://gitlab.com/LACMTA/gtfs_rail/-/raw/master/gtfs_rail.zip",
+   "fetched": "2026-12-06T01:12:35+00:00",
+   "originalBytes": 1764680,
+   "bytes": 27675,
+   "licence": "Los Angeles County Metropolitan Transportation Authority",
+   "terms": "https://developer.metro.net/"
+  },
+  "gtfs_newyork_mets.zip": {
+   "url": "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+   "fetched": "2026-12-06T01:12:30+00:00",
+   "originalBytes": 5606305,
+   "bytes": 31407,
+   "licence": "MTA New York City Transit",
+   "terms": "https://new.mta.info/developers/terms-and-conditions"
+  },
+  "gtfs_paris_porte_de_paris.zip": {
+   "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
+   "fetched": "2026-12-06T01:12:38+00:00",
+   "originalBytes": 154086050,
+   "bytes": 33588,
+   "licence": "Île-de-France Mobilités, Open Database License (ODbL)",
+   "terms": "https://prim.iledefrance-mobilites.fr/fr/licences"
+  },
+  "gtfs_tokyo_kokuritsu.zip": {
+   "url": "https://api-public.odpt.org/api/v4/files/Toei/data/Toei-Train-GTFS.zip",
+   "fetched": "2026-12-06T01:12:27+00:00",
+   "originalBytes": 779776,
+   "bytes": 14984,
+   "licence": "Bureau of Transportation, Tokyo Metropolitan Government via ODPT",
+   "terms": "https://developer.odpt.org/terms"
+  },
+  "met_no_london.json": {
+   "url": "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=51.556&lon=-0.2795",
+   "fetched": "2026-12-06T01:12:13+00:00",
+   "originalBytes": 37779,
+   "bytes": 31910,
+   "licence": "MET Norway, CC BY 4.0 / NLOD",
+   "terms": "https://api.met.no/doc/License"
+  },
+  "mtr_tml_suw.json": {
+   "url": "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=TML&sta=SUW",
+   "fetched": "2026-12-06T01:12:15+00:00",
+   "originalBytes": 1034,
+   "bytes": 1035,
+   "licence": "MTR Corporation via DATA.GOV.HK",
+   "terms": "https://data.gov.hk/en/terms-and-conditions"
+  },
+  "open_meteo_london.json": {
+   "url": "https://api.open-meteo.com/v1/forecast?latitude=51.556&longitude=-0.2795&timezone=UTC&forecast_days=16&hourly=rain%2Csnowfall%2Cweather_code",
+   "fetched": "2026-12-06T01:12:13+00:00",
+   "originalBytes": 12371,
+   "bytes": 12371,
+   "licence": "Open-Meteo, CC BY 4.0",
+   "terms": "https://open-meteo.com/en/license"
+  },
+  "tfl_jubilee_inbound.json": {
+   "url": "https://api.tfl.gov.uk/Line/jubilee/Timetable/940GZZLUWYP?direction=inbound",
+   "fetched": "2026-12-06T01:12:14+00:00",
+   "originalBytes": 256310,
+   "bytes": 174299,
+   "licence": "Powered by TfL Open Data. Contains OS data © Crown copyright and database rights",
+   "terms": "https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service"
+  },
+  "tfl_jubilee_outbound.json": {
+   "url": "https://api.tfl.gov.uk/Line/jubilee/Timetable/940GZZLUWYP?direction=outbound",
+   "fetched": "2026-12-06T01:12:14+00:00",
+   "originalBytes": 290351,
+   "bytes": 202268,
+   "licence": "Powered by TfL Open Data. Contains OS data © Crown copyright and database rights",
+   "terms": "https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service"
+  },
+  "tfl_metropolitan_inbound.json": {
+   "url": "https://api.tfl.gov.uk/Line/metropolitan/Timetable/940GZZLUWYP?direction=inbound",
+   "fetched": "2026-12-06T01:12:14+00:00",
+   "originalBytes": 131835,
+   "bytes": 45810,
+   "licence": "Powered by TfL Open Data. Contains OS data © Crown copyright and database rights",
+   "terms": "https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service"
+  },
+  "tfl_metropolitan_outbound.json": {
+   "url": "https://api.tfl.gov.uk/Line/metropolitan/Timetable/940GZZLUWYP?direction=outbound",
+   "fetched": "2026-12-06T01:12:14+00:00",
+   "originalBytes": 134507,
+   "bytes": 47090,
+   "licence": "Powered by TfL Open Data. Contains OS data © Crown copyright and database rights",
+   "terms": "https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service"
+  },
+  "tfl_road_disruption.json": {
+   "url": "https://api.tfl.gov.uk/Road/all/Disruption",
+   "fetched": "2026-12-06T01:12:14+00:00",
+   "originalBytes": 247521,
+   "bytes": 16720,
+   "licence": "Powered by TfL Open Data. Contains OS data © Crown copyright and database rights",
+   "terms": "https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service"
+  },
+  "toronto_road_restrictions.json": {
+   "url": "https://secure.toronto.ca/opendata/cart/road_restrictions/v3?format=json",
+   "fetched": "2026-12-06T01:12:16+00:00",
+   "originalBytes": 2588494,
+   "bytes": 198467,
+   "licence": "Contains information licensed under the Open Government Licence – Toronto",
+   "terms": "https://open.toronto.ca/open-data-license/"
+  }
+ },
+ "failed": {}
+}
