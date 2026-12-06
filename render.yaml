@@ -8,3 +8,12 @@ services:
     buildCommand: python scripts/build_paris_timetable.py
     startCommand: python server.py --host 0.0.0.0
     healthCheckPath: /api/status
+    envVars:
+      # Google Routes API key for driving times with traffic (attendee page). Set it in the
+      # Render dashboard; it never goes in the repository or the page. Without it the page uses OSRM.
+      - key: GOOGLE_ROUTES_KEY
+        sync: false
+      - key: GOOGLE_ROUTES_DAILY
+        value: "150"
+      - key: GOOGLE_ROUTES_MONTHLY
+        value: "4500"

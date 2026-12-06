@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from future_toronto import get_events, get_window, protect
 from future_cities import CITIES, get_city_window
+import traffic_routes
 
 STATIC = Path(__file__).resolve().parent / "dist"
 STARTED = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -64,6 +65,19 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"error": "Invalid city, date, time, or local clock-change window."}, 400)
             remember_sources(city, window)
             self.send_json(window)
+        elif url.path == "/api/drive":
+            # Driving time with traffic for the attendee page (Google, key kept here); "off" → OSRM.
+            params = parse_qs(url.query)
+            client = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+            try:
+                answer = traffic_routes.drive_time(
+                    params.get("place", [""])[0], params.get("lat", [""])[0], params.get("lon", [""])[0],
+                    params.get("depart", [None])[0], client=client)
+            except (ValueError, TypeError, OverflowError):
+                return self.send_json({"error": "Invalid place, destination or time."}, 400)
+            self.send_json(answer)
+        elif url.path == "/api/drive/usage":
+            self.send_json(traffic_routes.usage())
         else:
             super().do_GET()
 

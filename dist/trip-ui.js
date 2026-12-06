@@ -142,7 +142,7 @@
     let routes=null;
     if(online()){
       setStatus(say('routeLoading'));
-      try{routes=await O.build({base,dest,date,api:{transit:O.transit,drive:O.drive}});}catch{routes=null;}
+      try{routes=await O.build({base,dest,date,api:{transit:O.transit,drive:(from,to,extra)=>O.driveBest(from,to,{...extra,api:CityDataSource.apiURL('drive',document.baseURI,location)})}});}catch{routes=null;}
       if(revision!==request)return;
       if(!routes?.options.length)routes=null;
     }
@@ -309,7 +309,7 @@
       const key=choice.board.place;
       steps.push([say('walkTo',{n:choice.walk,place:placeName(key)}),'walk',key==='meet'?say('meetNote'):null]);
       steps.push([say(choice.kind==='rideshare'?'carWait':'lotWait',{from:choice.line[0],to:choice.line[1]}),'queue']);
-      steps.push([say('driveTo',{mode:modeName(choice.kind),n:choice.road.minutes,place:destName()}),'ride']);
+      steps.push([say(choice.road.traffic?'driveToTraffic':'driveTo',{mode:modeName(choice.kind),n:choice.road.minutes,place:destName()}),'ride']);
     }else{
       const legs=choice.legs;
       const firstRide=legs.findIndex(leg=>leg.mode!=='WALK');
@@ -429,7 +429,8 @@
     const stamp=windowInfo?.generated||rail?.fetched;
     if(view.source==='online'){
       lines.push([say('sourceTransit'),'https://transitous.org/sources/']);
-      if(view.options.some(choice=>choice.road))lines.push([say('sourceRoads'),'https://project-osrm.org/']);
+      if(view.options.some(choice=>choice.road?.traffic))lines.push([say('sourceTraffic'),'https://developers.google.com/maps/documentation/routes']);
+      if(view.options.some(choice=>choice.road&&!choice.road.traffic))lines.push([say('sourceRoads'),'https://project-osrm.org/']);
       if(!dest.preset)lines.push([say('sourceGeo'),'https://www.openstreetmap.org/copyright']);
     }else{
       if(!windowInfo)lines.push([say(online()?'noData':'offline')]);

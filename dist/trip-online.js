@@ -106,6 +106,26 @@ const CityTripOnline=(()=>{
     return {minutes:Math.ceil(best.duration/60),km:Math.round(best.distance/100)/10};
   }
 
+  // Driving time with traffic from Google, through our own server (it holds the key and the
+  // daily limits, see traffic_routes.py); when it is off, asleep or over its limit, OSRM.
+  let trafficOff=false; // the server said no key or over its limit: stop asking this visit
+  async function driveBest(from,to,{place,depart,api,fetcher=globalThis.fetch,wait=6000}={}){
+    const roads=drive(from,to,{fetcher}).then(road=>({...road,traffic:false}));
+    if(api&&place&&!trafficOff){
+      try{
+        const params=new URLSearchParams({place,lat:to.lat.toFixed(5),lon:to.lon.toFixed(5)});
+        if(depart)params.set('depart',depart);
+        const data=await getJSON(fetcher,api+'?'+params,wait);
+        if(data?.status==='ok'&&Number.isFinite(data.minutes)){
+          roads.catch(()=>{});
+          return {minutes:data.minutes,km:data.km,traffic:true};
+        }
+        if(['no key','daily','monthly'].includes(data?.reason))trafficOff=true;
+      }catch{/* asleep or unreachable: OSRM */}
+    }
+    return roads;
+  }
+
   const firstRide=itinerary=>itinerary.legs.find(leg=>leg.mode!=='WALK');
   // Which crowd line a first stop belongs to: Exhibition GO (GO trains) or Exhibition Loop.
   function crowdStop(leg,route=ROUTE){
@@ -199,7 +219,8 @@ const CityTripOnline=(()=>{
       const now=option.byOffset[0];
       if(!now)continue;
       let road=null;
-      try{road=await api.drive({lat:route.places[place].at[1],lon:route.places[place].at[0]},dest);}catch{/* no road answer */}
+      try{road=await api.drive({lat:route.places[place].at[1],lon:route.places[place].at[0]},dest,
+        {place,depart:isoAt(date,now.boardTime[0])});}catch{/* no road answer */}
       if(!road)continue;
       const minutes=Math.ceil(road.minutes*base.driveFactor);
       options.push({id,kind:id,leave:end,line:now.line,walk:now.walk,road:{...road,minutes},
@@ -237,6 +258,6 @@ const CityTripOnline=(()=>{
     return 'https://www.google.com/maps/dir/?api=1&origin='+lat+','+lon+'&destination='+dest.lat+','+dest.lon+'&travelmode='+mode;
   }
 
-  return {API,decodePolyline,search,readSearch,transit,readPlan,drive,build,crowdStop,isoAt,minuteOf,zoneOffset,googleMapsURL,signature};
+  return {API,decodePolyline,driveBest,search,readSearch,transit,readPlan,drive,build,crowdStop,isoAt,minuteOf,zoneOffset,googleMapsURL,signature};
 })();
 if(typeof module!=='undefined')module.exports=CityTripOnline;

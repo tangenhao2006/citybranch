@@ -1,0 +1,152 @@
+"""Driving time with live and predicted traffic, from the Google Routes API, for the attendee page.
+
+The API key stays on the server (environment variable GOOGLE_ROUTES_KEY); the page never sees
+it. Requests are kept inside Google's free monthly allowance for "Compute Routes Pro"
+(5,000 calls, Dec 2026) by several limits, any of which turns the answer into
+{"status": "off"} so the page falls back to OSRM:
+  - only from the stadium's own pickup places (meeting point, car park) to a point in the
+    Toronto area, so the endpoint is not a general routing proxy;
+  - answers cached for 15 minutes per place, destination (about 100 m) and quarter hour;
+  - at most GOOGLE_ROUTES_DAILY calls a day (default 150) and GOOGLE_ROUTES_MONTHLY a month
+    (default 4,500), counted in a small file so a restart does not reset them;
+  - at most PER_CLIENT calls an hour from one address.
+The hard limit is the quota set in Google Cloud; these counters are a second line.
+Only duration and distance are asked for (field mask), which keeps calls on the Pro SKU.
+"""
+
+import json
+import os
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
+FIELDS = "routes.duration,routes.distanceMeters"
+# The places a rider gets into a car at BMO Field (dist/trip-route.js places.meet / places.lot).
+PLACES = {"meet": (43.6350, -79.40915), "lot": (43.6312, -79.4180)}
+AREA = (43.40, -79.95, 44.10, -78.90)  # south, west, north, east: Greater Toronto
+CACHE_SECONDS = 15 * 60
+PER_CLIENT = 20
+COUNTS = Path(os.environ.get("GOOGLE_ROUTES_COUNTS", Path(__file__).resolve().parent / ".routes-usage.json"))
+
+_lock = threading.Lock()
+_cache = {}
+_clients = {}
+
+
+def limits():
+    return int(os.environ.get("GOOGLE_ROUTES_DAILY", "150")), int(os.environ.get("GOOGLE_ROUTES_MONTHLY", "4500"))
+
+
+def _read_counts(today):
+    try:
+        counts = json.loads(COUNTS.read_text())
+    except (OSError, ValueError):
+        counts = {}
+    if counts.get("day") != today.isoformat():
+        counts.update(day=today.isoformat(), today=0)
+    if counts.get("month") != today.strftime("%Y-%m"):
+        counts.update(month=today.strftime("%Y-%m"), this_month=0)
+    return counts
+
+
+def usage(now=None):
+    """Calls used today and this month (Pacific time, as Google bills), and the limits."""
+    today = _billing_day(now)
+    with _lock:
+        counts = _read_counts(today)
+    daily, monthly = limits()
+    return {"today": counts["today"], "month": counts["this_month"], "daily": daily, "monthly": monthly,
+            "on": bool(os.environ.get("GOOGLE_ROUTES_KEY"))}
+
+
+def _billing_day(now=None):
+    now = now or datetime.now(timezone.utc)
+    return (now - timedelta(hours=8)).date()  # Google's monthly allowance resets in Pacific time
+
+
+def _take_call(client, now_ts, now):
+    """Reserve one call, or say which limit stops it."""
+    daily, monthly = limits()
+    with _lock:
+        recent = [t for t in _clients.get(client, []) if now_ts - t < 3600]
+        if len(recent) >= PER_CLIENT:
+            return "client"
+        counts = _read_counts(_billing_day(now))
+        if counts["today"] >= daily:
+            return "daily"
+        if counts["this_month"] >= monthly:
+            return "monthly"
+        counts["today"] += 1
+        counts["this_month"] += 1
+        try:
+            COUNTS.write_text(json.dumps(counts))
+        except OSError:
+            pass
+        _clients[client] = recent + [now_ts]
+    return None
+
+
+def _parse_seconds(text):
+    return float(str(text).rstrip("s"))
+
+
+def drive_time(place, lat, lon, depart=None, client="", opener=urlopen, now=None):
+    """{"status": "ok", "minutes", "km", "traffic": True} or {"status": "off", "reason"}."""
+    if place not in PLACES:
+        raise ValueError("place")
+    lat, lon = float(lat), float(lon)
+    south, west, north, east = AREA
+    if not (south <= lat <= north and west <= lon <= east):
+        raise ValueError("destination")
+    now = now or datetime.now(timezone.utc)
+    when = now
+    if depart:
+        when = datetime.fromisoformat(depart.replace("Z", "+00:00"))
+        if when.tzinfo is None:
+            raise ValueError("depart")
+        when = max(when, now + timedelta(minutes=1))  # Google refuses times in the past
+        if when - now > timedelta(days=30):
+            raise ValueError("depart")
+    key = os.environ.get("GOOGLE_ROUTES_KEY")
+    if not key:
+        return {"status": "off", "reason": "no key"}
+    slot = int(when.timestamp() // 900)
+    cache_key = (place, round(lat, 3), round(lon, 3), slot)
+    now_ts = now.timestamp()
+    with _lock:
+        hit = _cache.get(cache_key)
+        if hit and now_ts - hit[0] < CACHE_SECONDS:
+            return {**hit[1], "cached": True}
+    stop = _take_call(client, now_ts, now)
+    if stop:
+        return {"status": "off", "reason": stop}
+    origin = PLACES[place]
+    body = {
+        "origin": {"location": {"latLng": {"latitude": origin[0], "longitude": origin[1]}}},
+        "destination": {"location": {"latLng": {"latitude": lat, "longitude": lon}}},
+        "travelMode": "DRIVE",
+        "routingPreference": "TRAFFIC_AWARE",
+        "departureTime": when.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+    }
+    request = Request(URL, data=json.dumps(body).encode(), method="POST", headers={
+        "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS})
+    try:
+        with opener(request, timeout=10) as response:
+            data = json.loads(response.read())
+    except (HTTPError, URLError, OSError, ValueError):
+        return {"status": "off", "reason": "google"}
+    route = (data.get("routes") or [None])[0]
+    if not route or "duration" not in route:
+        return {"status": "off", "reason": "no route"}
+    answer = {"status": "ok", "minutes": int(-(-_parse_seconds(route["duration"]) // 60)),
+              "km": round(route.get("distanceMeters", 0) / 1000, 1), "traffic": True, "source": "google"}
+    with _lock:
+        _cache[cache_key] = (now_ts, answer)
+        if len(_cache) > 2000:
+            for old in sorted(_cache, key=lambda k: _cache[k][0])[:500]:
+                _cache.pop(old, None)
+    return answer

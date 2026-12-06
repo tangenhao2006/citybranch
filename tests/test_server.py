@@ -121,5 +121,20 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(self.call("POST", path, b"{}")[0], 404)
 
 
+    def test_drive_time_answers_off_without_a_key_and_rejects_other_places(self):
+        with mock.patch.dict("os.environ", {"GOOGLE_ROUTES_KEY": ""}):
+            status, data, response = self.call("GET", "/api/drive?place=meet&lat=43.78&lon=-79.41")
+        self.assertEqual((status, data), (200, {"status": "off", "reason": "no key"}))
+        self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
+        status, _, _ = self.call("GET", "/api/drive?place=home&lat=43.78&lon=-79.41")
+        self.assertEqual(status, 400)
+        status, _, _ = self.call("GET", "/api/drive?place=meet&lat=x&lon=-79.41")
+        self.assertEqual(status, 400)
+        status, data, _ = self.call("GET", "/api/drive/usage")
+        self.assertEqual(status, 200)
+        self.assertIn("monthly", data)
+        self.assertNotIn("key", json.dumps(data).replace('"on"', ""))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -148,3 +148,34 @@ test('Google Maps link compares the same trip without a key',()=>{
   assert.equal(url.searchParams.get('travelmode'),'transit');
   assert.equal(url.searchParams.has('key'),false);
 });
+
+test('driving time: Google through our server when it answers, OSRM otherwise',async()=>{
+  const from={lat:43.635,lon:-79.40915}, urls=[];
+  const reply=body=>({ok:true,status:200,json:async()=>body});
+  const fetcher=answer=>async url=>{urls.push(url);return url.includes('/api/drive')?answer():reply(F.osrm);};
+  const google=await O.driveBest(from,FINCH,{place:'meet',depart:'2026-12-13T03:30:00Z',api:'https://x.test/api/drive',
+    fetcher:fetcher(()=>reply({status:'ok',minutes:41,km:29.1,traffic:true}))});
+  assert.deepEqual(google,{minutes:41,km:29.1,traffic:true});
+  assert.match(urls[0]+urls[1],/place=meet&lat=43\.78040&lon=-79\.41530&depart=2026-12-13T03%3A30%3A00Z/);
+  const busy=await O.driveBest(from,FINCH,{place:'meet',api:'https://x.test/api/drive',
+    fetcher:fetcher(()=>reply({status:'off',reason:'google'}))});
+  assert.deepEqual(busy,{minutes:30,km:29.4,traffic:false});
+  const asleep=await O.driveBest(from,FINCH,{place:'meet',api:'https://x.test/api/drive',fetcher:fetcher(()=>{throw new Error('timeout')})});
+  assert.equal(asleep.traffic,false);
+  // No key on the server: stop asking for the rest of the visit.
+  await O.driveBest(from,FINCH,{place:'meet',api:'https://x.test/api/drive',fetcher:fetcher(()=>reply({status:'off',reason:'no key'}))});
+  urls.length=0;
+  await O.driveBest(from,FINCH,{place:'meet',api:'https://x.test/api/drive',fetcher:fetcher(()=>reply({status:'ok',minutes:1}))});
+  assert.equal(urls.some(url=>url.includes('/api/drive')),false);
+});
+
+test('rideshare asks for the road time at the hour the rider gets in the car',async()=>{
+  const base=plan({crowd:'full'});
+  const asks=[];
+  const api={...stubApi(),drive:async(from,to,extra)=>{asks.push(extra);return {minutes:40,km:29,traffic:true};}};
+  const result=await O.build({base,dest:FINCH,date:DATE,api});
+  const ride=result.options.find(o=>o.id==='rideshare');
+  assert.equal(asks[0].place,'meet');
+  assert.equal(asks[0].depart,O.isoAt(DATE,ride.boardTime[0]));
+  assert.equal(ride.road.traffic,true);
+});
