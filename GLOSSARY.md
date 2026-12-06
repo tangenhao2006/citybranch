@@ -42,6 +42,6 @@ The attendee page (individual event-goers) uses plain words from `dist/audience-
 | Weather `outside` (beyond the forecast), seasonal rain | "Too far ahead for a forecast: typical weather for the season" / 离现在太远，还没有预报：按往年同期天气估计 | `forecastNotYet` |
 | Source `unavailable` | "No live data right now: using typical values" / 暂时拿不到实时数据：按一般情况估计 | `noData` |
 
-The attendee page is `dist/trip.html` (planner: `dist/trip.js`, route data: `dist/trip-route.js`). Its two crowd cases (people leave the stands over 30 or 15 minutes) are never named on the page; they only make each arrival a range.
+The attendee page is `dist/trip.html` (planner: `dist/trip.js`, route data: `dist/trip-route.js`). Real routes to any address come from `dist/trip-online.js` (Transitous, OSRM, Photon); the crowd model still sets when a rider can first board at Exhibition GO or the Loop, and the real timetable then decides which trip they catch. Its two crowd cases (people leave the stands over 30 or 15 minutes) are never named on the page; they only make each arrival a range.
 
 In the planner pages, the Future events cases are now called **best case** and **worst case** (较好情况 / 较差情况) instead of flexible and constrained.

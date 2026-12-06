@@ -142,9 +142,9 @@ test('clock and window helpers',()=>{
 test('the attendee page loads only its own small scripts, and every word it names exists',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../dist/trip.html'),'utf8');
   const scripts=[...html.matchAll(/src="\.\/([\w.-]+\.js)/g)].map(match=>match[1]);
-  assert.deepEqual(scripts,['data-source.js','audience-words.js','future-toronto.js','trip-route.js','trip-map-data.js','trip.js','trip-ui.js']);
+  assert.deepEqual(scripts,['data-source.js','audience-words.js','future-toronto.js','trip-route.js','trip-map-data.js','trip.js','trip-online.js','trip-ui.js']);
   const bytes=scripts.reduce((sum,file)=>sum+fs.statSync(path.join(__dirname,'../dist',file)).size,0);
-  assert.ok(bytes<120000,'scripts stay small: '+bytes);
+  assert.ok(bytes<140000,'scripts stay small: '+bytes);
   for(const [,key] of html.matchAll(/data-word="(\w+)"/g))assert.ok(W.words[key],key);
   const ui=fs.readFileSync(path.join(__dirname,'../dist/trip-ui.js'),'utf8');
   for(const [,key] of ui.matchAll(/say\('(\w+)'/g))assert.ok(W.words[key],key);

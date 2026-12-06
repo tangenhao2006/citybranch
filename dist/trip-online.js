@@ -1,0 +1,242 @@
+'use strict';
+
+// Real routes to any address, for the attendee page. Three free services, no keys:
+//  - Transitous (https://transitous.org, MOTIS): public transit itineraries on the published
+//    TTC, GO and UP Express timetables, with live updates where the operators publish them.
+//    Use is non-commercial, open-source projects only, attributed, with contact details on the
+//    page (https://transitous.org/api/). Keep the number of requests small.
+//  - OSRM demo server (OpenStreetMap roads): driving time for rideshare and the car, without
+//    live traffic.
+//  - Photon (komoot, OpenStreetMap): address search.
+// The crowd model (trip.js) still decides when a rider can get on at Exhibition GO and
+// Exhibition Loop; Transitous then says which real trip they catch from there and when they
+// arrive. Pure apart from the injected fetch.
+const CityTripOnline=(()=>{
+  const node=typeof module!=='undefined';
+  const ROUTE=node?require('./trip-route.js'):CityTripRoute;
+  const API={
+    plan:'https://api.transitous.org/api/v5/plan',
+    search:'https://photon.komoot.io/api/',
+    drive:'https://router.project-osrm.org/route/v1/driving/',
+  };
+  const SEARCH_BOX='-79.95,43.40,-78.90,44.10'; // Greater Toronto
+  const OFFSETS=[0,5,10,15,20,25,30]; // CityTrip.OFFSETS: base.options[].byOffset order
+  const NEAR=200; // metres: a first stop this close to a crowd stop shares its line
+  const metres=(a,b)=>Math.hypot((a[0]-b[0])*80500,(a[1]-b[1])*111000);
+  const lonLat=place=>[place.lon,place.lat];
+
+  // Toronto local minute of the event day ↔ ISO time. A minute past 1440 is the next day.
+  function zoneOffset(date,zone=ROUTE.zone){
+    const at=new Date(date+'T12:00:00Z');
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',
+      year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(at).map(p=>[p.type,p.value]));
+    const local=Date.UTC(+parts.year,+parts.month-1,+parts.day,+parts.hour,+parts.minute);
+    return Math.round((local-at.getTime())/60000); // e.g. -300 in winter
+  }
+  const midnight=(date,zone)=>Date.parse(date+'T00:00:00Z')-zoneOffset(date,zone)*60000;
+  const isoAt=(date,minute,zone)=>new Date(midnight(date,zone)+minute*60000).toISOString();
+  const minuteOf=(date,iso,zone)=>Math.round((Date.parse(iso)-midnight(date,zone))/60000);
+
+  async function getJSON(fetcher,url,ms=15000){
+    const response=await fetcher(url,{signal:AbortSignal.timeout(ms),headers:{Accept:'application/json'}});
+    if(!response.ok)throw new Error(url.split('?')[0]+' answered '+response.status);
+    return response.json();
+  }
+
+  // Address search, nearest to downtown first.
+  async function search(text,{language='en',fetcher=globalThis.fetch}={}){
+    const params=new URLSearchParams({q:text,limit:'6',lat:'43.65',lon:'-79.38',bbox:SEARCH_BOX});
+    if(['en','fr','de'].includes(language))params.set('lang',language);
+    const data=await getJSON(fetcher,API.search+'?'+params,10000);
+    return readSearch(data);
+  }
+  function readSearch(data){
+    const seen=new Set();
+    return (data?.features||[]).map(feature=>{
+      const p=feature.properties||{}, [lon,lat]=feature.geometry?.coordinates||[];
+      const street=[p.housenumber,p.street].filter(Boolean).join(' ');
+      const name=p.name||street||p.city||'';
+      const detail=[p.name&&street,p.district||p.city].filter(Boolean).join(', ');
+      return {name,detail,lat,lon};
+    }).filter(place=>{
+      const key=place.name+'|'+place.detail;
+      if(!place.name||!Number.isFinite(place.lat)||seen.has(key))return false;
+      seen.add(key);return true;
+    });
+  }
+
+  // Transit itineraries from a point at a local minute.
+  async function transit(from,to,date,minute,{fetcher=globalThis.fetch,count=5,walk=false}={}){
+    const params=new URLSearchParams({fromPlace:from.lat+','+from.lon,toPlace:to.lat+','+to.lon,
+      time:isoAt(date,minute),numItineraries:String(count)});
+    if(walk){params.set('directModes','WALK');params.set('maxDirectTime','5400');}
+    return readPlan(await getJSON(fetcher,API.plan+'?'+params),date);
+  }
+  // Google-style encoded polyline (MOTIS sends its precision with it) → [[lon,lat],...].
+  function decodePolyline(text,precision=6){
+    const factor=10**precision, points=[];
+    let index=0,lat=0,lon=0;
+    const next=()=>{
+      let result=0,shift=0,byte;
+      do{byte=text.charCodeAt(index++)-63;result|=(byte&31)<<shift;shift+=5;}while(byte>=32&&index<=text.length);
+      return result&1?~(result>>1):result>>1;
+    };
+    while(index<text.length){lat+=next();lon+=next();points.push([lon/factor,lat/factor]);}
+    return points;
+  }
+  function readLeg(leg,date){
+    const geometry=leg.mode==='WALK'&&leg.legGeometry?.points?decodePolyline(leg.legGeometry.points,leg.legGeometry.precision??6):null;
+    return {path:geometry,mode:leg.mode,start:minuteOf(date,leg.startTime),end:minuteOf(date,leg.endTime),
+      from:{name:leg.from?.name,lat:leg.from?.lat,lon:leg.from?.lon},to:{name:leg.to?.name,lat:leg.to?.lat,lon:leg.to?.lon},
+      route:leg.routeShortName||leg.displayName||'',headsign:leg.headsign||'',agency:leg.agencyName||'',
+      color:leg.routeColor?'#'+leg.routeColor:null,realTime:Boolean(leg.realTime),distance:leg.distance??null};
+  }
+  function readPlan(data,date){
+    const itinerary=item=>({start:minuteOf(date,item.startTime),end:minuteOf(date,item.endTime),
+      transfers:item.transfers??0,legs:(item.legs||[]).map(leg=>readLeg(leg,date))});
+    const direct=(data?.direct||[]).find(item=>(item.legs||[]).every(leg=>leg.mode==='WALK'));
+    return {itineraries:(data?.itineraries||[]).map(itinerary),walk:direct?Math.round(direct.duration/60):null};
+  }
+
+  // Driving minutes on OpenStreetMap roads, no live traffic.
+  async function drive(from,to,{fetcher=globalThis.fetch}={}){
+    const data=await getJSON(fetcher,API.drive+from.lon+','+from.lat+';'+to.lon+','+to.lat+'?overview=false',10000);
+    const best=data?.routes?.[0];
+    if(data?.code!=='Ok'||!best)throw new Error('No road route');
+    return {minutes:Math.ceil(best.duration/60),km:Math.round(best.distance/100)/10};
+  }
+
+  const firstRide=itinerary=>itinerary.legs.find(leg=>leg.mode!=='WALK');
+  // Which crowd line a first stop belongs to: Exhibition GO (GO trains) or Exhibition Loop.
+  function crowdStop(leg,route=ROUTE){
+    if(!leg)return null;
+    const at=lonLat(leg.from);
+    if(metres(at,route.places.go.at)<NEAR&&leg.mode.includes('RAIL'))return 'go';
+    if(metres(at,route.places.loop.at)<NEAR)return /^511/.test(leg.route)?'streetcar511':'streetcar509';
+    return null;
+  }
+  const signature=itinerary=>itinerary.legs.filter(leg=>leg.mode!=='WALK').map(leg=>leg.mode+':'+leg.route+'@'+leg.from.name).join(' > ');
+  const walkMinutes=itinerary=>itinerary.legs.filter(leg=>leg.mode==='WALK').reduce((sum,leg)=>sum+leg.end-leg.start,0);
+
+  // Everything the page shows for one destination. base is CityTrip.plan(...) for the same
+  // evening (crowd lines, pickup waits, weather). api = {transit, drive} (injectable for tests).
+  async function build({base,dest,date,api,route=ROUTE}){
+    const field={lat:route.places.field.at[1],lon:route.places.field.at[0]};
+    const end=base.end;
+    const ready=offset=>base.exit.map(exit=>end+offset+Math.max(0,exit-offset)); // out of the gates
+    const byId=Object.fromEntries(base.options.map(option=>[option.id,option]));
+    const cache=new Map();
+    const from=(place,minute,walk=false)=>{
+      const key=place.lat+','+place.lon+'@'+minute+(walk?'w':'');
+      if(!cache.has(key))cache.set(key,api.transit(place,dest,date,minute,{walk}).catch(()=>({itineraries:[],walk:null})));
+      return cache.get(key);
+    };
+    const first=await from(field,ready(0)[0],true);
+
+    // The earliest a rider can board the itinerary's first ride, leaving `offset` after the end,
+    // in the fewer-people (0) or more-people (1) crowd.
+    function earliest(itinerary,offset,k){
+      const leg=firstRide(itinerary);
+      const crowd=crowdStop(leg,route);
+      const choice=crowd&&byId[crowd]?.byOffset?.[OFFSETS.indexOf(offset)];
+      if(choice)return {at:choice.boardTime[k],line:choice.line[k],crowd};
+      if(crowd)return null; // that way is closed, or the line is too long to board in time
+      const walk=leg?Math.ceil((leg.start-itinerary.start)*base.walkFactor):0;
+      return {at:ready(offset)[k]+walk,line:0,crowd:null};
+    }
+    // Arrival for one itinerary pattern when the first ride can only be caught at `at`.
+    async function arrival(itinerary,at){
+      const leg=firstRide(itinerary);
+      if(!leg)return {end:itinerary.end,legs:itinerary.legs};
+      if(leg.start>=at)return {end:itinerary.end,legs:itinerary.legs};
+      const later=await from(leg.from,at);
+      const same=later.itineraries.filter(next=>{
+        const ride=firstRide(next);
+        return ride&&metres(lonLat(ride.from),lonLat(leg.from))<NEAR&&ride.start>=at;
+      });
+      const pick=(same.length?same:later.itineraries.filter(next=>next.start>=at-1))
+        .sort((a,b)=>a.end-b.end)[0];
+      if(!pick)return null;
+      // Keep the walk from the stadium, then the later trip from the first stop.
+      const lead=itinerary.legs.slice(0,itinerary.legs.indexOf(leg));
+      return {end:pick.end,legs:[...lead,...pick.legs.filter((step,i)=>!(i===0&&step.mode==='WALK'&&step.end-step.start<=1))]};
+    }
+    async function transitOption(itinerary,offset){
+      const bounds=[earliest(itinerary,offset,0),earliest(itinerary,offset,1)];
+      if(bounds.includes(null))return null;
+      const results=await Promise.all(bounds.map(bound=>arrival(itinerary,bound.at)));
+      if(results.includes(null))return null;
+      const leg=firstRide(itinerary);
+      return {kind:'transit',leave:end+offset,crowd:bounds[1].crowd,line:[bounds[0].line,bounds[1].line].sort((a,b)=>a-b),
+        board:{name:leg.from.name,at:lonLat(leg.from)},firstMode:leg.mode,
+        arrive:results.map(result=>result.end).sort((a,b)=>a-b),legs:results[1].legs,
+        walk:walkMinutes({legs:results[1].legs}),realTime:results[1].legs.some(step=>step.realTime)};
+    }
+
+    // Distinct ways to go (by their rides), up to four, from the first answer.
+    const patterns=[];
+    for(const itinerary of first.itineraries){
+      if(!firstRide(itinerary))continue;
+      if(patterns.some(other=>signature(other)===signature(itinerary)))continue;
+      patterns.push(itinerary);
+      if(patterns.length===4)break;
+    }
+    const options=[];
+    for(const itinerary of patterns){
+      const option=await transitOption(itinerary,0);
+      if(option)options.push({...option,id:'transit'+options.length,pattern:itinerary});
+    }
+    // Walking all the way, if Transitous found a walk under 90 minutes.
+    if(first.walk){
+      const minutes=Math.ceil(first.walk*base.walkFactor);
+      options.push({id:'walk',kind:'walk',leave:end,line:[0,0],walk:minutes,
+        arrive:ready(0).map(at=>at+minutes),board:{name:null,at:route.places.field.at},legs:[]});
+    }
+    // Rideshare from the meeting spot, and the car for people who drove.
+    for(const [id,place] of [['rideshare','meet'],...(base.drove?[['drive','lot']]:[])]){
+      const option=byId[id];
+      if(!option?.available)continue;
+      const now=option.byOffset[0];
+      if(!now)continue;
+      let road=null;
+      try{road=await api.drive({lat:route.places[place].at[1],lon:route.places[place].at[0]},dest);}catch{/* no road answer */}
+      if(!road)continue;
+      const minutes=Math.ceil(road.minutes*base.driveFactor);
+      options.push({id,kind:id,leave:end,line:now.line,walk:now.walk,road:{...road,minutes},
+        board:{name:null,place,at:route.places[place].at},boardTime:now.boardTime,
+        arrive:now.boardTime.map(at=>at+minutes),legs:[]});
+    }
+
+    const score=option=>(option.arrive[0]+option.arrive[1])/2+Math.max(0,option.walk-20)/3;
+    options.sort((a,b)=>score(a)-score(b));
+    const primary=options[0]||null;
+
+    // Leave now or wait 15 minutes, for the main way (more-people crowd: the safe promise).
+    let compare=null, later=null;
+    if(primary){
+      const wait=15;
+      if(primary.kind==='transit')later=await transitOption(primary.pattern,wait);
+      else if(primary.kind==='walk')later={...primary,leave:end+wait,arrive:primary.arrive.map(at=>at+wait)};
+      else{
+        const next=byId[primary.id].byOffset[OFFSETS.indexOf(wait)];
+        if(next)later={...primary,leave:end+wait,line:next.line,arrive:next.boardTime.map(at=>at+primary.road.minutes)};
+      }
+      if(later)compare={wait,lineNow:primary.line[1],saved:Math.max(0,primary.line[1]-later.line[1]),
+        later:Math.max(0,later.arrive[1]-primary.arrive[1])};
+    }
+    // Waiting is worth it when the line gets clearly shorter and you arrive about as soon.
+    const waitBetter=Boolean(compare&&compare.saved>=5&&compare.later<=3);
+    const main=waitBetter?{...later,id:primary.id,offset:15}:primary&&{...primary,offset:0};
+    // transitFound false: the transit service gave nothing (down, or no service at that hour).
+    return {dest,options,primary:main,backups:options.slice(1,3),compare,waitBetter,
+      transitFound:first.itineraries.length>0||Boolean(first.walk)};
+  }
+
+  function googleMapsURL(dest,route=ROUTE,mode='transit'){
+    const [lon,lat]=route.places.field.at;
+    return 'https://www.google.com/maps/dir/?api=1&origin='+lat+','+lon+'&destination='+dest.lat+','+dest.lon+'&travelmode='+mode;
+  }
+
+  return {API,decodePolyline,search,readSearch,transit,readPlan,drive,build,crowdStop,isoAt,minuteOf,zoneOffset,googleMapsURL,signature};
+})();
+if(typeof module!=='undefined')module.exports=CityTripOnline;

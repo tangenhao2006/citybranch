@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-BOX = (-79.4240, 43.6288, -79.4060, 43.6398)  # west, south, east, north
+BOX = (-79.4250, 43.6288, -79.4060, 43.6418)  # west, south, east, north
 KINDS = {
     "Major Arterial": "major", "Minor Arterial": "major", "Expressway": "highway", "Collector": "street",
     "Other": "street", "Local": "street", "Major Railway": "rail", "Major Shoreline": "shore",

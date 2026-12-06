@@ -1,0 +1,596 @@
+{
+ "note": "Trimmed real answers recorded 2026-12-06 from api.transitous.org/api/v5/plan (BMO Field to Finch Station, Sat 2026-12-12 22:08), photon.komoot.io and router.project-osrm.org.",
+ "base": {
+  "direct": [],
+  "itineraries": [
+   {
+    "duration": 0,
+    "startTime": "2026-12-13T03:09:00Z",
+    "endTime": "2026-12-13T04:03:00Z",
+    "transfers": 1,
+    "legs": [
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T03:09:00Z",
+      "endTime": "2026-12-13T03:14:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "START",
+       "lat": 43.6333,
+       "lon": -79.4186
+      },
+      "to": {
+       "name": "Exhibition GO",
+       "lat": 43.63555,
+       "lon": -79.41893
+      },
+      "distance": 206
+     },
+     {
+      "mode": "REGIONAL_RAIL",
+      "startTime": "2026-12-13T03:14:00Z",
+      "endTime": "2026-12-13T03:23:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Exhibition GO",
+       "lat": 43.63555,
+       "lon": -79.41893
+      },
+      "to": {
+       "name": "Union Station GO",
+       "lat": 43.6452,
+       "lon": -79.3806
+      },
+      "routeShortName": "LW",
+      "headsign": "Exhibition GO - Union Station GO",
+      "agencyName": "GO Transit"
+     },
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T03:23:00Z",
+      "endTime": "2026-12-13T03:30:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Union Station GO",
+       "lat": 43.6452,
+       "lon": -79.3806
+      },
+      "to": {
+       "name": "Union Station - Northbound Platform Towards Finch",
+       "lat": 43.64585,
+       "lon": -79.37968
+      }
+     },
+     {
+      "mode": "SUBWAY",
+      "startTime": "2026-12-13T03:30:00Z",
+      "endTime": "2026-12-13T04:02:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Union Station - Northbound Platform Towards Finch",
+       "lat": 43.64585,
+       "lon": -79.37968
+      },
+      "to": {
+       "name": "Finch Station - Subway Platform",
+       "lat": 43.78085,
+       "lon": -79.41529
+      },
+      "routeShortName": "1",
+      "headsign": "Line 1 (Yonge-University) towards Finch Station",
+      "agencyName": "TTC"
+     },
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T04:02:00Z",
+      "endTime": "2026-12-13T04:03:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Finch Station - Subway Platform",
+       "lat": 43.78085,
+       "lon": -79.41529
+      },
+      "to": {
+       "name": "END",
+       "lat": 43.7806,
+       "lon": -79.4152
+      },
+      "distance": 27
+     }
+    ]
+   },
+   {
+    "duration": 0,
+    "startTime": "2026-12-13T03:14:00Z",
+    "endTime": "2026-12-13T04:13:00Z",
+    "transfers": 1,
+    "legs": [
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T03:14:00Z",
+      "endTime": "2026-12-13T03:28:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "START",
+       "lat": 43.6333,
+       "lon": -79.4186
+      },
+      "to": {
+       "name": "King St West at Atlantic Ave",
+       "lat": 43.64005,
+       "lon": -79.42142
+      },
+      "distance": 871
+     },
+     {
+      "mode": "TRAM",
+      "startTime": "2026-12-13T03:28:00Z",
+      "endTime": "2026-12-13T03:40:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "King St West at Atlantic Ave",
+       "lat": 43.64005,
+       "lon": -79.42142
+      },
+      "to": {
+       "name": "King St West at Yonge St East Side - King Station",
+       "lat": 43.64923,
+       "lon": -79.37726
+      },
+      "routeShortName": "503",
+      "headsign": "East - 503 Replacement Bus",
+      "agencyName": "TTC"
+     },
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T03:40:00Z",
+      "endTime": "2026-12-13T03:42:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "King St West at Yonge St East Side - King Station",
+       "lat": 43.64923,
+       "lon": -79.37726
+      },
+      "to": {
+       "name": "King Station - Northbound Platform",
+       "lat": 43.64965,
+       "lon": -79.37809
+      },
+      "distance": 106
+     },
+     {
+      "mode": "SUBWAY",
+      "startTime": "2026-12-13T03:42:00Z",
+      "endTime": "2026-12-13T04:12:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "King Station - Northbound Platform",
+       "lat": 43.64965,
+       "lon": -79.37809
+      },
+      "to": {
+       "name": "Finch Station - Subway Platform",
+       "lat": 43.78085,
+       "lon": -79.41529
+      },
+      "routeShortName": "1",
+      "headsign": "Line 1 (Yonge-University) towards Finch Station",
+      "agencyName": "TTC"
+     },
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T04:12:00Z",
+      "endTime": "2026-12-13T04:13:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Finch Station - Subway Platform",
+       "lat": 43.78085,
+       "lon": -79.41529
+      },
+      "to": {
+       "name": "END",
+       "lat": 43.7806,
+       "lon": -79.4152
+      },
+      "distance": 27
+     }
+    ]
+   },
+   {
+    "duration": 0,
+    "startTime": "2026-12-13T03:15:00Z",
+    "endTime": "2026-12-13T04:18:00Z",
+    "transfers": 1,
+    "legs": [
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T03:15:00Z",
+      "endTime": "2026-12-13T03:29:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "START",
+       "lat": 43.6333,
+       "lon": -79.4186
+      },
+      "to": {
+       "name": "King St West at Atlantic Ave",
+       "lat": 43.64005,
+       "lon": -79.42142
+      },
+      "distance": 871
+     },
+     {
+      "mode": "TRAM",
+      "startTime": "2026-12-13T03:29:00Z",
+      "endTime": "2026-12-13T03:41:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "King St West at Atlantic Ave",
+       "lat": 43.64005,
+       "lon": -79.42142
+      },
+      "to": {
+       "name": "King St West at Yonge St East Side - King Station",
+       "lat": 43.64923,
+       "lon": -79.37726
+      },
+      "routeShortName": "504",
+      "headsign": "East - 504 Replacement Bus",
+      "agencyName": "TTC"
+     },
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T03:41:00Z",
+      "endTime": "2026-12-13T03:47:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "King St West at Yonge St East Side - King Station",
+       "lat": 43.64923,
+       "lon": -79.37726
+      },
+      "to": {
+       "name": "King Station - Northbound Platform",
+       "lat": 43.64965,
+       "lon": -79.37809
+      },
+      "distance": 106
+     },
+     {
+      "mode": "SUBWAY",
+      "startTime": "2026-12-13T03:47:00Z",
+      "endTime": "2026-12-13T04:17:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "King Station - Northbound Platform",
+       "lat": 43.64965,
+       "lon": -79.37809
+      },
+      "to": {
+       "name": "Finch Station - Subway Platform",
+       "lat": 43.78085,
+       "lon": -79.41529
+      },
+      "routeShortName": "1",
+      "headsign": "Line 1 (Yonge-University) towards Finch Station",
+      "agencyName": "TTC"
+     },
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T04:17:00Z",
+      "endTime": "2026-12-13T04:18:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Finch Station - Subway Platform",
+       "lat": 43.78085,
+       "lon": -79.41529
+      },
+      "to": {
+       "name": "END",
+       "lat": 43.7806,
+       "lon": -79.4152
+      },
+      "distance": 27
+     }
+    ]
+   },
+   {
+    "duration": 0,
+    "startTime": "2026-12-13T03:31:00Z",
+    "endTime": "2026-12-13T04:23:00Z",
+    "transfers": 1,
+    "legs": [
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T03:31:00Z",
+      "endTime": "2026-12-13T03:36:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "START",
+       "lat": 43.6333,
+       "lon": -79.4186
+      },
+      "to": {
+       "name": "Exhibition GO",
+       "lat": 43.63555,
+       "lon": -79.41893
+      },
+      "distance": 206
+     },
+     {
+      "mode": "REGIONAL_RAIL",
+      "startTime": "2026-12-13T03:36:00Z",
+      "endTime": "2026-12-13T03:45:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Exhibition GO",
+       "lat": 43.63555,
+       "lon": -79.41893
+      },
+      "to": {
+       "name": "Union Station GO",
+       "lat": 43.6452,
+       "lon": -79.3806
+      },
+      "routeShortName": "LW",
+      "headsign": "Exhibition GO - Union Station GO",
+      "agencyName": "GO Transit"
+     },
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T03:45:00Z",
+      "endTime": "2026-12-13T03:50:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Union Station GO",
+       "lat": 43.6452,
+       "lon": -79.3806
+      },
+      "to": {
+       "name": "Union Station - Northbound Platform Towards Finch",
+       "lat": 43.64585,
+       "lon": -79.37968
+      }
+     },
+     {
+      "mode": "SUBWAY",
+      "startTime": "2026-12-13T03:50:00Z",
+      "endTime": "2026-12-13T04:22:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Union Station - Northbound Platform Towards Finch",
+       "lat": 43.64585,
+       "lon": -79.37968
+      },
+      "to": {
+       "name": "Finch Station - Subway Platform",
+       "lat": 43.78085,
+       "lon": -79.41529
+      },
+      "routeShortName": "1",
+      "headsign": "Line 1 (Yonge-University) towards Finch Station",
+      "agencyName": "TTC"
+     },
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T04:22:00Z",
+      "endTime": "2026-12-13T04:23:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Finch Station - Subway Platform",
+       "lat": 43.78085,
+       "lon": -79.41529
+      },
+      "to": {
+       "name": "END",
+       "lat": 43.7806,
+       "lon": -79.4152
+      },
+      "distance": 27
+     }
+    ]
+   }
+  ]
+ },
+ "fromGo": {
+  "direct": [],
+  "itineraries": [
+   {
+    "duration": 0,
+    "startTime": "2026-12-13T04:05:00Z",
+    "endTime": "2026-12-13T04:53:00Z",
+    "transfers": 1,
+    "legs": [
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T04:05:00Z",
+      "endTime": "2026-12-13T04:06:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Exhibition GO",
+       "lat": 43.63555,
+       "lon": -79.41893
+      },
+      "to": {
+       "name": "Exhibition GO",
+       "lat": 43.63555,
+       "lon": -79.41893
+      },
+      "distance": 206
+     },
+     {
+      "mode": "REGIONAL_RAIL",
+      "startTime": "2026-12-13T04:06:00Z",
+      "endTime": "2026-12-13T04:15:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Exhibition GO",
+       "lat": 43.63555,
+       "lon": -79.41893
+      },
+      "to": {
+       "name": "Union Station GO",
+       "lat": 43.6452,
+       "lon": -79.3806
+      },
+      "routeShortName": "LW",
+      "headsign": "Exhibition GO - Union Station GO",
+      "agencyName": "GO Transit"
+     },
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T04:15:00Z",
+      "endTime": "2026-12-13T04:20:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Union Station GO",
+       "lat": 43.6452,
+       "lon": -79.3806
+      },
+      "to": {
+       "name": "Union Station - Northbound Platform Towards Finch",
+       "lat": 43.64585,
+       "lon": -79.37968
+      }
+     },
+     {
+      "mode": "SUBWAY",
+      "startTime": "2026-12-13T04:20:00Z",
+      "endTime": "2026-12-13T04:52:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Union Station - Northbound Platform Towards Finch",
+       "lat": 43.64585,
+       "lon": -79.37968
+      },
+      "to": {
+       "name": "Finch Station - Subway Platform",
+       "lat": 43.78085,
+       "lon": -79.41529
+      },
+      "routeShortName": "1",
+      "headsign": "Line 1 (Yonge-University) towards Finch Station",
+      "agencyName": "TTC"
+     },
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T04:52:00Z",
+      "endTime": "2026-12-13T04:53:00Z",
+      "duration": 0,
+      "realTime": false,
+      "from": {
+       "name": "Finch Station - Subway Platform",
+       "lat": 43.78085,
+       "lon": -79.41529
+      },
+      "to": {
+       "name": "END",
+       "lat": 43.7806,
+       "lon": -79.4152
+      },
+      "distance": 27
+     }
+    ]
+   }
+  ]
+ },
+ "walkUnion": {
+  "direct": [
+   {
+    "duration": 2700,
+    "startTime": "2026-12-13T03:09:00Z",
+    "endTime": "2026-12-13T03:54:00Z",
+    "legs": [
+     {
+      "mode": "WALK",
+      "startTime": "2026-12-13T03:09:00Z",
+      "endTime": "2026-12-13T03:54:00Z",
+      "duration": 2700
+     }
+    ]
+   }
+  ],
+  "itineraries": []
+ },
+ "photon": {
+  "features": [
+   {
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      -79.4152039,
+      43.781517
+     ]
+    },
+    "properties": {
+     "name": "Finch Station",
+     "street": "Finch Bus Terminal",
+     "district": "Willowdale",
+     "city": "Toronto"
+    }
+   },
+   {
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      -79.414841,
+      43.7804683
+     ]
+    },
+    "properties": {
+     "name": "Finch Station",
+     "street": "Finch Avenue East",
+     "district": "Willowdale",
+     "city": "Toronto"
+    }
+   },
+   {
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      -79.4903652,
+      43.76321
+     ]
+    },
+    "properties": {
+     "name": "Finch West Station",
+     "street": "Finch Avenue West",
+     "district": "York Centre",
+     "city": "Toronto"
+    }
+   }
+  ]
+ },
+ "osrm": {
+  "code": "Ok",
+  "routes": [
+   {
+    "duration": 1795.6,
+    "distance": 29383.1
+   }
+  ]
+ }
+}

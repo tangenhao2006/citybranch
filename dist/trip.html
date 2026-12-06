@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1017">
-<meta name="description" content="BMO Field → Union Station after the event: how to go, when to leave, how long it takes.">
+<meta name="description" content="Leaving BMO Field after the event: how to get anywhere in Toronto, when to leave, how long it takes.">
 <title>After-event travel helper · CityBranch</title>
-<link rel="stylesheet" href="./trip.css?v=trip-1">
+<link rel="stylesheet" href="./trip.css?v=trip-2">
 <script defer src="./data-source.js?v=static-1"></script>
-<script defer src="./audience-words.js?v=trip-1"></script>
+<script defer src="./audience-words.js?v=trip-2"></script>
 <script defer src="./future-toronto.js?v=trip-1"></script>
 <script defer src="./trip-route.js?v=trip-1"></script>
-<script defer src="./trip-map-data.js?v=trip-1"></script>
-<script defer src="./trip.js?v=trip-1"></script>
-<script defer src="./trip-ui.js?v=trip-1"></script>
+<script defer src="./trip-map-data.js?v=trip-2"></script>
+<script defer src="./trip.js?v=trip-2"></script>
+<script defer src="./trip-online.js?v=trip-2"></script>
+<script defer src="./trip-ui.js?v=trip-2"></script>
 </head>
 <body>
 <header class="bar">
@@ -36,7 +37,12 @@
       <label class="wide" id="event-field" hidden><span data-word="fieldEvent"></span><select id="trip-event"></select></label>
       <label><span data-word="fieldDate"></span><input id="trip-date" type="date" required></label>
       <label><span data-word="fieldEnd"></span><input id="trip-end" type="time" step="300" required></label>
-      <label><span data-word="fieldTo"></span><select id="trip-to"><option value="union" data-word="placeUnion"></option></select></label>
+      <div class="wide to-field">
+        <label for="trip-to" data-word="fieldTo"></label>
+        <div class="to-row"><input id="trip-to" type="search" autocomplete="off" enterkeyhint="search"><button type="button" id="trip-to-search" data-word="searchGo"></button></div>
+        <button type="button" class="chip" id="trip-to-union" data-word="placeUnion"></button>
+        <ul id="trip-to-results" class="to-results" aria-live="polite"></ul>
+      </div>
       <label><span data-word="fieldCrowd"></span><select id="trip-crowd">
         <option value="full" data-word="crowdFull"></option>
         <option value="half" data-word="crowdHalf"></option>
@@ -59,10 +65,11 @@
     </dl>
     <div class="compare" id="answer-compare"></div>
     <div class="backups" id="answer-backups"></div>
+    <p class="google"><a id="answer-google" target="_blank" rel="noopener" data-word="openGoogle"></a></p>
   </section>
 
   <section id="trip-detail" class="detail" hidden>
-    <h2 data-word="allWays"></h2>
+    <h2 id="all-ways"></h2>
     <div class="tabs" role="tablist" id="trip-tabs"></div>
     <ol class="steps" id="trip-steps"></ol>
   </section>
@@ -77,7 +84,7 @@
   <section class="sources" id="trip-sources" hidden>
     <h2 data-word="sourcesTitle"></h2>
     <ul id="trip-source-list"></ul>
-    <p class="links"><a id="link-go" target="_blank" rel="noopener" data-word="checkGo"></a> · <a id="link-ttc" target="_blank" rel="noopener" data-word="checkTtc"></a> · <a id="link-venue" target="_blank" rel="noopener" data-word="checkVenue"></a></p>
+    <p class="links"><a id="link-go" target="_blank" rel="noopener" data-word="checkGo"></a> · <a id="link-ttc" target="_blank" rel="noopener" data-word="checkTtc"></a> · <a id="link-venue" target="_blank" rel="noopener" data-word="checkVenue"></a> · <a id="link-contact" target="_blank" rel="noopener" data-word="contact"></a></p>
   </section>
 </main>
 </body>

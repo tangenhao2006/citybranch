@@ -221,7 +221,9 @@ const CityTrip=(()=>{
     for(const choice of options)if(choice.closedRoads?.length&&choice.available)
       alerts.push({kind:'roadClosed',mode:choice.id,roads:choice.closedRoads});
     const missed=options.filter(choice=>choice.reason==='missed').map(choice=>choice.id);
-    return {date,end,crowd,drove,people,weather,weatherStatus:weatherSource?.status??'unavailable',
+    const exits=route.cases.map(c=>Math.ceil(c.release/2)).sort((a,b)=>a-b);
+    const [walkFactor,driveFactor]=engine.weatherFactors[weather];
+    return {date,end,crowd,drove,people,weather,exit:[exits[0],exits.at(-1)],walkFactor,driveFactor,weatherStatus:weatherSource?.status??'unavailable',
       rail:{status:rail.status,suspended:Boolean(rail.suspended),estimate:rail.status==='estimated'},
       options,primary,backups,compare,last,alerts,missed};
   }

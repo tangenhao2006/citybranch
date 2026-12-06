@@ -1,20 +1,23 @@
 'use strict';
 
-// The attendee page (trip.html): BMO Field → Union Station. Reads the same Future events data
-// as the planner page (static files first, then the Render API, see data-source.js), runs
-// CityTrip.plan and shows the answer to "how, when, how long" on the first screen.
+// The attendee page (trip.html): from BMO Field to any address. The crowd model (trip.js, on the
+// same Future events data as the planner page) decides how long the lines are; real routes come
+// from Transitous, OSRM and Photon (trip-online.js). Offline, or when those services do not
+// answer, the page falls back to the trip to Union Station on the published GO timetable and
+// typical streetcar service, and says so.
 // The language choice is shared with the planner page (localStorage "citybranch-language").
 (()=>{
-  const W=CityAudienceWords, R=CityTripRoute, T=CityTrip;
+  const W=CityAudienceWords, R=CityTripRoute, T=CityTrip, O=CityTripOnline;
   const $=id=>document.getElementById(id);
   const STORE='citybranch-language';
   const ZONE=R.zone;
-  const LTR=new Set(['go','streetcar509','streetcar511']);
+  const UNION={preset:'union',name:'Union Station',lat:R.places.union.at[1],lon:R.places.union.at[0]};
+  const CONTACT='https://github.com/tangenhao2006/citybranch/issues';
 
   let language=firstLanguage();
   let events=[];
-  let result=null, selected=null, windowInfo=null;
-  let request=0;
+  let view=null, base=null, selected=null, windowInfo=null;
+  let dest=UNION, request=0, searchRequest=0;
   const windows=new Map(); // "date start" → promise of the window (or null)
 
   function firstLanguage(){
@@ -28,6 +31,7 @@
   const iso=value=>language==='ar'?'⁦'+value+'⁩':String(value);
   const say=(key,values={})=>W.say(key,language,Object.fromEntries(Object.entries(values).map(([k,v])=>[k,typeof v==='number'||/\d/.test(String(v))?iso(v):v])));
   const clock=minute=>T.clock(minute);
+  const online=()=>location.protocol!=='file:';
 
   function torontoNow(){
     const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit',
@@ -35,10 +39,20 @@
     return {date:parts.year+'-'+parts.month+'-'+parts.day,minute:Number(parts.hour)*60+Number(parts.minute)};
   }
 
+  const destName=()=>dest.preset==='union'?say('placeUnion'):dest.name;
   const modeName=id=>({go:say('modeTrain'),streetcar509:say('modeStreetcar')+' 509',streetcar511:say('modeStreetcar')+' 511',
     walk:say('modeWalk'),rideshare:say('modeRideshare'),drive:say('modeDrive')})[id];
   const placeKey={go:'placeGo',loop:'placeLoop',meet:'placeMeet',lot:'placeLot',field:'placeField',union:'placeUnion'};
-  const placeName=board=>say(placeKey[board]);
+  const placeName=key=>say(placeKey[key]);
+  // One ride of a real itinerary, named the way riders know it.
+  function rideName(leg){
+    if(/RAIL/.test(leg.mode))return /UP/i.test(leg.agency+leg.route)?'UP Express':'GO '+leg.route;
+    if(leg.mode==='SUBWAY')return say('lineN',{n:leg.route});
+    if(/replacement bus/i.test(leg.headsign))return say('replacementBus',{n:leg.route});
+    if(leg.mode==='TRAM')return leg.route.length<=2?say('lineN',{n:leg.route}):say('streetcarN',{n:leg.route});
+    if(leg.mode==='BUS')return say('busN',{n:leg.route});
+    return leg.route||leg.mode;
+  }
 
   // Page text --------------------------------------------------------------------------
   function localize(){
@@ -47,11 +61,13 @@
     document.title=say('pageTitle')+' · CityBranch';
     $('language').value=language;
     for(const element of document.querySelectorAll('[data-word]'))element.textContent=W.say(element.dataset.word,language,{n:T.WAIT});
-    $('link-go').href=R.links.go;$('link-ttc').href=R.links.ttc;$('link-venue').href=R.links.venue;
+    $('trip-to').placeholder=say('fieldToPlaceholder');
+    $('link-go').href=R.links.go;$('link-ttc').href=R.links.ttc;$('link-venue').href=R.links.venue;$('link-contact').href=CONTACT;
     $('trip-map').setAttribute('aria-label',say('mapTitle'));
+    if(dest.preset==='union')$('trip-to').value=destName();
     fillEvents();
     summarize();
-    if(result)render();
+    if(view)render();
   }
 
   function fillEvents(){
@@ -66,8 +82,38 @@
 
   function summarize(){
     const crowd=$('trip-crowd').selectedOptions[0]?.textContent||'';
-    $('trip-summary').textContent=say('placeField')+' → '+say('placeUnion')+' · '+$('trip-date').value+' · '+
+    $('trip-summary').textContent=say('placeField')+' → '+destName()+' · '+$('trip-date').value+' · '+
       say('fieldEnd')+' '+iso($('trip-end').value)+' · '+crowd;
+  }
+
+  // Destination search ---------------------------------------------------------------------
+  async function searchPlaces(){
+    const text=$('trip-to').value.trim();
+    const list=$('trip-to-results');
+    if(text.length<3){list.replaceChildren();return;}
+    const revision=++searchRequest;
+    list.replaceChildren(el('li',{class:'hint'},say('searching')));
+    let places=[];
+    try{places=await O.search(text,{language});}catch{places=null;}
+    if(revision!==searchRequest)return;
+    if(places===null){list.replaceChildren(el('li',{class:'hint'},say('searchFailed')));return;}
+    if(!places.length){list.replaceChildren(el('li',{class:'hint'},say('noMatches')));return;}
+    list.replaceChildren(...places.map(place=>el('li',{},el('button',{type:'button',onclick:()=>pickPlace(place)},
+      el('b',{},place.name),place.detail?el('small',{},place.detail):null))));
+  }
+  function pickPlace(place){
+    dest=place.preset?UNION:{name:place.name,detail:place.detail,lat:place.lat,lon:place.lon};
+    $('trip-to').value=destName();
+    $('trip-to-results').replaceChildren();
+    remember();
+    update();
+  }
+  // Keep the destination in the address, so the page can be shared or reloaded.
+  function remember(){
+    const params=new URLSearchParams(location.search);
+    if(dest.preset){params.delete('to');params.delete('toName');}
+    else{params.set('to',dest.lat.toFixed(5)+','+dest.lon.toFixed(5));params.set('toName',dest.name);}
+    history.replaceState(null,'','?'+params.toString().replace(/%2C/g,','));
   }
 
   // Data and planning ---------------------------------------------------------------
@@ -88,17 +134,53 @@
     if(!date||end===null)return;
     const revision=++request;
     const start=T.windowStart(end);
-    if(!result)setStatus(say('loading'));
+    setStatus(say('loading'));
     const data=start<=end?await loadWindow(date,start):null;
     if(revision!==request)return;
     windowInfo=data;
-    result=T.plan({date,end,crowd:$('trip-crowd').value,drove:$('trip-drove').checked,window:data});
-    selected=result.primary?.id??result.options[0]?.id??null;
+    base=T.plan({date,end,crowd:$('trip-crowd').value,drove:$('trip-drove').checked,window:data});
+    let routes=null;
+    if(online()){
+      setStatus(say('routeLoading'));
+      try{routes=await O.build({base,dest,date,api:{transit:O.transit,drive:O.drive}});}catch{routes=null;}
+      if(revision!==request)return;
+      if(!routes?.options.length)routes=null;
+    }
+    const wanted=dest;
+    if(!routes)dest=UNION;
+    view=routes?onlineView(routes):modelView();
+    if(!routes&&!wanted.preset){view.fellBack=true;$('trip-to').value=destName();summarize();}
+    else if(!routes&&online())view.unreachable=true;
+    selected=view.primary?.id??view.options[0]?.id??null;
     setStatus('');
     render(true);
   }
 
   function setStatus(text){$('trip-status').textContent=text;$('trip-status').hidden=!text;}
+
+  // Two sources, one shape: every option has a name, a place to get on, times and steps.
+  function modelView(){
+    const option=choice=>({...choice,label:modeName(choice.id),
+      board:{key:choice.board,name:placeName(choice.board),at:R.places[choice.board]?.at},steps:()=>modelSteps(choice)});
+    const options=base.options.map(option);
+    const find=id=>options.find(choice=>choice.id===id);
+    const primary=base.primary&&{...find(base.primary.id),offset:base.primary.offset};
+    return {source:'model',options,primary,backups:base.backups.map(choice=>find(choice.id)),
+      compare:base.compare,alerts:base.alerts};
+  }
+  function onlineView(routes){
+    const option=choice=>{
+      const label=choice.kind==='transit'?choice.legs.filter(leg=>leg.mode!=='WALK').map(rideName).join(' → '):modeName(choice.id);
+      const key=choice.board.place||(choice.kind==='walk'?'field':null);
+      const name=key?placeName(key):choice.board.name;
+      return {...choice,available:true,label,board:{key,name,at:choice.board.at},steps:()=>onlineSteps(choice)};
+    };
+    const options=routes.options.map(option);
+    const primary=routes.primary&&{...option(routes.primary),offset:routes.primary.offset};
+    const alerts=base.alerts.filter(alert=>alert.kind==='noService'||alert.kind==='notice')
+      .map(alert=>({...alert,replacedLabel:primary?.label}));
+    return {source:'online',options,primary,backups:routes.backups.map(option),compare:routes.compare,alerts,noTransit:!routes.transitFound};
+  }
 
   // Rendering ------------------------------------------------------------------------
   const el=(tag,props={},...children)=>{
@@ -114,32 +196,35 @@
   };
   // A range whose two ends are the same minute reads "about" that minute instead.
   const clockRange=([a,b])=>({from:clock(a),to:clock(b)});
-  const atUnion=([a,b])=>a===b?say('atUnionAbout',{time:clock(a)}):say('atUnion',clockRange([a,b]));
+  const atPlace=([a,b])=>a===b?say('atPlaceAbout',{place:destName(),time:clock(a)}):say('atPlace',{place:destName(),...clockRange([a,b])});
   const minutes=([a,b])=>a===b?say('minutesAbout',{n:a}):say('minutesRange',{from:a,to:b});
 
   function render(fresh=false){
     const answer=$('trip-answer');
     renderAlerts();
-    const primary=result.primary;
+    const primary=view.primary;
     answer.hidden=!primary;
     if(primary){
-      $('answer-mode').textContent=modeName(primary.id);
-      $('answer-how').textContent=primary.id==='walk'?say('modeWalk')+' · '+say('placeField')+' → '+say('placeUnion'):
-        say('boardAt',{place:placeName(primary.board)});
+      $('answer-mode').textContent=primary.label;
+      $('answer-how').textContent=primary.kind==='walk'||primary.id==='walk'?say('modeWalk')+' · '+say('placeField')+' → '+destName():
+        say('boardAt',{place:primary.board.name});
       $('answer-when').replaceChildren(el('b',{},say('leaveAt',{time:clock(primary.leave)})),
         ...(primary.offset?[el('small',{},say('waitMinutes',{n:primary.offset}))]:[]));
       $('answer-long').replaceChildren(el('b',{},minutes(primary.arrive.map(minute=>minute-primary.leave))),
-        el('small',{},atUnion(primary.arrive)));
+        el('small',{},atPlace(primary.arrive)));
       renderCompare();
-      $('answer-backups').replaceChildren(...(result.backups.length?[el('p',{class:'backup-title'},say('backup'))]:[]),
-        ...result.backups.map(choice=>el('button',{type:'button',class:'backup',onclick:()=>choose(choice.id,true)},
-          el('b',{},modeName(choice.id)),
-          el('span',{},say('leaveAt',{time:clock(choice.leave)})+' · '+atUnion(choice.arrive)))));
+      $('answer-backups').replaceChildren(...(view.backups.length?[el('p',{class:'backup-title'},say('backup'))]:[]),
+        ...view.backups.map(choice=>el('button',{type:'button',class:'backup',onclick:()=>choose(choice.id,true)},
+          el('b',{},choice.label),
+          el('span',{},say('leaveAt',{time:clock(choice.leave)})+' · '+atPlace(choice.arrive)))));
+      $('answer-google').href=O.googleMapsURL(dest);
+      $('answer-google').hidden=!online();
       if(fresh&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         answer.classList.remove('enter');void answer.offsetWidth;answer.classList.add('enter');
       }
     }
     $('trip-detail').hidden=false;
+    $('all-ways').textContent=say('allWaysTo',{place:destName()});
     renderTabs();
     renderSteps();
     renderMap();
@@ -149,27 +234,31 @@
   function renderAlerts(){
     const list=[];
     const add=(text,level='warn',link)=>list.push(el('p',{class:'alert '+level},text,link?el('a',{href:link,target:'_blank',rel:'noopener'},' ↗'):null));
-    for(const alert of result.alerts){
+    if(view.fellBack)add(say('routeFailedPlace'),'warn');
+    else if(view.unreachable)add(say('routeFailed'),'warn');
+    if(view.noTransit)add(say('noTransitFound'),'warn');
+    const instead=alert=>alert.replacedLabel||(alert.replaced?modeName(alert.replaced):null);
+    for(const alert of view.alerts){
       if(alert.kind==='noService')
-        add(say('noService',{mode:modeName(alert.mode)})+(alert.replaced?' · '+say('insteadUse',{mode:modeName(alert.replaced)}):''),'stop',R.links.go);
+        add(say('noService',{mode:modeName(alert.mode)})+(instead(alert)?' · '+say('insteadUse',{mode:instead(alert)}):''),'stop',R.links.go);
       else if(alert.kind==='notice'){
         const text=alert.notice.text?.[W.languages.indexOf(language)]||alert.notice.text?.[0]||say('serviceChange');
-        add(say('serviceChange')+': '+text+(alert.replaced?' · '+say('insteadUse',{mode:modeName(alert.replaced)}):''),'stop',alert.notice.link||R.links.ttc);
+        add(say('serviceChange')+': '+text+(instead(alert)?' · '+say('insteadUse',{mode:instead(alert)}):''),'stop',alert.notice.link||R.links.ttc);
       }else if(alert.kind==='lastService')
         add(say('lastRisk',{mode:modeName(alert.mode),time:clock(alert.time)})+(alert.estimate?' ('+say('estimate')+')':''),'stop');
       else if(alert.kind==='roadClosed')
         add(modeName(alert.mode)+': '+alert.roads.map(road=>say('roadClosed',{road})).join(' · '));
     }
-    if(!result.primary)add(say('nothingFits'),'stop',R.links.venue);
+    if(!view.primary)add(say('nothingFits'),'stop',R.links.venue);
     $('trip-alerts').replaceChildren(...list);
   }
 
   function renderCompare(){
-    const box=$('answer-compare'), c=result.compare;
+    const box=$('answer-compare'), c=view.compare;
     if(!c){box.replaceChildren();box.hidden=true;return;}
     box.hidden=false;
     const line=c.saved>0?say(c.later>0?'waitResult':'waitSame',{wait:c.wait,saved:c.saved,later:c.later}):
-      say('waitNoGain',{wait:c.wait,later:c.later});
+      say(c.later>0?'waitNoGain':'waitNoChange',{wait:c.wait,later:c.later});
     box.replaceChildren(el('p',{class:'compare-title'},say('compareTitle',{n:c.wait})),
       el('p',{},c.lineNow>0?say('lineNow',{n:c.lineNow}):say('noLine')),
       el('p',{class:'compare-result'},line));
@@ -181,17 +270,20 @@
     if(scroll)$('trip-detail').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
   }
 
+  const offReason=choice=>say(choice.reason==='missed'?'tooLate':choice.reason==='notice'?'serviceChange':'notRunning');
   function renderTabs(){
-    $('trip-tabs').replaceChildren(...result.options.map(choice=>el('button',{type:'button',role:'tab',
+    $('trip-tabs').replaceChildren(...view.options.map(choice=>el('button',{type:'button',role:'tab',
       class:'tab'+(choice.available?'':' off'),'aria-selected':String(choice.id===selected),onclick:()=>choose(choice.id)},
-      el('b',{},modeName(choice.id)),
-      el('span',{},choice.available?atUnion(choice.arrive):
-        say(choice.reason==='missed'?'tooLate':choice.reason==='notice'?'serviceChange':'notRunning')))));
+      el('b',{},choice.label),
+      el('span',{},choice.available?atPlace(choice.arrive):offReason(choice)))));
   }
 
-  function stepsFor(choice){
+  const arriveText=range=>range[0]===range[1]?atPlace(range):say('arrivePlace',{place:destName(),...clockRange(range)});
+
+  // Steps for the typical-service trip to Union Station (offline, or no route service).
+  function modelSteps(choice){
     const steps=[];
-    if(!choice.available)return [[say(choice.reason==='missed'?'tooLate':choice.reason==='notice'?'serviceChange':'notRunning'),'off']];
+    if(!choice.available)return [[offReason(choice),'off']];
     if(choice.id==='walk'){
       steps.push([say('modeWalk')+': '+minutes(choice.arrive.map(minute=>minute-choice.leave)),'walk']);
     }else{
@@ -200,21 +292,52 @@
       steps.push([choice.line[1]===0&&lineKey==='lineRange'?say('noLine'):say(lineKey,{from:choice.line[0],to:choice.line[1]}),'queue']);
       steps.push([say('rideTo',{mode:modeName(choice.id),from:choice.ride[0],to:choice.ride[1]}),'ride',
         choice.id==='streetcar511'?say('changeTo504'):null]);
-      const last=result.last[choice.id];
+      const last=base.last[choice.id];
       if(last!=null)steps.push([say('lastAt',{mode:modeName(choice.id),time:clock(last)})+
-        (choice.id!=='go'||result.rail.estimate?' ('+say('estimate')+')':''),'last']);
+        (choice.id!=='go'||base.rail.estimate?' ('+say('estimate')+')':''),'last']);
     }
-    steps.push([choice.arrive[0]===choice.arrive[1]?atUnion(choice.arrive):say('arriveStep',clockRange(choice.arrive)),'arrive']);
+    steps.push([arriveText(choice.arrive),'arrive']);
+    return steps;
+  }
+
+  // Steps for a real itinerary (Transitous) or a road trip (OSRM).
+  function onlineSteps(choice){
+    const steps=[];
+    if(choice.kind==='walk'){
+      steps.push([say('modeWalk')+': '+minutes(choice.arrive.map(minute=>minute-choice.leave)),'walk',say('exitCrowd',{n:base.exit[1]})]);
+    }else if(choice.kind==='rideshare'||choice.kind==='drive'){
+      const key=choice.board.place;
+      steps.push([say('walkTo',{n:choice.walk,place:placeName(key)}),'walk',key==='meet'?say('meetNote'):null]);
+      steps.push([say(choice.kind==='rideshare'?'carWait':'lotWait',{from:choice.line[0],to:choice.line[1]}),'queue']);
+      steps.push([say('driveTo',{mode:modeName(choice.kind),n:choice.road.minutes,place:destName()}),'ride']);
+    }else{
+      const legs=choice.legs;
+      const firstRide=legs.findIndex(leg=>leg.mode!=='WALK');
+      legs.forEach((leg,index)=>{
+        const length=Math.max(1,leg.end-leg.start);
+        if(leg.mode==='WALK'){
+          if(index===legs.length-1)steps.push([say('walkEnd',{n:length}),'walk']);
+          else if(index<firstRide)steps.push([say('walkTo',{n:length,place:leg.to.name}),'walk',say('exitCrowd',{n:base.exit[1]})]);
+          else if(length>1)steps.push([say('walkTo',{n:length,place:leg.to.name}),'walk']);
+          return;
+        }
+        if(index===firstRide&&choice.line[1]>0)steps.push([say('lineRange',{from:choice.line[0],to:choice.line[1]}),'queue']);
+        steps.push([say('legRide',{time:clock(leg.start),route:rideName(leg),from:leg.from.name,to:leg.to.name})+
+          (leg.realTime?' · '+say('live'):''),'ride']);
+      });
+    }
+    steps.push([arriveText(choice.arrive),'arrive']);
     return steps;
   }
 
   function renderSteps(){
-    const choice=result.options.find(option=>option.id===selected);
+    const choice=view.options.find(option=>option.id===selected);
     if(!choice){$('trip-steps').replaceChildren();return;}
-    const longest={walk:'walk',queue:'queue',ride:'ride'}[choice.longest];
-    $('trip-steps').replaceChildren(...stepsFor(choice).map(([text,kind,note])=>el('li',{class:'step '+kind},
+    // Mark the line to board when it is the long part of the trip.
+    const longest=choice.line?.[1]>=10?'queue':null;
+    $('trip-steps').replaceChildren(...choice.steps().map(([text,kind,note])=>el('li',{class:'step '+kind},
       el('span',{},text),
-      kind===longest&&choice.id!=='walk'?el('em',{},say('longestWait',{step:say({walk:'stepWalk',queue:'stepQueue',ride:'stepRide'}[kind])})):null,
+      kind===longest?el('em',{},say('longestWait',{step:say('stepQueue')})):null,
       note?el('small',{},note):null)));
   }
 
@@ -224,8 +347,22 @@
   const [WEST,SOUTH,EAST,NORTH]=MAP.box;
   const WIDTH=360, HEIGHT=Math.round(WIDTH*((NORTH-SOUTH)*111000)/((EAST-WEST)*80500));
   const project=([lon,lat])=>[(lon-WEST)/(EAST-WEST)*WIDTH,(NORTH-lat)/(NORTH-SOUTH)*HEIGHT];
+  const inside=([lon,lat])=>lon>WEST&&lon<EAST&&lat>SOUTH&&lat<NORTH;
   const pointsOf=path=>path.map(project).map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
-  const LABELS=["Lake Shore Blvd W","Strachan Ave","Princes' Blvd","Manitoba Dr"];
+  const LABELS=["Lake Shore Blvd W","Strachan Ave","Princes' Blvd","Manitoba Dr","King St W"];
+  const km=(a,b)=>Math.round(Math.hypot((a[0]-b[0])*80.5,(a[1]-b[1])*111)*10)/10;
+  const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.0012;
+
+  // The places shown on the map: the stadium, then each different place to get on.
+  function boardPlaces(){
+    const places=[{key:'field',name:placeName('field'),at:R.places.field.at}];
+    for(const choice of view.options.filter(option=>option.available&&option.board?.at)){
+      const {board}=choice;
+      if(!inside(board.at)||places.some(place=>near(place.at,board.at)))continue;
+      places.push({key:board.key,name:board.name,at:board.at});
+    }
+    return places;
+  }
 
   function renderMap(){
     const svg=$('trip-map'), ns='http://www.w3.org/2000/svg';
@@ -251,53 +388,65 @@
     // The stadium itself (about 200 m × 150 m).
     const [fx,fy]=project(R.places.field.at);
     nodes.push(make('ellipse',{cx:fx,cy:fy,rx:200/((EAST-WEST)*80500)*WIDTH/2,ry:150/((NORTH-SOUTH)*111000)*HEIGHT/2,class:'map-field'}));
-    const choice=result.options.find(option=>option.id===selected);
-    const board=choice&&R.modes[choice.id].board;
-    // The walk there; walking all the way leaves along Princes' Blvd toward Strachan Ave.
-    const walk=board==='field'?R.places.meet.walk:R.places[board]?.walk;
+    const choice=view.options.find(option=>option.id===selected);
+    const board=choice?.board;
+    // The walk there: along the streets for the stadium's own stops, else straight to the stop.
+    // A real itinerary carries the walking path itself (OpenStreetMap footways, from Transitous).
+    const firstWalk=choice?.legs?.[0]?.mode==='WALK'?choice.legs[0].path:null;
+    const walk=firstWalk?.length>1?firstWalk:board?.key==='field'?R.places.meet.walk:
+      R.places[board?.key]?.walk||(board?.at&&inside(board.at)?[R.places.field.at,board.at]:null);
     if(walk)nodes.push(make('polyline',{points:pointsOf(walk),class:'map-walk'}));
-    const [ux,uy]=project([EAST,43.6372]);
-    nodes.push(make('text',{x:ux-6,y:uy-8,class:'map-union','text-anchor':'end'},say('towardUnion')+' →'));
-    const places=placesShown();
-    places.forEach((id,index)=>{
-      if(id==='union')return;
-      const [x,y]=project(R.places[id].at);
-      nodes.push(make('circle',{cx:x,cy:y,r:9,class:'pin'+(id===board?' board':'')}));
-      nodes.push(make('text',{x,y:y+3.5,'text-anchor':'middle',class:'pin-label'+(id===board?' board':'')},String(index+1)));
+    // Which way the destination lies: a label on the map edge in that direction, with an arrow.
+    const [dx,dy]=project([dest.lon,dest.lat]);
+    const angle=Math.atan2(dy-fy,dx-fx);
+    const reach=Math.min(...[Math.cos(angle),Math.sin(angle)].map((d,i)=>{
+      const room=i?(d>0?HEIGHT-fy:fy):(d>0?WIDTH-fx:fx);return Math.abs(d)<1e-6?Infinity:(room-14)/Math.abs(d);}));
+    const ex=fx+Math.cos(angle)*reach, ey=fy+Math.sin(angle)*reach;
+    const arrow='→↘↓↙←↖↑↗'[((Math.round(angle/(Math.PI/4))%8)+8)%8];
+    const anchor=ex>WIDTH*.66?'end':ex<WIDTH*.33?'start':'middle';
+    nodes.push(make('text',{x:ex,y:Math.max(14,Math.min(HEIGHT-6,ey+4)),class:'map-union','text-anchor':anchor,direction:'ltr'},
+      (anchor==='start'?arrow+' ':'')+say('towardPlace',{place:destName(),km:km(R.places.field.at,[dest.lon,dest.lat])})+(anchor==='start'?'':' '+arrow)));
+    const places=boardPlaces();
+    const isBoard=place=>board?.at&&place.key!=='field'&&near(place.at,board.at);
+    places.forEach((place,index)=>{
+      const [x,y]=project(place.at);
+      nodes.push(make('circle',{cx:x,cy:y,r:9,class:'pin'+(isBoard(place)?' board':'')}));
+      nodes.push(make('text',{x,y:y+3.5,'text-anchor':'middle',class:'pin-label'+(isBoard(place)?' board':'')},String(index+1)));
     });
     svg.replaceChildren(...nodes);
-    $('trip-places').replaceChildren(...places.filter(id=>id!=='union').map((id,index)=>{
-      const [lon,lat]=R.places[id].at;
+    $('trip-places').replaceChildren(...places.map((place,index)=>{
+      const [lon,lat]=place.at;
       const url='https://www.google.com/maps/dir/?api=1&travelmode=walking&origin='+R.places.field.at.slice().reverse().join(',')+
         '&destination='+lat+','+lon;
-      return el('li',{class:id===board?'board':''},el('b',{},String(index+1)),el('span',{},placeName(id)),
-        id==='field'?null:el('a',{href:url,target:'_blank',rel:'noopener'},say('openMaps')));
+      return el('li',{class:isBoard(place)?'board':''},el('b',{},String(index+1)),el('span',{},place.name),
+        place.key==='field'?null:el('a',{href:url,target:'_blank',rel:'noopener'},say('openMaps')));
     }));
     $('trip-map-section').hidden=false;
-  }
-
-  function placesShown(){
-    const boards=new Set(result.options.filter(choice=>choice.available).map(choice=>R.modes[choice.id].board));
-    return ['field','go','loop','meet','lot','union'].filter(id=>id==='field'||id==='union'||boards.has(id));
   }
 
   function renderSources(){
     const rail=windowInfo?.rail, lines=[];
     const stamp=windowInfo?.generated||rail?.fetched;
-    if(!windowInfo)lines.push(say(location.protocol==='file:'?'offline':'noData'));
-    const railSource=result.rail.estimate?T.railFor(rail,result.end,result.end+240):rail;
-    const railLine=W.sourceLine('rail',railSource,language);
-    if(railLine)lines.push('GO: '+railLine);
-    const kind={dry:'weatherDry',light:'weatherLight',rain:'weatherRain',flurries:'weatherFlurries',snow:'weatherSnow'}[result.weather];
-    lines.push(say('weatherIs',{kind:say(kind)})+' · '+W.sourceLine('weather',windowInfo?.weather,language));
-    lines.push(W.sourceLine('roads',windowInfo?.roads,language));
-    lines.push(say('streetcarTimes'));
-    lines.push(say('modelNote'));
+    if(view.source==='online'){
+      lines.push([say('sourceTransit'),'https://transitous.org/sources/']);
+      if(view.options.some(choice=>choice.road))lines.push([say('sourceRoads'),'https://project-osrm.org/']);
+      if(!dest.preset)lines.push([say('sourceGeo'),'https://www.openstreetmap.org/copyright']);
+    }else{
+      if(!windowInfo)lines.push([say(online()?'noData':'offline')]);
+      const railSource=base.rail.estimate?T.railFor(rail,base.end,base.end+240):rail;
+      const railLine=W.sourceLine('rail',railSource,language);
+      if(railLine)lines.push(['GO: '+railLine]);
+      lines.push([say('streetcarTimes')]);
+    }
+    const kind={dry:'weatherDry',light:'weatherLight',rain:'weatherRain',flurries:'weatherFlurries',snow:'weatherSnow'}[base.weather];
+    lines.push([say('weatherIs',{kind:say(kind)})+' · '+W.sourceLine('weather',windowInfo?.weather,language)]);
+    lines.push([W.sourceLine('roads',windowInfo?.roads,language)]);
+    lines.push([say('modelNote')]);
     if(stamp){
       const made=new Date(stamp);
-      if(!Number.isNaN(made.getTime()))lines.push(say('updated',{time:new Intl.DateTimeFormat('en-GB',{timeZone:ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(made)}));
+      if(!Number.isNaN(made.getTime()))lines.push([say('updated',{time:new Intl.DateTimeFormat('en-GB',{timeZone:ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(made)})]);
     }
-    $('trip-source-list').replaceChildren(...lines.map(text=>el('li',{},text)));
+    $('trip-source-list').replaceChildren(...lines.map(([text,link])=>el('li',{},link?el('a',{href:link,target:'_blank',rel:'noopener'},text):text)));
     $('trip-sources').hidden=false;
   }
 
@@ -313,6 +462,9 @@
     if(T.parseClock(asked.get('end'))!==null)$('trip-end').value=clock(T.parseClock(asked.get('end')));
     if(R.crowds[asked.get('crowd')])$('trip-crowd').value=asked.get('crowd');
     if(asked.get('car')==='1')$('trip-drove').checked=true;
+    const to=/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(asked.get('to')||'');
+    if(to)dest={name:asked.get('toName')||asked.get('to'),lat:Number(to[1]),lon:Number(to[2])};
+    $('trip-to').value=destName();
   }
 
   async function loadEvents(){
@@ -338,7 +490,12 @@
     if(id==='trip-date')$('trip-event').value='';
     update();
   });
-  $('trip-form').addEventListener('submit',event=>{event.preventDefault();update();});
+  // Search when asked (button or Enter), not on every key: the free search service asks for that.
+  $('trip-to-search').addEventListener('click',searchPlaces);
+  $('trip-to').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchPlaces();}});
+  $('trip-to-union').addEventListener('click',()=>pickPlace({preset:'union'}));
+  $('trip-form').addEventListener('submit',event=>{event.preventDefault();searchPlaces();});
+  if(!online()){$('trip-to').disabled=true;$('trip-to-search').disabled=true;}
 
   defaults();
   localize();
