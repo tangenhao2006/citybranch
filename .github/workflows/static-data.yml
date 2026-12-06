@@ -1,4 +1,5 @@
 name: Publish site and data
+# schedule owner: Tony
 
 # Builds the Future events data as static JSON (scripts/build_static_data.py) and
 # publishes it with the site to GitHub Pages, so visitors never wait for the free
