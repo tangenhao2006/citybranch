@@ -68,5 +68,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: .
+      # Pages sometimes answers "Deployment failed, try again later" when deploys come close
+      # together (a push right after the half-hourly run). Try once more before failing, so a
+      # Pages hiccup does not fail CI, which would also hold back the Render deploy.
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait before retrying the deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 90
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
