@@ -293,3 +293,23 @@ test('the page reads the venue from the address and offers the other stadiums',(
   const html=fs.readFileSync(path.join(__dirname,'../dist/trip.html'),'utf8');
   assert.match(html,/<select id="venue">/);
 });
+
+test('Wembley online: a trip that starts on a bus next to the stadium is left out (roads close after events)',async()=>{
+  const base=plan(LONDON,[...every(3,'east')]);
+  const field=LONDON.places.field.at, park=LONDON.places.park.at;
+  const iso=minute=>O.isoAt(DATE,minute,LONDON.zone);
+  const arena={name:'Wembley Arena',lat:51.5580,lon:-0.2815}, far={name:'Wembley Central',lat:51.5521,lon:-0.2963};
+  const trip=(start,stop,mode,route)=>({startTime:iso(start),endTime:iso(start+40),transfers:0,legs:[
+    {mode:'WALK',startTime:iso(start),endTime:iso(start+5),from:{name:'Wembley Stadium',lat:field[1],lon:field[0]},to:stop},
+    {mode,routeShortName:route,startTime:iso(start+5),endTime:iso(start+40),from:stop,to:{name:'Baker Street',lat:51.5226,lon:-0.1571}}]});
+  const api={
+    transit:async(from,to,date,minute,{zone})=>O.readPlan({itineraries:[trip(minute,arena,'BUS','83'),trip(minute,far,'BUS','18'),
+      trip(minute,{name:'Wembley Park',lat:park[1],lon:park[0]},'SUBWAY','Jubilee')]},date,zone),
+    drive:async()=>null,
+  };
+  const result=await O.build({base,dest:{name:'Baker Street',lat:51.5226,lon:-0.1571},date:DATE,api,route:LONDON});
+  const firsts=result.options.filter(option=>option.kind==='transit').map(option=>option.board.name);
+  assert.deepEqual(firsts.sort(),['Wembley Central','Wembley Park'],'the bus at Wembley Arena is dropped, the one at Wembley Central kept');
+  // Elsewhere nothing changes: Toronto has no such rule.
+  assert.equal(TORONTO.noBusWithin,undefined);
+});

@@ -207,8 +207,15 @@ const CityTripOnline=(()=>{
 
     // Distinct ways to go (by their rides), up to four, from the first answer.
     const patterns=[];
+    // Around some stadiums the roads close to buses after the event (Wembley: Olympic Way and
+    // Engineers Way), so a trip that starts with a bus right next to the stadium is left out.
+    const field_at=route.places.field.at;
+    const busNear=itinerary=>{
+      const ride=firstRide(itinerary);
+      return route.noBusWithin&&ride?.mode==='BUS'&&metres(lonLat(ride.from),field_at)<route.noBusWithin;
+    };
     for(const itinerary of first.itineraries){
-      if(!firstRide(itinerary))continue;
+      if(!firstRide(itinerary)||busNear(itinerary))continue;
       if(patterns.some(other=>signature(other)===signature(itinerary)))continue;
       patterns.push(itinerary);
       if(patterns.length===4)break;

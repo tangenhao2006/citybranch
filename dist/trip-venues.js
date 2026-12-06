@@ -30,8 +30,10 @@ const CityTripVenues=(()=>{
     // (Chiltern) and Wembley Central; few drive (official parking is small and pre-booked).
     // The rest walk, take buses or event coaches. An estimate.
     split:{rail:45,eastbound:90,ttc:30,car:8,ride:5},
-    cases:[{people:.85,release:30,goSeats:900},{people:1,release:15,goSeats:750}],
-    road:{carRelease:25,carOccupancy:2.5,ridePickups:12,rideOccupancy:2,rideWait:10},
+    cases:[{people:.85,release:30,goSeats:1100},{people:1,release:15,goSeats:950}], // a packed Met or Jubilee train
+    road:{carRelease:25,carOccupancy:2.5,ridePickups:20,rideOccupancy:2,rideWait:10},
+    // Event-day road closures around the stadium: no buses from stops this close (metres).
+    noBusWithin:900,
     train:'tube',railDirection:'east', // TfL "outbound" at Wembley Park is towards central London
     railEstimate:{every:3,until:24*60+40},
     places:{
@@ -131,9 +133,11 @@ const CityTripVenues=(()=>{
     // Most fans take the 7 train or drive; a share uses rideshare and taxis. The LIRR stop at
     // Mets–Willets Point runs on game days only and is not modelled (Transitous shows it when it
     // runs). The rest walk or take buses. An estimate.
-    split:{rail:45,eastbound:90,ttc:0,car:35,ride:10},
-    cases:[{people:.85,release:30,goSeats:1100},{people:1,release:15,goSeats:900}],
-    road:{carRelease:80,carOccupancy:2.4,ridePickups:15,rideOccupancy:1.8,rideWait:10},
+    split:{rail:35,eastbound:90,ttc:0,car:40,ride:10},
+    // An 11-car 7 train holds about 1,400 standing; after games the MTA adds extra trains that
+    // are not in the timetable, so the seats per departure are set high (an estimate).
+    cases:[{people:.85,release:30,goSeats:1600},{people:1,release:15,goSeats:1300}],
+    road:{carRelease:80,carOccupancy:2.4,ridePickups:25,rideOccupancy:1.8,rideWait:10},
     train:'subway',railDirection:'west', // Manhattan-bound 7 trains are direction 1 ('west') in the MTA data
     railEstimate:{every:6,until:25*60},
     places:{
@@ -165,6 +169,7 @@ const CityTripVenues=(()=>{
     traffic:{meet:'citi-meet',lot:'citi-lot'},
     map:null,mapLabels:[],
     events:null,
+    roadData:false, // the data window has no New York road closures
     words:{
       placeField:['Citi Field','花旗球场','Citi Field','Citi Field','«Сити-Филд»','ملعب سيتي فيلد'],
       placeUnion:['Grand Central','中央车站','Grand Central','Grand Central','Гранд-Сентрал','غراند سنترال'],

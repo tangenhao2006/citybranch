@@ -48,7 +48,8 @@
   function rideName(leg){
     if(/RAIL/.test(leg.mode)){
       if(R.venue==='toronto')return /UP/i.test(leg.agency+leg.route)?'UP Express':'GO '+leg.route;
-      return leg.route||leg.agency||leg.mode;
+      // Some feeds put the train number where the line name goes (LIRR "6397"): use the operator.
+      return (/^\d{3,}$/.test(leg.route)?leg.agency:leg.route)||leg.agency||leg.mode;
     }
     if(leg.mode==='SUBWAY'||leg.mode==='METRO')return say(/^\w{1,2}$/.test(leg.route)?'lineN':'lineNamed',{n:leg.route});
     if(/replacement bus/i.test(leg.headsign))return say('replacementBus',{n:leg.route});
@@ -248,12 +249,24 @@
     if(view.noTransit)add(say('noTransitFound'),'warn');
     const instead=alert=>alert.notice?.warn?null:alert.replacedLabel||(alert.replaced?modeName(alert.replaced):null);
     const modeLink=id=>R.links[R.modes[id]?.link]||R.links.venue;
+    // One line per closed way (two lines closing the same station say it twice), first
+    // sentence only; delays on a way that is already closed add nothing.
+    const closedModes=new Set(view.alerts.filter(alert=>alert.kind==='notice'&&!alert.notice.warn).flatMap(alert=>alert.notice.modes));
+    const shown=new Set();
+    const firstSentence=text=>{const match=/^.{20,}?[.!?](?=\s|$)/.exec(text);return match?match[0]:text;};
     for(const alert of view.alerts){
+      if(alert.kind==='notice'&&alert.notice.source){
+        const key=alert.notice.modes.join()+(alert.notice.warn?'w':'');
+        if(alert.notice.warn&&alert.notice.modes.every(mode=>closedModes.has(mode)))continue;
+        if(!alert.notice.warn&&shown.has(key))continue;
+        shown.add(key);
+      }
       if(alert.kind==='noService')
         add(say('noService',{mode:modeName(alert.mode)})+(instead(alert)?' · '+say('insteadUse',{mode:instead(alert)}):''),'stop',modeLink(alert.mode));
       else if(alert.kind==='notice'){
         const {notice}=alert;
-        const text=notice.text?.[W.languages.indexOf(language)]||notice.text?.[0]||say('serviceChange');
+        const full=notice.text?.[W.languages.indexOf(language)]||notice.text?.[0]||say('serviceChange');
+        const text=notice.source?firstSentence(full):full;
         // Live notices are the operator's own English text, labelled with who said it.
         const title=notice.source?say('alertFrom',{source:notice.source})+' · '+notice.modes.map(modeName).join(', '):say('serviceChange');
         add(title+': '+text+(instead(alert)?' · '+say('insteadUse',{mode:instead(alert)}):''),notice.warn?'warn':'stop',notice.link||modeLink(notice.modes[0]));
@@ -464,7 +477,7 @@
     else if(R.liveAlerts&&alertInfo?.status==='failed')lines.push([say('alertsUnavailable',{source:R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
     const kind={dry:'weatherDry',light:'weatherLight',rain:'weatherRain',flurries:'weatherFlurries',snow:'weatherSnow'}[base.weather];
     lines.push([say('weatherIs',{kind:say(kind)})+' · '+W.sourceLine('weather',windowInfo?.weather,language)]);
-    lines.push([W.sourceLine('roads',windowInfo?.roads,language)]);
+    if(R.roadData!==false)lines.push([W.sourceLine('roads',windowInfo?.roads,language)]);
     lines.push([say('modelNote')]);
     if(stamp){
       const made=new Date(stamp);
