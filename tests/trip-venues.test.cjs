@@ -313,3 +313,34 @@ test('Wembley online: a trip that starts on a bus next to the stadium is left ou
   // Elsewhere nothing changes: Toronto has no such rule.
   assert.equal(TORONTO.noBusWithin,undefined);
 });
+
+test('Wembley online: when every first answer starts on a nearby bus, the stadium stations are asked instead',async()=>{
+  const base=plan(LONDON,[...every(3,'east')]);
+  const field=LONDON.places.field.at;
+  const iso=minute=>O.isoAt(DATE,minute,LONDON.zone);
+  const near=(a,place)=>Math.abs(a.lat-LONDON.places[place].at[1])<.0003&&Math.abs(a.lon-LONDON.places[place].at[0])<.0003;
+  const stop=place=>({name:{park:'Wembley Park',stadiumStn:'Wembley Stadium',central:'Wembley Central'}[place],lat:LONDON.places[place].at[1],lon:LONDON.places[place].at[0]});
+  const ride=(start,from,mode,route)=>({startTime:iso(start),endTime:iso(start+30),transfers:0,legs:[
+    {mode,routeShortName:route,startTime:iso(start+1),endTime:iso(start+30),from,to:{name:'Waterloo',lat:51.503,lon:-0.113}}]});
+  const asked=[];
+  const api={
+    transit:async(from,to,date,minute,{zone})=>{
+      asked.push(from);
+      if(near(from,'park'))return O.readPlan({itineraries:[ride(minute,stop('park'),'SUBWAY','Jubilee')]},date,zone);
+      if(near(from,'stadiumStn'))return O.readPlan({itineraries:[ride(minute,stop('stadiumStn'),'RAIL','Chiltern Railways')]},date,zone);
+      if(near(from,'central'))return O.readPlan({itineraries:[ride(minute,stop('central'),'SUBWAY','Bakerloo')]},date,zone);
+      // From the stands: only the bus at Wembley Arena.
+      return O.readPlan({itineraries:[{startTime:iso(minute),endTime:iso(minute+60),legs:[
+        {mode:'BUS',routeShortName:'83',startTime:iso(minute+5),endTime:iso(minute+60),from:{name:'Wembley Arena',lat:51.558,lon:-0.2815},to:{name:'Waterloo',lat:51.503,lon:-0.113}}]}]},date,zone);
+    },
+    drive:async()=>null,
+  };
+  const result=await O.build({base,dest:{name:'Waterloo',lat:51.503,lon:-0.113},date:DATE,api,route:LONDON});
+  const transit=result.options.filter(option=>option.kind==='transit');
+  assert.deepEqual(transit.map(option=>option.crowd).sort(),['chiltern','central','tube'].sort());
+  const tube=transit.find(option=>option.crowd==='tube');
+  assert.equal(tube.legs[0].mode,'WALK','the walk from the stands comes first');
+  assert.equal(tube.legs[0].to.name,'Wembley Park');
+  assert.ok(tube.line[1]>0,'and the Wembley Park queue counts');
+  assert.ok(asked.length<=12,'a handful of requests: '+asked.length);
+});
