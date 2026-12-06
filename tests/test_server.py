@@ -41,9 +41,22 @@ class ServerTests(unittest.TestCase):
     # Data windows
 
     def test_status_is_the_health_check(self):
-        status, data, response = self.call("GET", "/api/status")
-        self.assertEqual((status, data), (200, {"ok": True}))
+        self.patch("LAST_SOURCES", {})
+        with mock.patch.dict("os.environ", {"RENDER_GIT_COMMIT": "0123456789abcdef0123"}):
+            status, data, response = self.call("GET", "/api/status")
+        self.assertEqual(status, 200)
+        self.assertEqual((data["ok"], data["commit"], data["sources"]), (True, "0123456789ab", {}))
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
+
+    def test_status_reports_the_last_source_statuses_without_fetching(self):
+        self.patch("LAST_SOURCES", {})
+        self.patch("get_city_window", mock.Mock(return_value={
+            "rail": {"status": "regular"}, "roads": {"status": "ok"}, "weather": {"status": "unavailable"}}))
+        self.call("GET", "/api/future/window?city=london&date=2026-12-08&start=1200")
+        _, data, _ = self.call("GET", "/api/status")
+        london = data["sources"]["london"]
+        self.assertEqual((london["rail"], london["roads"], london["weather"]), ("regular", "ok", "unavailable"))
+        self.assertIn("at", london)
 
     def test_toronto_and_city_windows_route_to_their_adapters(self):
         toronto = self.patch("get_window", mock.Mock(return_value={"rail": {"status": "ok"}}))

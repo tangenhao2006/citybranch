@@ -27,7 +27,8 @@ Browser acceptance: install Python Playwright, install its Chromium browser, the
 
 ## Public hosting with online data
 
-Deploy this repository as a [Render Blueprint](https://render.com/docs/infrastructure-as-code) using `render.yaml`. Open the web service URL to run the app with its data APIs on the same origin. The status endpoint is `/api/status`. Both sites deploy only after CI passes: GitHub Pages is published by the `pages` job in `.github/workflows/ci.yml`, and Render waits for the commit's checks (`autoDeployTrigger: checksPass`). Check **Data used** after running a nearby event date to confirm each source's coverage. For the local equivalent, run `python3 server.py` and open [CityBranch on localhost](http://127.0.0.1:8765/).
+Deploy this repository as a [Render Blueprint](https://render.com/docs/infrastructure-as-code) using `render.yaml`. Open the web service URL to run the app with its data APIs on the same origin. The status endpoint is `/api/status`; it also reports the deployed commit and the last status each venue's rail, road and weather sources returned. Both sites deploy only after CI passes: GitHub Pages is published by the `pages` job in `.github/workflows/ci.yml`, and Render waits for the commit's checks (`autoDeployTrigger: checksPass`). Check **Data used** after running a nearby event date to confirm each source's coverage. For the local equivalent, run `python3 server.py` and open [CityBranch on localhost](http://127.0.0.1:8765/).
+An hourly GitHub Actions job (`.github/workflows/health.yml`, script `scripts/health_check.py`) checks every venue's live data on Render and opens a `health-check` issue, assigned to the repository owner, when a source fails or Render still runs an old commit 45 minutes after a push (for example because CI failed). It comments when the failures change and closes the issue once everything recovers. Run it by hand from the Actions tab.
 
 ## Crowd-flow scenarios
 
