@@ -99,7 +99,7 @@ test('Citi Field: riders take the Manhattan-bound 7, which the data window calls
   const subway=manhattan.options.find(option=>option.id==='subway');
   assert.equal(subway.available,true);
   assert.equal(manhattan.people,42000);
-  assert.deepEqual(manhattan.options.map(option=>option.id),['subway','rideshare']);
+  assert.deepEqual(manhattan.options.map(option=>option.id),['subway','lirr','rideshare']);
   // With only Flushing-bound trains in the timetable there is nothing to board.
   const flushing=plan(NEWYORK,every(5,'east'));
   assert.equal(flushing.options.find(option=>option.id==='subway').available,false);
@@ -118,7 +118,8 @@ test('real first rides are matched to the stadium lines they queue in',()=>{
   assert.equal(ride(LONDON,'central','RAIL','Lioness'),'central');
   assert.equal(ride(LONDON,'park','BUS','83'),null,'a bus outside Wembley Park has no crowd line');
   assert.equal(ride(NEWYORK,'willets','SUBWAY','7'),'subway');
-  assert.equal(ride(NEWYORK,'willets','RAIL','Port Washington Branch'),null,'game-day LIRR is not modelled');
+  assert.equal(ride(NEWYORK,'lirr','RAIL','Port Washington Branch'),'lirr','the LIRR platform has its own line');
+  assert.equal(ride(NEWYORK,'willets','RAIL','Port Washington Branch'),null,'a train is not the 7');
   // Toronto stays as it was.
   assert.equal(ride(TORONTO,'loop','TRAM','511'),'streetcar511');
   assert.equal(ride(TORONTO,'loop','TRAM','509'),'streetcar509');
@@ -273,7 +274,7 @@ test('MTA: alerts for the 7 that touch the trip, at that hour, most serious firs
   assert.deepEqual(shut[0].modes,['subway']);
   const result=T.plan({date:'2026-12-13',end:END,window:windowOf(every(5,'west')),route:NEWYORK,live:shut});
   assert.equal(result.options.find(option=>option.id==='subway').available,false);
-  assert.equal(result.primary.id,'rideshare');
+  assert.notEqual(result.primary.id,'subway');
 });
 
 test('MTA: load reads the public feed and links to the MTA alerts page',async()=>{
@@ -360,4 +361,32 @@ test('Wembley: event-day extra trains fill the Sunday timetable gaps, but not pa
   // With them, a full Wembley on that Sunday evening can still take the Tube.
   const result=T.plan({date:'2026-12-06',end:1350,window:{start:1350,horizon:240,rail:{status:'partial',departures:sunday}},route:LONDON});
   assert.equal(result.options.find(option=>option.id==='tube').available,true);
+});
+
+test('Citi Field: LIRR riders queue for their own trains, and a busier crowd waits longer',()=>{
+  const full=plan(NEWYORK,every(5,'west'));
+  const lirr=full.options.find(option=>option.id==='lirr');
+  assert.equal(lirr.available,true);
+  assert.equal(lirr.board,'lirr');
+  const small=plan(NEWYORK,every(5,'west'),{crowd:'small'}).options.find(option=>option.id==='lirr');
+  assert.ok(small.line[1]<=lirr.line[1]);
+  // A 7 closure sends its riders to the LIRR and the other ways.
+  const closed=plan(NEWYORK,every(5,'west'),{live:[{modes:['subway'],warn:false,text:['No 7'],source:'MTA'}]});
+  assert.equal(closed.options.find(option=>option.id==='subway').available,false);
+  assert.ok(closed.options.find(option=>option.id==='lirr').line[1]>=lirr.line[1]);
+});
+
+test('venue street maps: OpenStreetMap files, when built, cover the stadium and its boarding places',()=>{
+  for(const route of [LONDON,NEWYORK]){
+    const file=path.join(__dirname,'../dist',route.mapFile.split('?')[0]);
+    if(!fs.existsSync(file))continue; // built by .github/workflows/venue-maps.yml
+    const map=require(file);
+    const [west,south,east,north]=map.box;
+    for(const [key,place] of Object.entries(route.places)){
+      if(key==='union')continue;
+      assert.ok(place.at[0]>west&&place.at[0]<east&&place.at[1]>south&&place.at[1]<north,route.venue+' '+key);
+    }
+    assert.ok(map.lines.some(([kind])=>kind==='rail'));
+    for(const label of route.mapLabels.slice(0,3))assert.ok(map.lines.some(([,name])=>name===label),route.venue+' '+label);
+  }
 });

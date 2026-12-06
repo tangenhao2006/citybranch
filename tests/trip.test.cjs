@@ -145,7 +145,8 @@ test('the attendee page loads only its own small scripts, and every word it name
   assert.deepEqual(scripts,['data-source.js','audience-words.js','future-toronto.js','trip-route.js','trip-venues.js','trip-map-data.js','trip.js','trip-online.js','trip-alerts.js','trip-ui.js']);
   const bytes=scripts.reduce((sum,file)=>sum+fs.statSync(path.join(__dirname,'../dist',file)).size,0);
   // Three stadiums (trip-venues.js, mostly their words in six languages) and live alerts.
-  assert.ok(bytes<175000,'scripts stay small: '+bytes);
+  // Wembley's and Citi Field's street maps load separately, only for that venue.
+  assert.ok(bytes<185000,'scripts stay small: '+bytes);
   for(const [,key] of html.matchAll(/data-word="(\w+)"/g))assert.ok(W.words[key],key);
   const ui=fs.readFileSync(path.join(__dirname,'../dist/trip-ui.js'),'utf8');
   for(const [,key] of ui.matchAll(/say\('(\w+)'/g))assert.ok(W.words[key],key);

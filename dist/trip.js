@@ -92,7 +92,7 @@ const CityTrip=(()=>{
     let queue=0;
     for(const [minute,arrived] of ready.entries()){
       queue+=arrived;
-      const runs=minute%mode.every===0&&end+minute<=mode.last;
+      const runs=minute%mode.every===0&&(mode.last==null||end+minute<=mode.last); // no last: runs all night (LIRR)
       capacity.push(runs?mode.seats:0);
       const boarded=runs?Math.min(queue,mode.seats):0;
       queue-=boarded;

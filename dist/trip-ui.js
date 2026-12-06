@@ -372,14 +372,28 @@
   // centrelines; elsewhere no street data yet, just a box around the boarding places): where each
   // way of travelling boards and the walk there. No map tiles, so it works offline.
   const LON_M=111320*Math.cos(R.places.field.at[1]*Math.PI/180); // metres per degree of longitude
-  const MAP=R.map&&globalThis[R.map]?globalThis[R.map]:(()=>{
+  // Toronto's streets are on the page (trip-map-data.js); Wembley's and Citi Field's come from
+  // OpenStreetMap (trip-map-<venue>.js, scripts/build_venue_maps.py) and load only for that
+  // venue. Until then, or offline, the map is a plain box around the boarding places.
+  const plainBox=()=>{
     const points=Object.entries(R.places).filter(([key])=>key!=='union').map(([,place])=>place.at);
     const lons=points.map(p=>p[0]), lats=points.map(p=>p[1]);
     const padLon=250/LON_M, padLat=250/111000;
     return {box:[Math.min(...lons)-padLon,Math.min(...lats)-padLat,Math.max(...lons)+padLon,Math.max(...lats)+padLat],lines:[]};
-  })();
-  const [WEST,SOUTH,EAST,NORTH]=MAP.box;
-  const WIDTH=360, HEIGHT=Math.round(WIDTH*((NORTH-SOUTH)*111000)/((EAST-WEST)*LON_M));
+  };
+  let MAP,WEST,SOUTH,EAST,NORTH,WIDTH=360,HEIGHT;
+  function useMap(data){
+    MAP=data;
+    [WEST,SOUTH,EAST,NORTH]=MAP.box;
+    HEIGHT=Math.round(WIDTH*((NORTH-SOUTH)*111000)/((EAST-WEST)*LON_M));
+  }
+  useMap(R.map&&globalThis[R.map]?globalThis[R.map]:globalThis.CityTripMaps?.[R.venue]||plainBox());
+  if(R.mapFile&&!globalThis.CityTripMaps?.[R.venue]&&online()){
+    const script=document.createElement('script');
+    script.src='./'+R.mapFile;
+    script.onload=()=>{if(globalThis.CityTripMaps?.[R.venue]){useMap(CityTripMaps[R.venue]);if(view)renderMap();}};
+    document.head.append(script);
+  }
   const project=([lon,lat])=>[(lon-WEST)/(EAST-WEST)*WIDTH,(NORTH-lat)/(NORTH-SOUTH)*HEIGHT];
   const inside=([lon,lat])=>lon>WEST&&lon<EAST&&lat>SOUTH&&lat<NORTH;
   const pointsOf=path=>path.map(project).map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
@@ -406,7 +420,8 @@
     const nodes=[make('rect',{x:0,y:0,width:WIDTH,height:HEIGHT,rx:10,class:'map-bg'})];
     const longest={};
     for(const [kind,name,path] of MAP.lines){
-      nodes.push(make('polyline',{points:pointsOf(path),class:'map-'+kind}));
+      // Water and buildings are areas; everything else is a line.
+      nodes.push(make(kind==='water'||kind==='venue'?'polygon':'polyline',{points:pointsOf(path),class:'map-'+kind}));
       if(LABELS.includes(name)){
         const span=Math.hypot(...[0,1].map(i=>project(path.at(-1))[i]-project(path[0])[i]));
         if(!longest[name]||span>longest[name].span)longest[name]={span,path};
