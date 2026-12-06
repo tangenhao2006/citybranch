@@ -4,11 +4,12 @@ The API key stays on the server (environment variable GOOGLE_ROUTES_KEY); the pa
 it. Requests are kept inside Google's free monthly allowance for "Compute Routes Pro"
 (5,000 calls, Dec 2026) by several limits, any of which turns the answer into
 {"status": "off"} so the page falls back to OSRM:
-  - only from the stadium's own pickup places (meeting point, car park) to a point in the
-    Toronto area, so the endpoint is not a general routing proxy;
+  - only from a stadium's own pickup places (meeting point, car park) to a point in that
+    stadium's city (Toronto, London, New York), so the endpoint is not a general routing proxy;
   - answers cached for 15 minutes per place, destination (about 100 m) and quarter hour;
   - at most GOOGLE_ROUTES_DAILY calls a day (default 150) and GOOGLE_ROUTES_MONTHLY a month
-    (default 4,500), counted in a small file so a restart does not reset them;
+    (default 4,500) for all cities together, counted in a small file so a restart does not
+    reset them;
   - at most PER_CLIENT calls an hour from one address.
 The hard limit is the quota set in Google Cloud; these counters are a second line.
 Only duration and distance are asked for (field mask), which keeps calls on the Pro SKU.
@@ -25,9 +26,19 @@ from urllib.request import Request, urlopen
 
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 FIELDS = "routes.duration,routes.distanceMeters"
-# The places a rider gets into a car at BMO Field (dist/trip-route.js places.meet / places.lot).
-PLACES = {"meet": (43.6350, -79.40915), "lot": (43.6312, -79.4180)}
-AREA = (43.40, -79.95, 44.10, -78.90)  # south, west, north, east: Greater Toronto
+# The cities a destination may be in: south, west, north, east.
+AREAS = {
+    "toronto": (43.40, -79.95, 44.10, -78.90),   # Greater Toronto
+    "london": (51.25, -0.56, 51.72, 0.32),        # Greater London
+    "newyork": (40.45, -74.30, 41.00, -73.65),    # New York City and the near New Jersey side
+}
+# The places a rider gets into a car, per stadium (dist/trip-route.js and dist/trip-venues.js
+# places.meet / places.lot, sent as traffic.meet / traffic.lot): latitude, longitude, city.
+PLACES = {
+    "meet": (43.6350, -79.40915, "toronto"), "lot": (43.6312, -79.4180, "toronto"),  # BMO Field
+    "wembley-meet": (51.5582, -0.2812, "london"), "wembley-lot": (51.5590, -0.2768, "london"),
+    "citi-meet": (40.7602, -73.8441, "newyork"), "citi-lot": (40.7584, -73.8492, "newyork"),
+}
 CACHE_SECONDS = 15 * 60
 PER_CLIENT = 20
 COUNTS = Path(os.environ.get("GOOGLE_ROUTES_COUNTS", Path(__file__).resolve().parent / ".routes-usage.json"))
@@ -99,7 +110,7 @@ def drive_time(place, lat, lon, depart=None, client="", opener=urlopen, now=None
     if place not in PLACES:
         raise ValueError("place")
     lat, lon = float(lat), float(lon)
-    south, west, north, east = AREA
+    south, west, north, east = AREAS[PLACES[place][2]]
     if not (south <= lat <= north and west <= lon <= east):
         raise ValueError("destination")
     now = now or datetime.now(timezone.utc)
@@ -124,7 +135,7 @@ def drive_time(place, lat, lon, depart=None, client="", opener=urlopen, now=None
     stop = _take_call(client, now_ts, now)
     if stop:
         return {"status": "off", "reason": stop}
-    origin = PLACES[place]
+    origin = PLACES[place][:2]
     body = {
         "origin": {"location": {"latLng": {"latitude": origin[0], "longitude": origin[1]}}},
         "destination": {"location": {"latLng": {"latitude": lat, "longitude": lon}}},

@@ -1,7 +1,7 @@
 'use strict';
 
-// The attendee page's planner: for one rider leaving BMO Field, when to leave, which way to
-// travel to Union Station and how long it takes. It runs the same crowd model as Future events
+// The attendee page's planner: for one rider leaving a stadium (BMO Field, Wembley, Citi Field),
+// when to leave, which way to travel to the preset destination and how long it takes. It runs the same crowd model as Future events
 // (future-toronto.js) for the whole crowd, then follows one rider through it: the walk to where
 // they get on, their place in the line, the ride. Two crowd cases (people leave the stands over
 // 30 or 15 minutes) give every arrival a range instead of a single minute.
@@ -27,20 +27,26 @@ const CityTrip=(()=>{
   const windowStart=minute=>Math.min(23*60+45,Math.max(6*60,Math.floor(minute/15)*15));
   const roadKey=name=>String(name||'').toLowerCase().replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
 
-  // GO trains: the published timetable, or (when it is missing) the usual weekend pattern,
-  // marked as an estimate. A day with no trains at all is a closure, not a missing timetable.
+  // The timetabled trains (GO, the Tube at Wembley Park, the 7 at Citi Field): the published
+  // timetable, or (when it is missing) the usual pattern, marked as an estimate. A day with no
+  // trains at all is a closure, not a missing timetable. The riders' direction is called 'east'
+  // here, whichever way it is in the data window (Manhattan-bound 7 trains are 'west' there).
   function railFor(source,start,end,route=ROUTE){
+    if(route.railDirection==='west'&&source?.departures)
+      source={...source,departures:source.departures.map(train=>({...train,direction:train.direction==='west'?'east':'west'}))};
     if(source?.suspended)return {...source,departures:[]};
     if(['ok','partial'].includes(source?.status))return source;
     const departures=[];
-    const {every,until}=route.goEstimate;
+    const {every,until}=route.railEstimate;
     for(let minute=Math.ceil(start/every)*every;minute<end&&minute<=until;minute+=every)
       departures.push({minute,direction:'east'},{minute,direction:'west'});
     return {status:'estimated',kind:'estimate',sourceStatus:source?.status??'unavailable',departures};
   }
 
-  function activeNotices(date,route=ROUTE){
-    return (route.notices||[]).filter(notice=>(!notice.from||date>=notice.from)&&(!notice.to||date<=notice.to));
+  // Hand-written notices between their dates, then live ones (trip-alerts.js) for this evening.
+  // A notice with warn:true is shown but leaves its ways open (a delay, a partial closure).
+  function activeNotices(date,route=ROUTE,live=[]){
+    return [...(route.notices||[]),...live].filter(notice=>(!notice.from||date>=notice.from)&&(!notice.to||date<=notice.to));
   }
 
   function closedRoads(mode,roads){
@@ -81,7 +87,7 @@ const CityTrip=(()=>{
   function crowdRuns({crowd,weather,rail,end,horizon,goOpen,route=ROUTE}){
     const split={...route.split};
     if(!goOpen){
-      // GO riders take the streetcar or walk instead.
+      // Train riders take the other lines or walk instead.
       split.ttc+=Math.round(split.rail*.7);
       split.rail=0;
     }
@@ -119,7 +125,7 @@ const CityTrip=(()=>{
       for(const train of rail.departures||[])
         if(train.direction==='east'&&train.minute-end>=0&&train.minute-end<n)trains[train.minute-end]++;
       ready=frames.map(f=>f.readyEast);served=frames.map(f=>f.boardedEast);capacity=trains.map(count=>count*seats);
-    }else if(mode.kind==='streetcar'){
+    }else if(mode.kind==='streetcar'||mode.kind==='rail'){
       ({ready,served,capacity}=streetcarQueue(frames,mode,end));
     }else if(mode.kind==='drive'){
       const room=run.base.carRelease*run.base.carOccupancy;
@@ -168,7 +174,7 @@ const CityTrip=(()=>{
 
   // plan({date, end, crowd, window}) → everything the first screen shows.
   // window is the Future events window for Toronto (static file or API), or null offline.
-  function plan({date,end,crowd='full',window,drove=false,route=ROUTE}){
+  function plan({date,end,crowd='full',window,drove=false,route=ROUTE,live=[]}){
     const people=route.crowds[crowd]??route.crowds.full;
     const start=window?.start??windowStart(end);
     const windowEnd=start+(window?.horizon??240);
@@ -176,11 +182,12 @@ const CityTrip=(()=>{
     const weatherSource=window?.weather;
     const weather=['ok','partial'].includes(weatherSource?.status)&&engine.weatherFactors[weatherSource.kind]?weatherSource.kind:'dry';
     const rail=railFor(window?.rail,end,end+horizon,route);
-    const notices=activeNotices(date,route);
+    const notices=activeNotices(date,route,live);
+    const train=route.train;
     const off=new Map();
-    if(rail.suspended)off.set('go',{reason:'noService'});
-    for(const notice of notices)for(const id of notice.modes)if(!off.has(id))off.set(id,{reason:'notice',notice});
-    const goOpen=!off.has('go');
+    if(rail.suspended)off.set(train,{reason:'noService'});
+    for(const notice of notices)if(!notice.warn)for(const id of notice.modes)if(!off.has(id))off.set(id,{reason:'notice',notice});
+    const goOpen=!off.has(train);
     const runs=crowdRuns({crowd:people,weather,rail,end,horizon,goOpen,route});
     const closed=Object.fromEntries(Object.entries(route.modes).map(([id,mode])=>[id,closedRoads(mode,window?.roads)]));
     const ctx={end,weather,rail,runs,closed,route};
@@ -210,13 +217,14 @@ const CityTrip=(()=>{
     // one only when it leaves well before the window ends.
     const eastTimes=(rail.departures||[]).filter(train=>train.direction==='east'&&train.minute>=end).map(train=>train.minute);
     const lastGo=eastTimes.length&&Math.max(...eastTimes)<windowEnd-30?Math.max(...eastTimes):null;
-    const last={go:lastGo,streetcar509:route.modes.streetcar509.last,streetcar511:route.modes.streetcar511.last};
+    const last={[train]:lastGo};
+    for(const [id,mode] of Object.entries(route.modes))if(mode.last!=null)last[id]=mode.last;
     const alerts=[];
-    if(off.get('go')?.reason==='noService')alerts.push({kind:'noService',mode:'go',replaced:primary?.id});
-    for(const notice of notices)alerts.push({kind:'notice',notice,replaced:primary?.id});
+    if(off.get(train)?.reason==='noService')alerts.push({kind:'noService',mode:train,replaced:primary?.id});
+    for(const notice of notices)alerts.push({kind:'notice',notice,replaced:notice.warn?null:primary?.id});
     for(const choice of [primary,...backups].filter(Boolean)){
       const lastService=last[choice.id];
-      if(lastService!=null&&choice.boardTime[1]>=lastService-10)alerts.push({kind:'lastService',mode:choice.id,time:lastService,estimate:choice.id!=='go'||rail.status==='estimated'});
+      if(lastService!=null&&choice.boardTime[1]>=lastService-10)alerts.push({kind:'lastService',mode:choice.id,time:lastService,estimate:choice.id!==train||rail.status==='estimated'});
     }
     for(const choice of options)if(choice.closedRoads?.length&&choice.available)
       alerts.push({kind:'roadClosed',mode:choice.id,roads:choice.closedRoads});
@@ -224,7 +232,7 @@ const CityTrip=(()=>{
     const exits=route.cases.map(c=>Math.ceil(c.release/2)).sort((a,b)=>a-b);
     const [walkFactor,driveFactor]=engine.weatherFactors[weather];
     return {date,end,crowd,drove,people,weather,exit:[exits[0],exits.at(-1)],walkFactor,driveFactor,weatherStatus:weatherSource?.status??'unavailable',
-      rail:{status:rail.status,suspended:Boolean(rail.suspended),estimate:rail.status==='estimated'},
+      rail:{status:rail.status,suspended:Boolean(rail.suspended),estimate:rail.status==='estimated'},route:route.venue,
       options,primary,backups,compare,last,alerts,missed};
   }
 

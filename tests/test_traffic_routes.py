@@ -97,6 +97,27 @@ class TrafficTests(unittest.TestCase):
             self.ask(depart="2027-03-01T00:00:00Z")
         self.assertEqual(self.requests, [])
 
+    def test_london_and_new_york_pickups_reach_their_own_city_only(self):
+        self.assertEqual(self.ask(place="wembley-meet", lat=51.5226, lon=-0.1571)["status"], "ok")  # Baker Street
+        self.assertEqual(self.ask(place="citi-lot", lat=40.7527, lon=-73.9772)["status"], "ok")  # Grand Central
+        origin = json.loads(self.requests[1].data)["origin"]["location"]["latLng"]
+        self.assertEqual((origin["latitude"], origin["longitude"]), T.PLACES["citi-lot"][:2])
+        with self.assertRaises(ValueError):
+            self.ask(place="wembley-lot", lat=40.7527, lon=-73.9772)  # a London pickup to New York
+        with self.assertRaises(ValueError):
+            self.ask(place="citi-meet", lat=43.7804, lon=-79.4153)  # a New York pickup to Toronto
+        self.assertEqual(len(self.requests), 2)
+
+    def test_all_cities_share_one_daily_limit(self):
+        self.ask()
+        self.ask(place="wembley-meet", lat=51.5226, lon=-0.1571)
+        self.ask(place="citi-meet", lat=40.7527, lon=-73.9772)
+        self.assertEqual(T.usage(NOW)["today"], 3)
+        self.assertEqual(self.ask(place="citi-meet", lat=40.70, lon=-73.95), {"status": "off", "reason": "daily"})
+        self.assertEqual(T.limits(), (3, 100))
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(T.limits(), (150, 4500), "the totals stay what they were for Toronto alone")
+
     def test_past_departure_becomes_now(self):
         self.ask(depart="2026-12-01T00:00:00Z")
         self.assertEqual(json.loads(self.requests[0].data)["departureTime"], "2026-12-12T20:01:00Z")

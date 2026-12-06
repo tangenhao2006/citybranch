@@ -1,13 +1,15 @@
 'use strict';
 
-// The attendee page (trip.html): from BMO Field to any address. The crowd model (trip.js, on the
-// same Future events data as the planner page) decides how long the lines are; real routes come
-// from Transitous, OSRM and Photon (trip-online.js). Offline, or when those services do not
-// answer, the page falls back to the trip to Union Station on the published GO timetable and
-// typical streetcar service, and says so.
+// The attendee page (trip.html): from a stadium (BMO Field, Wembley or Citi Field: ?venue=) to
+// any address. The crowd model (trip.js, on the same Future events data as the planner page)
+// decides how long the lines are; real routes come from Transitous, OSRM and Photon
+// (trip-online.js); live service alerts from TfL and the MTA (trip-alerts.js). Offline, or when
+// those services do not answer, the page falls back to the trip to the venue's preset
+// destination on the published timetable and typical service, and says so.
 // The language choice is shared with the planner page (localStorage "citybranch-language").
 (()=>{
-  const W=CityAudienceWords, R=CityTripRoute, T=CityTrip, O=CityTripOnline;
+  const W=CityAudienceWords, T=CityTrip, O=CityTripOnline, A=CityTripAlerts, V=CityTripVenues;
+  const R=V.get(new URLSearchParams(location.search).get('venue'));
   const $=id=>document.getElementById(id);
   const STORE='citybranch-language';
   const ZONE=R.zone;
@@ -16,7 +18,7 @@
 
   let language=firstLanguage();
   let events=[];
-  let view=null, base=null, selected=null, windowInfo=null;
+  let view=null, base=null, selected=null, windowInfo=null, alertInfo=null;
   let dest=UNION, request=0, searchRequest=0;
   const windows=new Map(); // "date start" → promise of the window (or null)
 
@@ -29,25 +31,26 @@
   }
   // Keep times and numbers in their left-to-right order inside Arabic text.
   const iso=value=>language==='ar'?'⁦'+value+'⁩':String(value);
-  const say=(key,values={})=>W.say(key,language,Object.fromEntries(Object.entries(values).map(([k,v])=>[k,typeof v==='number'||/\d/.test(String(v))?iso(v):v])));
+  const say=(key,values={})=>W.say(key,language,Object.fromEntries(Object.entries(values).map(([k,v])=>[k,typeof v==='number'||/\d/.test(String(v))?iso(v):v])),R.words);
   const clock=minute=>T.clock(minute);
   const online=()=>location.protocol!=='file:';
 
-  function torontoNow(){
+  function venueNow(){
     const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit',
       hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(part=>[part.type,part.value]));
     return {date:parts.year+'-'+parts.month+'-'+parts.day,minute:Number(parts.hour)*60+Number(parts.minute)};
   }
 
   const destName=()=>dest.preset==='union'?say('placeUnion'):dest.name;
-  const modeName=id=>({go:say('modeTrain'),streetcar509:say('modeStreetcar')+' 509',streetcar511:say('modeStreetcar')+' 511',
-    walk:say('modeWalk'),rideshare:say('modeRideshare'),drive:say('modeDrive')})[id];
-  const placeKey={go:'placeGo',loop:'placeLoop',meet:'placeMeet',lot:'placeLot',field:'placeField',union:'placeUnion'};
-  const placeName=key=>say(placeKey[key]);
+  const modeName=id=>{const mode=R.modes[id];return mode?say(mode.name)+(mode.suffix||''):id;};
+  const placeName=key=>R.places[key]?.word?say(R.places[key].word):key;
   // One ride of a real itinerary, named the way riders know it.
   function rideName(leg){
-    if(/RAIL/.test(leg.mode))return /UP/i.test(leg.agency+leg.route)?'UP Express':'GO '+leg.route;
-    if(leg.mode==='SUBWAY')return say('lineN',{n:leg.route});
+    if(/RAIL/.test(leg.mode)){
+      if(R.venue==='toronto')return /UP/i.test(leg.agency+leg.route)?'UP Express':'GO '+leg.route;
+      return leg.route||leg.agency||leg.mode;
+    }
+    if(leg.mode==='SUBWAY'||leg.mode==='METRO')return say(/^\w{1,2}$/.test(leg.route)?'lineN':'lineNamed',{n:leg.route});
     if(/replacement bus/i.test(leg.headsign))return say('replacementBus',{n:leg.route});
     if(leg.mode==='TRAM')return leg.route.length<=2?say('lineN',{n:leg.route}):say('streetcarN',{n:leg.route});
     if(leg.mode==='BUS')return say('busN',{n:leg.route});
@@ -60,9 +63,14 @@
     document.documentElement.dir=language==='ar'?'rtl':'ltr';
     document.title=say('pageTitle')+' · CityBranch';
     $('language').value=language;
-    for(const element of document.querySelectorAll('[data-word]'))element.textContent=W.say(element.dataset.word,language,{n:T.WAIT});
+    for(const element of document.querySelectorAll('[data-word]'))element.textContent=W.say(element.dataset.word,language,{n:T.WAIT},R.words);
     $('trip-to').placeholder=say('fieldToPlaceholder');
-    $('link-go').href=R.links.go;$('link-ttc').href=R.links.ttc;$('link-venue').href=R.links.venue;$('link-contact').href=CONTACT;
+    const venue=$('venue');
+    venue.replaceChildren(...V.ids.map(id=>new Option(W.say('placeField',language,{},V.routes[id].words),id)));
+    venue.value=R.venue;
+    const links=Object.entries(R.linkWords).map(([key,word])=>el('a',{href:R.links[key],target:'_blank',rel:'noopener'},say(word)));
+    links.push(el('a',{href:CONTACT,target:'_blank',rel:'noopener'},say('contact')));
+    $('trip-links').replaceChildren(...links.flatMap((link,i)=>i?[' · ',link]:[link]));
     $('trip-map').setAttribute('aria-label',say('mapTitle'));
     if(dest.preset==='union')$('trip-to').value=destName();
     fillEvents();
@@ -72,7 +80,7 @@
 
   function fillEvents(){
     const select=$('trip-event'), chosen=select.value;
-    const today=torontoNow().date;
+    const today=venueNow().date;
     const upcoming=events.filter(event=>event.last>=today);
     select.replaceChildren(new Option(say('customTime'),''),...upcoming.map(event=>
       new Option(event.title+' · '+event.first+(event.last===event.first?'':' – '+event.last),event.first+'|'+event.last)));
@@ -94,7 +102,7 @@
     const revision=++searchRequest;
     list.replaceChildren(el('li',{class:'hint'},say('searching')));
     let places=[];
-    try{places=await O.search(text,{language});}catch{places=null;}
+    try{places=await O.search(text,{language,route:R});}catch{places=null;}
     if(revision!==searchRequest)return;
     if(places===null){list.replaceChildren(el('li',{class:'hint'},say('searchFailed')));return;}
     if(!places.length){list.replaceChildren(el('li',{class:'hint'},say('noMatches')));return;}
@@ -135,14 +143,15 @@
     const revision=++request;
     const start=T.windowStart(end);
     setStatus(say('loading'));
-    const data=start<=end?await loadWindow(date,start):null;
+    const alerts=online()?A.load(R,{date,end,isoAt:(day,minute)=>O.isoAt(day,minute,R.zone)}):Promise.resolve({status:'none',notices:[]});
+    const [data,live]=await Promise.all([start<=end?loadWindow(date,start):null,alerts]);
     if(revision!==request)return;
-    windowInfo=data;
-    base=T.plan({date,end,crowd:$('trip-crowd').value,drove:$('trip-drove').checked,window:data});
+    windowInfo=data;alertInfo=live;
+    base=T.plan({date,end,crowd:$('trip-crowd').value,drove:$('trip-drove').checked,window:data,route:R,live:live.notices});
     let routes=null;
     if(online()){
       setStatus(say('routeLoading'));
-      try{routes=await O.build({base,dest,date,api:{transit:O.transit,drive:(from,to,extra)=>O.driveBest(from,to,{...extra,api:CityDataSource.apiURL('drive',document.baseURI,location)})}});}catch{routes=null;}
+      try{routes=await O.build({base,dest,date,route:R,api:{transit:O.transit,drive:(from,to,extra)=>O.driveBest(from,to,{...extra,api:CityDataSource.apiURL('drive',document.baseURI,location)})}});}catch{routes=null;}
       if(revision!==request)return;
       if(!routes?.options.length)routes=null;
     }
@@ -217,7 +226,7 @@
         ...view.backups.map(choice=>el('button',{type:'button',class:'backup',onclick:()=>choose(choice.id,true)},
           el('b',{},choice.label),
           el('span',{},say('leaveAt',{time:clock(choice.leave)})+' · '+atPlace(choice.arrive)))));
-      $('answer-google').href=O.googleMapsURL(dest);
+      $('answer-google').href=O.googleMapsURL(dest,R);
       $('answer-google').hidden=!online();
       if(fresh&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         answer.classList.remove('enter');void answer.offsetWidth;answer.classList.add('enter');
@@ -237,13 +246,17 @@
     if(view.fellBack)add(say('routeFailedPlace'),'warn');
     else if(view.unreachable)add(say('routeFailed'),'warn');
     if(view.noTransit)add(say('noTransitFound'),'warn');
-    const instead=alert=>alert.replacedLabel||(alert.replaced?modeName(alert.replaced):null);
+    const instead=alert=>alert.notice?.warn?null:alert.replacedLabel||(alert.replaced?modeName(alert.replaced):null);
+    const modeLink=id=>R.links[R.modes[id]?.link]||R.links.venue;
     for(const alert of view.alerts){
       if(alert.kind==='noService')
-        add(say('noService',{mode:modeName(alert.mode)})+(instead(alert)?' · '+say('insteadUse',{mode:instead(alert)}):''),'stop',R.links.go);
+        add(say('noService',{mode:modeName(alert.mode)})+(instead(alert)?' · '+say('insteadUse',{mode:instead(alert)}):''),'stop',modeLink(alert.mode));
       else if(alert.kind==='notice'){
-        const text=alert.notice.text?.[W.languages.indexOf(language)]||alert.notice.text?.[0]||say('serviceChange');
-        add(say('serviceChange')+': '+text+(instead(alert)?' · '+say('insteadUse',{mode:instead(alert)}):''),'stop',alert.notice.link||R.links.ttc);
+        const {notice}=alert;
+        const text=notice.text?.[W.languages.indexOf(language)]||notice.text?.[0]||say('serviceChange');
+        // Live notices are the operator's own English text, labelled with who said it.
+        const title=notice.source?say('alertFrom',{source:notice.source})+' · '+notice.modes.map(modeName).join(', '):say('serviceChange');
+        add(title+': '+text+(instead(alert)?' · '+say('insteadUse',{mode:instead(alert)}):''),notice.warn?'warn':'stop',notice.link||modeLink(notice.modes[0]));
       }else if(alert.kind==='lastService')
         add(say('lastRisk',{mode:modeName(alert.mode),time:clock(alert.time)})+(alert.estimate?' ('+say('estimate')+')':''),'stop');
       else if(alert.kind==='roadClosed')
@@ -290,11 +303,12 @@
       steps.push([say('walkTo',{n:choice.walk,place:placeName(choice.board)}),'walk',choice.board==='meet'?say('meetNote'):null]);
       const lineKey=choice.id==='rideshare'?'carWait':choice.id==='drive'?'lotWait':'lineRange';
       steps.push([choice.line[1]===0&&lineKey==='lineRange'?say('noLine'):say(lineKey,{from:choice.line[0],to:choice.line[1]}),'queue']);
+      const note=R.modes[choice.id]?.note;
       steps.push([say('rideTo',{mode:modeName(choice.id),from:choice.ride[0],to:choice.ride[1]}),'ride',
-        choice.id==='streetcar511'?say('changeTo504'):null]);
+        note?say(note):null]);
       const last=base.last[choice.id];
       if(last!=null)steps.push([say('lastAt',{mode:modeName(choice.id),time:clock(last)})+
-        (choice.id!=='go'||base.rail.estimate?' ('+say('estimate')+')':''),'last']);
+        (choice.id!==R.train||base.rail.estimate?' ('+say('estimate')+')':''),'last']);
     }
     steps.push([arriveText(choice.arrive),'arrive']);
     return steps;
@@ -341,17 +355,24 @@
       note?el('small',{},note):null)));
   }
 
-  // The streets around the stadium (trip-map-data.js, cut from the City of Toronto centrelines):
-  // where each way of travelling boards and the walk there. No map tiles, so it works offline.
-  const MAP=CityTripMapData;
+  // The streets around the stadium (Toronto: trip-map-data.js, cut from the City of Toronto
+  // centrelines; elsewhere no street data yet, just a box around the boarding places): where each
+  // way of travelling boards and the walk there. No map tiles, so it works offline.
+  const LON_M=111320*Math.cos(R.places.field.at[1]*Math.PI/180); // metres per degree of longitude
+  const MAP=R.map&&globalThis[R.map]?globalThis[R.map]:(()=>{
+    const points=Object.entries(R.places).filter(([key])=>key!=='union').map(([,place])=>place.at);
+    const lons=points.map(p=>p[0]), lats=points.map(p=>p[1]);
+    const padLon=250/LON_M, padLat=250/111000;
+    return {box:[Math.min(...lons)-padLon,Math.min(...lats)-padLat,Math.max(...lons)+padLon,Math.max(...lats)+padLat],lines:[]};
+  })();
   const [WEST,SOUTH,EAST,NORTH]=MAP.box;
-  const WIDTH=360, HEIGHT=Math.round(WIDTH*((NORTH-SOUTH)*111000)/((EAST-WEST)*80500));
+  const WIDTH=360, HEIGHT=Math.round(WIDTH*((NORTH-SOUTH)*111000)/((EAST-WEST)*LON_M));
   const project=([lon,lat])=>[(lon-WEST)/(EAST-WEST)*WIDTH,(NORTH-lat)/(NORTH-SOUTH)*HEIGHT];
   const inside=([lon,lat])=>lon>WEST&&lon<EAST&&lat>SOUTH&&lat<NORTH;
   const pointsOf=path=>path.map(project).map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
-  const LABELS=["Lake Shore Blvd W","Strachan Ave","Princes' Blvd","Manitoba Dr","King St W"];
-  const km=(a,b)=>Math.round(Math.hypot((a[0]-b[0])*80.5,(a[1]-b[1])*111)*10)/10;
-  const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.0012;
+  const LABELS=R.mapLabels||[];
+  const km=(a,b)=>Math.round(Math.hypot((a[0]-b[0])*LON_M/1000,(a[1]-b[1])*111)*10)/10;
+  const near=(a,b)=>Math.hypot((a[0]-b[0])*LON_M,(a[1]-b[1])*111000)<100;
 
   // The places shown on the map: the stadium, then each different place to get on.
   function boardPlaces(){
@@ -387,7 +408,7 @@
     }
     // The stadium itself (about 200 m × 150 m).
     const [fx,fy]=project(R.places.field.at);
-    nodes.push(make('ellipse',{cx:fx,cy:fy,rx:200/((EAST-WEST)*80500)*WIDTH/2,ry:150/((NORTH-SOUTH)*111000)*HEIGHT/2,class:'map-field'}));
+    nodes.push(make('ellipse',{cx:fx,cy:fy,rx:200/((EAST-WEST)*LON_M)*WIDTH/2,ry:150/((NORTH-SOUTH)*111000)*HEIGHT/2,class:'map-field'}));
     const choice=view.options.find(option=>option.id===selected);
     const board=choice?.board;
     // The walk there: along the streets for the stadium's own stops, else straight to the stop.
@@ -434,11 +455,13 @@
       if(!dest.preset)lines.push([say('sourceGeo'),'https://www.openstreetmap.org/copyright']);
     }else{
       if(!windowInfo)lines.push([say(online()?'noData':'offline')]);
-      const railSource=base.rail.estimate?T.railFor(rail,base.end,base.end+240):rail;
+      const railSource=base.rail.estimate?T.railFor(rail,base.end,base.end+240,R):rail;
       const railLine=W.sourceLine('rail',railSource,language);
-      if(railLine)lines.push(['GO: '+railLine]);
-      lines.push([say('streetcarTimes')]);
+      if(railLine)lines.push([modeName(R.train)+': '+railLine]);
+      if(Object.values(R.modes).some(mode=>mode.kind==='streetcar'||mode.kind==='rail'))lines.push([say('streetcarTimes')]);
     }
+    if(R.liveAlerts&&alertInfo?.status==='ok')lines.push([say('alertsChecked',{source:R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
+    else if(R.liveAlerts&&alertInfo?.status==='failed')lines.push([say('alertsUnavailable',{source:R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
     const kind={dry:'weatherDry',light:'weatherLight',rain:'weatherRain',flurries:'weatherFlurries',snow:'weatherSnow'}[base.weather];
     lines.push([say('weatherIs',{kind:say(kind)})+' · '+W.sourceLine('weather',windowInfo?.weather,language)]);
     lines.push([W.sourceLine('roads',windowInfo?.roads,language)]);
@@ -453,7 +476,7 @@
 
   // Start-up -------------------------------------------------------------------------
   function defaults(){
-    const now=torontoNow();
+    const now=venueNow();
     $('trip-date').value=now.date;
     // At the venue in the evening, the end time is probably soon; otherwise a typical 22:00.
     const minute=now.minute>=17*60&&now.minute<23*60+45?Math.ceil(now.minute/5)*5:22*60;
@@ -469,12 +492,18 @@
   }
 
   async function loadEvents(){
-    const data=await CityDataSource.load({file:CityDataSource.eventsPath,api:'toronto/events',timeout:20000}).catch(()=>null);
+    if(!R.events)return;
+    const data=await CityDataSource.load({file:CityDataSource.eventsPath,api:R.events,timeout:20000}).catch(()=>null);
     if(data?.status!=='ok')return;
     events=data.items||[];
     fillEvents();
   }
 
+  // Another stadium: the page starts again for it, keeping the language.
+  $('venue').addEventListener('change',event=>{
+    const params=new URLSearchParams({venue:event.target.value,lang:language});
+    location.assign('?'+params);
+  });
   $('language').addEventListener('change',event=>{
     language=event.target.value;
     try{localStorage.setItem(STORE,language);}catch{}
@@ -483,7 +512,7 @@
   $('trip-event').addEventListener('change',event=>{
     const [first,last]=event.target.value.split('|');
     if(!first)return;
-    const today=torontoNow().date;
+    const today=venueNow().date;
     $('trip-date').value=first>=today?first:(last>=today?today:first);
     update();
   });

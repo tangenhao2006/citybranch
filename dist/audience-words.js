@@ -72,9 +72,9 @@ const CityAudienceWords=(()=>{
     minutesAbout:['About {n} min','约 {n} 分钟','Environ {n} min','Unos {n} min','Около {n} мин','نحو {n} د'],
     mainPick:['Best way for you','推荐','Le mieux pour vous','Lo mejor para ti','Лучший вариант','الخيار الأفضل لك'],
     compareTitle:['Leave now or wait {n} min?','现在走还是等 {n} 分钟？','Partir maintenant ou attendre {n} min ?','¿Salir ahora o esperar {n} min?','Выйти сейчас или подождать {n} мин?','تغادر الآن أم تنتظر {n} د؟'],
-    waitResult:['Wait {wait} min: {saved} min less in line, at Union {later} min later','多等 {wait} 分钟：少排 {saved} 分钟，晚到 {later} 分钟','Attendre {wait} min : {saved} min de file en moins, à Union {later} min plus tard','Esperar {wait} min: {saved} min menos de cola, llegas a Union {later} min más tarde','Подождать {wait} мин: на {saved} мин меньше в очереди, на Юнион на {later} мин позже','انتظر {wait} د: {saved} د أقل في الطابور، وتصل إلى يونيون بعد {later} د'],
+    waitResult:['Wait {wait} min: {saved} min less in line, arrive {later} min later','多等 {wait} 分钟：少排 {saved} 分钟，晚到 {later} 分钟','Attendre {wait} min : {saved} min de file en moins, arrivée {later} min plus tard','Esperar {wait} min: {saved} min menos de cola, llegas {later} min más tarde','Подождать {wait} мин: на {saved} мин меньше в очереди, прибытие на {later} мин позже','انتظر {wait} د: {saved} د أقل في الطابور، وتصل بعد {later} د'],
     waitSame:['Wait {wait} min: {saved} min less in line, same arrival time','多等 {wait} 分钟：少排 {saved} 分钟，到达时间不变','Attendre {wait} min : {saved} min de file en moins, même heure d’arrivée','Esperar {wait} min: {saved} min menos de cola, misma hora de llegada','Подождать {wait} мин: на {saved} мин меньше в очереди, прибытие то же','انتظر {wait} د: {saved} د أقل في الطابور، ووقت الوصول نفسه'],
-    waitNoGain:['Waiting {wait} min does not shorten the line; you get to Union {later} min later','多等 {wait} 分钟也不会少排队，只会晚到 {later} 分钟','Attendre {wait} min ne raccourcit pas la file ; vous arrivez {later} min plus tard','Esperar {wait} min no acorta la cola; llegas {later} min más tarde','Если подождать {wait} мин, очередь не станет короче, а приедете на {later} мин позже','الانتظار {wait} د لا يقصّر الطابور؛ ستصل بعد {later} د'],
+    waitNoGain:['Waiting {wait} min does not shorten the line; you arrive {later} min later','多等 {wait} 分钟也不会少排队，只会晚到 {later} 分钟','Attendre {wait} min ne raccourcit pas la file ; vous arrivez {later} min plus tard','Esperar {wait} min no acorta la cola; llegas {later} min más tarde','Если подождать {wait} мин, очередь не станет короче, а приедете на {later} мин позже','الانتظار {wait} د لا يقصّر الطابور؛ ستصل بعد {later} د'],
     waitNoChange:['Waiting {wait} min changes nothing: same line, same arrival','多等 {wait} 分钟没有区别：排队和到达时间都一样','Attendre {wait} min ne change rien : même file, même arrivée','Esperar {wait} min no cambia nada: misma cola, misma llegada','Ожидание {wait} мин ничего не меняет: та же очередь, то же время','الانتظار {wait} د لا يغيّر شيئًا: الطابور نفسه ووقت الوصول نفسه'],
     noLine:['No line expected','预计不用排队','Pas de file prévue','Sin cola prevista','Очереди не ожидается','لا يُتوقع طابور'],
     lineRange:['About {from}–{to} min in line','排队约 {from}–{to} 分钟','Environ {from} à {to} min de file','Unos {from}–{to} min de cola','Около {from}–{to} мин в очереди','من {from} إلى {to} د في الطابور'],
@@ -145,16 +145,23 @@ const CityAudienceWords=(()=>{
     placeLoop:['Exhibition Loop streetcar stop','Exhibition Loop 电车站','Arrêt de tramway Exhibition Loop','Parada de tranvía Exhibition Loop','Трамвайная остановка Exhibition Loop','محطة ترام Exhibition Loop'],
     placeMeet:['Princes’ Gates (Strachan Ave)','王子门（Strachan Ave）','Portes des Princes (Strachan Ave)','Puertas de los Príncipes (Strachan Ave)','Ворота Принцев (Strachan Ave)','بوابات الأمراء (Strachan Ave)'],
     placeLot:['Parking Lot 852','852 号停车场','Stationnement 852','Estacionamiento 852','Парковка 852','موقف السيارات 852'],
+    // More stadiums (trip-venues.js): the stadium picker, rail lines named by word, live alerts
+    fieldVenue:['Stadium','场馆','Stade','Estadio','Стадион','الملعب'],
+    lineNamed:['{n} line','{n} 线','Ligne {n}','Línea {n}','Линия {n}','خط {n}'],
+    alertFrom:['Service change ({source})','运营调整（{source}，英文原文）','Changement de service ({source}, en anglais)','Cambio de servicio ({source}, en inglés)','Изменение движения ({source}, на английском)','تغيير في الخدمة ({source}، بالإنجليزية)'],
+    alertsChecked:['Live service alerts: {source}','实时停运通告：{source}','Alertes en direct : {source}','Avisos en vivo: {source}','Оповещения в реальном времени: {source}','تنبيهات الخدمة المباشرة: {source}'],
+    alertsUnavailable:['Could not read live service alerts from {source} just now: check before you go','暂时读不到 {source} 的实时停运通告，出发前请自行查看','Impossible de lire les alertes de {source} pour l’instant : vérifiez avant de partir','No se pudieron leer los avisos de {source}: revísalos antes de salir','Не удалось получить оповещения {source}: проверьте перед выходом','تعذّرت قراءة تنبيهات {source} الآن: تحقّق قبل المغادرة'],
     placeUnion:['Union Station','联合车站','Union Station','Union Station','Юнион','محطة يونيون'],
   };
 
-  const pick=(key,language)=>{
-    const row=words[key];
+  // extra: a venue's own wording for some keys (trip-venues.js words), used before these.
+  const pick=(key,language,extra)=>{
+    const row=extra?.[key]||words[key];
     if(!row)throw new Error('Unknown audience word: '+key);
     return row[Math.max(0,languages.indexOf(language))];
   };
   const fill=(text,values)=>text.replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??''));
-  const say=(key,language,values={})=>fill(pick(key,language),values);
+  const say=(key,language,values={},extra)=>fill(pick(key,language,extra),values);
 
   // One plain line for a data source's status as the Future events window reports it.
   function sourceLine(kind,source,language){

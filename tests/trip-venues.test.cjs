@@ -1,0 +1,295 @@
+'use strict';
+// The attendee page at Wembley (London) and Citi Field (New York): venue set-up, the crowd
+// model on their timetables, real-route matching, and live alerts from TfL and the MTA.
+// The alert inputs are cut from the real answers read on 2026-12-06 (TfL line status for the
+// evening of Sunday 6 December; MTA subway alerts for the 7), plus made-up closures.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const V=require('../dist/trip-venues.js');
+const T=require('../dist/trip.js');
+const O=require('../dist/trip-online.js');
+const A=require('../dist/trip-alerts.js');
+const W=require('../dist/audience-words.js');
+
+const LONDON=V.routes.london, NEWYORK=V.routes.newyork, TORONTO=V.routes.toronto;
+const END=22*60, DATE='2026-12-12';
+const every=(minutes,direction,from=END,to=END+240)=>{
+  const departures=[];
+  for(let minute=from;minute<to;minute+=minutes)departures.push({minute,direction});
+  return departures;
+};
+const windowOf=departures=>({start:END,horizon:240,roads:{status:'ok',items:[]},weather:{status:'ok',kind:'dry'},
+  rail:{status:'ok',departures}});
+const plan=(route,departures,extra={})=>T.plan({date:DATE,end:END,window:windowOf(departures),route,...extra});
+
+test('three stadiums, Toronto by default and for unknown names',()=>{
+  assert.deepEqual(V.ids,['toronto','london','newyork']);
+  assert.equal(V.get(null),TORONTO);
+  assert.equal(V.get('paris'),TORONTO);
+  assert.equal(V.get('london').venueName,'Wembley Stadium');
+  assert.equal(V.get('newyork').venueName,'Citi Field');
+});
+
+test('every venue names its places, ways and links with words that exist in all six languages',()=>{
+  const slots=text=>[...text.matchAll(/\{(\w+)\}/g)].map(m=>m[1]).sort();
+  for(const [id,route] of Object.entries(V.routes)){
+    for(const [key,row] of Object.entries(route.words)){
+      assert.equal(row.length,6,id+' '+key);
+      assert.ok(W.words[key]||/^(place|mode|check)/.test(key),id+' '+key+' overrides a known word or is a name');
+      for(const [i,text] of row.entries()){
+        assert.ok(text.trim(),id+' '+key+' '+W.languages[i]);
+        assert.deepEqual(slots(text),slots(row[0]),id+' '+key+' '+W.languages[i]);
+      }
+      // Proper names may read the same; sentences are translated.
+      if(/^(routeFailed|nothingFits|loading|meetNote|mapNote|noMatches|fieldToPlaceholder)/.test(key))
+        for(let i=1;i<6;i++)assert.notEqual(row[i],row[0],id+' '+key+' '+W.languages[i]);
+    }
+    const word=key=>route.words[key]||W.words[key];
+    for(const [key,place] of Object.entries(route.places))assert.ok(word(place.word),id+' place '+key);
+    for(const [key,mode] of Object.entries(route.modes)){
+      assert.ok(word(mode.name),id+' mode '+key);
+      if(mode.note)assert.ok(word(mode.note),id+' note '+key);
+      if(mode.board)assert.ok(route.places[mode.board],id+' '+key+' boards somewhere known');
+      if(mode.link)assert.ok(route.links[mode.link],id+' '+key+' links somewhere');
+    }
+    for(const [key,link] of Object.entries(route.linkWords)){
+      assert.ok(word(link),id+' link '+key);
+      assert.match(route.links[key],/^https:\/\//);
+    }
+    for(const key of ['field','meet','lot','union'])assert.ok(route.places[key],id+' has '+key);
+    assert.equal(route.modes[route.train].kind,'train',id+' timetabled mode');
+    assert.ok(route.defaultModes.every(mode=>route.modes[mode]),id+' default ways exist');
+    assert.ok(route.modes.drive&&route.modes.rideshare,id+' road ways');
+    // The page's own wording names no other city's places.
+    if(id!=='toronto')for(const key of ['placeField','placeUnion','rideTo','routeFailed','routeFailedPlace','nothingFits','sourceTransit','mapNote','meetNote','checkVenue','fieldToPlaceholder','noMatches','loading','crowdFull'])
+      assert.ok(route.words[key],id+' has its own '+key);
+  }
+});
+
+test('the Google traffic places the venues send are the ones the server knows',()=>{
+  const server=fs.readFileSync(path.join(__dirname,'../traffic_routes.py'),'utf8');
+  for(const route of Object.values(V.routes))
+    for(const name of Object.values(route.traffic))assert.match(server,new RegExp('"'+name+'": \\('),name);
+});
+
+test('Wembley: the Tube timetable at Wembley Park, Chiltern and Wembley Central share the rest',()=>{
+  const result=plan(LONDON,[...every(3,'east'),...every(4,'west')]);
+  const byId=Object.fromEntries(result.options.map(option=>[option.id,option]));
+  assert.deepEqual(Object.keys(byId),['tube','chiltern','central','rideshare'],'no walking to Baker Street, no car unless you drove');
+  for(const id of ['tube','chiltern','central','rideshare'])assert.equal(byId[id].available,true,id);
+  assert.ok(byId.tube.line[1]>10,'a full Wembley crowd queues for Wembley Park: '+byId.tube.line[1]);
+  assert.ok(result.primary&&result.backups.length>=1);
+  assert.equal(result.people,90000);
+  assert.ok(plan(LONDON,every(3,'east'),{drove:true}).options.some(option=>option.id==='drive'));
+  // A smaller crowd never queues longer.
+  const small=plan(LONDON,every(3,'east'),{crowd:'small'}).options.find(option=>option.id==='tube');
+  assert.ok(small.line[1]<=byId.tube.line[1]);
+});
+
+test('Wembley: no timetable means the usual every-3-minutes Tube, marked as an estimate',()=>{
+  const result=T.plan({date:DATE,end:END,window:{start:END,horizon:240,rail:{status:'unavailable'}},route:LONDON});
+  assert.equal(result.rail.estimate,true);
+  assert.equal(result.options.find(option=>option.id==='tube').available,true);
+});
+
+test('Citi Field: riders take the Manhattan-bound 7, which the data window calls west',()=>{
+  const manhattan=plan(NEWYORK,every(5,'west'));
+  const subway=manhattan.options.find(option=>option.id==='subway');
+  assert.equal(subway.available,true);
+  assert.equal(manhattan.people,42000);
+  assert.deepEqual(manhattan.options.map(option=>option.id),['subway','rideshare']);
+  // With only Flushing-bound trains in the timetable there is nothing to board.
+  const flushing=plan(NEWYORK,every(5,'east'));
+  assert.equal(flushing.options.find(option=>option.id==='subway').available,false);
+  // The last Manhattan-bound train in the window counts as the last service.
+  const last=plan(NEWYORK,every(5,'west',END,END+60));
+  assert.equal(last.last.subway,END+55);
+});
+
+test('real first rides are matched to the stadium lines they queue in',()=>{
+  const at=(route,place)=>({lat:route.places[place].at[1],lon:route.places[place].at[0]});
+  const ride=(route,place,mode,name='')=>O.crowdStop({mode,route:name,from:at(route,place)},route);
+  assert.equal(ride(LONDON,'park','SUBWAY','Jubilee'),'tube');
+  assert.equal(ride(LONDON,'park','SUBWAY','Metropolitan'),'tube');
+  assert.equal(ride(LONDON,'stadiumStn','RAIL'),'chiltern');
+  assert.equal(ride(LONDON,'central','SUBWAY','Bakerloo'),'central');
+  assert.equal(ride(LONDON,'central','RAIL','Lioness'),'central');
+  assert.equal(ride(LONDON,'park','BUS','83'),null,'a bus outside Wembley Park has no crowd line');
+  assert.equal(ride(NEWYORK,'willets','SUBWAY','7'),'subway');
+  assert.equal(ride(NEWYORK,'willets','RAIL','Port Washington Branch'),null,'game-day LIRR is not modelled');
+  // Toronto stays as it was.
+  assert.equal(ride(TORONTO,'loop','TRAM','511'),'streetcar511');
+  assert.equal(ride(TORONTO,'loop','TRAM','509'),'streetcar509');
+  assert.equal(ride(TORONTO,'go','RAIL','LW'),'go');
+});
+
+test('times and searches use the venue’s own city',()=>{
+  assert.equal(O.isoAt(DATE,END,LONDON.zone),'2026-12-12T22:00:00.000Z');
+  assert.equal(O.isoAt(DATE,END,NEWYORK.zone),'2026-12-13T03:00:00.000Z');
+  assert.equal(O.isoAt('2026-07-04',END,LONDON.zone),'2026-07-04T21:00:00.000Z','British Summer Time');
+  const urls=[];
+  const fetcher=async url=>{urls.push(url);return {ok:true,json:async()=>({features:[]})};};
+  return O.search('Baker Street',{route:LONDON,fetcher}).then(()=>{
+    const params=new URL(urls[0]).searchParams;
+    assert.equal(params.get('bbox'),LONDON.search.box);
+    assert.equal(params.get('lat'),'51.51');
+  });
+});
+
+test('Wembley online: the crowd line at Wembley Park holds back a Jubilee trip; rideshare asks for the Wembley pickup',async()=>{
+  const base=plan(LONDON,[...every(3,'east')]);
+  const park=LONDON.places.park.at, field=LONDON.places.field.at;
+  const iso=minute=>O.isoAt(DATE,minute,LONDON.zone);
+  const itinerary=start=>({startTime:iso(start),endTime:iso(start+30),transfers:0,legs:[
+    {mode:'WALK',startTime:iso(start),endTime:iso(start+12),from:{name:'Wembley Stadium',lat:field[1],lon:field[0]},to:{name:'Wembley Park',lat:park[1],lon:park[0]}},
+    {mode:'SUBWAY',routeShortName:'Jubilee',startTime:iso(start+12),endTime:iso(start+30),from:{name:'Wembley Park',lat:park[1],lon:park[0]},to:{name:'Bond Street',lat:51.514,lon:-0.149}}]});
+  const asked=[];
+  const api={
+    transit:async(from,to,date,minute,{zone})=>{
+      assert.equal(zone,'Europe/London');
+      return O.readPlan({itineraries:[itinerary(minute)]},date,zone);
+    },
+    drive:async(from,to,extra)=>{asked.push(extra);return {minutes:35,km:14,traffic:true};},
+  };
+  const result=await O.build({base,dest:{name:'Bond Street',lat:51.514,lon:-0.149},date:DATE,api,route:LONDON});
+  const tube=result.options.find(option=>option.kind==='transit');
+  assert.equal(tube.crowd,'tube');
+  assert.ok(tube.line[1]>0,'the Wembley Park queue is counted');
+  assert.equal(asked[0].place,'wembley-meet');
+  assert.equal(asked[0].depart,iso(result.options.find(option=>option.id==='rideshare').boardTime[0]));
+  assert.match(O.googleMapsURL({lat:51.514,lon:-0.149},LONDON),/origin=51\.556,-0\.2795/);
+});
+
+// TfL line status for Sunday 6 December 2026, 20:00–02:00 UTC (reasons shortened).
+const PERIOD=[{fromDate:'2026-12-06T04:30:00Z',toDate:'2026-12-07T01:29:00Z'}];
+const TFL=[
+  {id:'bakerloo',name:'Bakerloo',lineStatuses:[{statusSeverity:5,statusSeverityDescription:'Part Closure',validityPeriods:PERIOD,
+    reason:'BAKERLOO LINE: Sunday 6 December, no service between Queens Park and Harrow & Wealdstone. There will also be no LIONESS LINE service between Willesden Junction and Harrow & Wealdstone. Special bus service 718 operates.'}]},
+  {id:'chiltern-railways',name:'Chiltern Railways',lineStatuses:[{statusSeverity:10,statusSeverityDescription:'Good Service',validityPeriods:[]}]},
+  {id:'jubilee',name:'Jubilee',lineStatuses:[{statusSeverity:10,statusSeverityDescription:'Good Service',validityPeriods:[]}]},
+  {id:'lioness',name:'Lioness',lineStatuses:[
+    {statusSeverity:7,statusSeverityDescription:'Reduced Service',validityPeriods:PERIOD,reason:'LIONESS LINE: Sunday 6 December, a reduced service will operate between Euston and South Hampstead, and the 2359 last train from Euston to Willesden Junction will not run.'},
+    {statusSeverity:7,statusSeverityDescription:'Reduced Service',validityPeriods:PERIOD,reason:'LIONESS LINE: Sunday 6 December, a reduced service operates between Harrow & Wealdstone and Watford Junction.'},
+    {statusSeverity:5,statusSeverityDescription:'Part Closure',validityPeriods:PERIOD,reason:'LIONESS LINE: Sunday 6 December, no service between Willesden Junction and Harrow & Wealdstone. There will also be no BAKERLOO LINE service between Queens Park and Harrow & Wealdstone.'}]},
+  {id:'metropolitan',name:'Metropolitan',lineStatuses:[{statusSeverity:9,statusSeverityDescription:'Minor Delays',
+    validityPeriods:[{fromDate:'2026-12-06T08:18:34Z',toDate:'2026-12-07T01:29:00Z'}],
+    reason:'Metropolitan Line: Minor delays between Moor Park and Watford due to train cancellations. GOOD SERVICE on the rest of the line.'}]},
+];
+const EVENING=[Date.parse('2026-12-06T22:00:00Z'),Date.parse('2026-12-07T01:00:00Z')];
+const links=notices=>notices; // readTfl/readMta leave the links to load()
+
+test('TfL: a closure through Wembley Central closes that way; work beyond Wembley is left out',()=>{
+  const notices=A.readTfl(TFL,LONDON.liveAlerts,...EVENING,'x');
+  const central=notices.filter(notice=>notice.modes[0]==='central');
+  assert.ok(central.some(notice=>!notice.warn&&notice.line==='bakerloo'),'Bakerloo closed through Wembley Central');
+  assert.ok(central.some(notice=>!notice.warn&&notice.line==='lioness'),'Lioness closed through Wembley Central');
+  assert.ok(central.some(notice=>notice.warn&&/Euston and South Hampstead/.test(notice.text[0])),'reduced service towards London is shown');
+  assert.ok(!notices.some(notice=>/Watford Junction\.$/.test(notice.text[0])),'reduced service beyond Harrow is not');
+  assert.ok(!notices.some(notice=>notice.line==='metropolitan'),'delays between Moor Park and Watford do not touch Wembley Park');
+  assert.ok(!notices.some(notice=>notice.line==='jubilee'||notice.line==='chiltern-railways'),'good service says nothing');
+  // Outside the evening the same closures do not count.
+  assert.deepEqual(A.readTfl(TFL,LONDON.liveAlerts,Date.parse('2026-12-08T22:00:00Z'),Date.parse('2026-12-09T01:00:00Z'),'x'),[]);
+});
+
+test('TfL: the plan greys out Wembley Central and still offers the Tube',async()=>{
+  const fetcher=async url=>{
+    assert.match(url,/^https:\/\/api\.tfl\.gov\.uk\/Line\/jubilee,metropolitan,bakerloo,lioness,chiltern-railways\/Status\/2026-12-06T22:00:00Z\/to\/2026-12-07T01:00:00Z$/);
+    return {ok:true,json:async()=>TFL};
+  };
+  const live=await A.load(LONDON,{date:'2026-12-06',end:END,isoAt:(d,m)=>O.isoAt(d,m,LONDON.zone),fetcher});
+  assert.equal(live.status,'ok');
+  for(const notice of live.notices)assert.match(notice.link,/^https:\/\/tfl\.gov\.uk\//);
+  const result=T.plan({date:'2026-12-06',end:END,window:windowOf(every(3,'east')),route:LONDON,live:live.notices});
+  const central=result.options.find(option=>option.id==='central');
+  assert.equal(central.available,false);
+  assert.equal(central.reason,'notice');
+  assert.equal(result.options.find(option=>option.id==='tube').available,true);
+  assert.ok(result.alerts.some(alert=>alert.kind==='notice'&&alert.notice.warn),'warnings are listed too');
+});
+
+test('TfL: Wembley Park closes only when both the Jubilee and the Metropolitan stop there',()=>{
+  const closed=(id,reason,severity=5)=>({id,name:id,lineStatuses:[{statusSeverity:severity,statusSeverityDescription:'Part Closure',validityPeriods:[],reason}]});
+  const jubilee=closed('jubilee','JUBILEE LINE: no service between Stanmore and Finchley Road.');
+  const metropolitan=closed('metropolitan','METROPOLITAN LINE: no service between Harrow-on-the-Hill and Baker Street.');
+  const fetcher=lines=>async()=>({ok:true,json:async()=>lines});
+  const load=lines=>A.load(LONDON,{date:DATE,end:END,isoAt:(d,m)=>O.isoAt(d,m,LONDON.zone),fetcher:fetcher(lines)});
+  return Promise.all([load([jubilee]),load([jubilee,metropolitan])]).then(([one,both])=>{
+    assert.ok(one.notices.every(notice=>notice.warn),'Metropolitan still runs');
+    assert.ok(both.notices.every(notice=>!notice.warn),'nothing stops at Wembley Park');
+    // A whole-line suspension closes without naming stations.
+    const all=A.readTfl([closed('chiltern-railways','Chiltern Railways: no trains due to a signal failure',2)],LONDON.liveAlerts,...EVENING,'x');
+    assert.equal(all[0].warn,false);
+    assert.equal(all[0].modes[0],'chiltern');
+  });
+});
+
+test('TfL: a failed request is reported, not hidden',async()=>{
+  const live=await A.load(LONDON,{date:DATE,end:END,isoAt:(d,m)=>O.isoAt(d,m,LONDON.zone),fetcher:async()=>{throw new Error('offline');}});
+  assert.deepEqual(live,{status:'failed',notices:[]});
+  assert.deepEqual(await A.load(TORONTO,{date:DATE,end:END,isoAt:O.isoAt}),{status:'none',notices:[]});
+});
+
+test('station names read the way TfL writes them',()=>{
+  const line=LONDON.liveAlerts.lines.jubilee;
+  assert.equal(A.span('no service between St. John\'s Wood and Stratford',line),'inward');
+  assert.equal(A.span('no service between Stanmore and Kingsbury',line),'outward');
+  assert.equal(A.span('no service between Kingsbury and Neasden while we do work',line),'closed');
+  assert.equal(A.span('minor delays on the line',line),null);
+  assert.equal(A.span('no service between Atlantis and Stratford',line),null,'unknown stations: shown as a warning');
+});
+
+// MTA subway alerts for the 7 (cut from the real feed of 2026-12-06), plus two made up.
+const sec=iso=>Date.parse(iso)/1000;
+const mta=(id,type,stops,text,period=[{start:sec('2026-12-12T03:00:00Z'),end:sec('2026-12-13T09:00:00Z')}])=>({id,alert:{
+  active_period:period,informed_entity:stops.map(stop=>({agency_id:'MTASBWY',route_id:'7',...(stop?{stop_id:stop}:{})})),
+  header_text:{translation:[{text,language:'en'},{text:'<p>'+text+'</p>',language:'en-html'}]},
+  'transit_realtime.mercury_alert':{alert_type:type}}});
+const MTA={header:{gtfs_realtime_version:'2.0'},entity:[
+  mta('lmm:planned_work:36863','Boarding Change',['721','720'],'In Queens, all [7] trains at Hunters Point Av and Vernon Blvd-Jackson Av board from the Flushing-bound platform'),
+  mta('lmm:planned_work:36506','Planned - Part Suspended',['718','719','720','721','723','724','725','726'],'No [7] between Queensboro Plaza, Queens and 34 St-Hudson Yards, Manhattan'),
+  mta('lmm:planned_work:36401','Planned - Stops Skipped',['702','705','706'],'In Queens, Manhattan-bound [7] skips 111 St, 103 St, 90 St and 82 St'),
+  mta('made-up:delay','Delays',[null],'[7] trains are delayed while we address a signal problem'),
+  mta('made-up:suspended','Part Suspended',['701','702'],'No [7] between Flushing-Main St and 111 St',[{start:sec('2026-12-14T03:00:00Z')}]),
+  {id:'other',alert:{informed_entity:[{route_id:'A'}],header_text:{translation:[{text:'A trains',language:'en'}]},'transit_realtime.mercury_alert':{alert_type:'Delays'}}},
+]};
+
+test('MTA: alerts for the 7 that touch the trip, at that hour, most serious first',()=>{
+  const from=Date.parse('2026-12-13T03:00:00Z'), to=from+3*3600000;
+  const notices=A.readMta(MTA,NEWYORK.liveAlerts,from,to,'x');
+  const texts=notices.map(notice=>notice.text[0]);
+  assert.ok(texts.some(text=>/Queensboro Plaza/.test(text)),'no trains into Manhattan is shown');
+  assert.ok(texts.some(text=>/delayed/.test(text)));
+  assert.ok(texts.some(text=>/skips 111 St/.test(text)),'a change at Mets–Willets Point itself is shown');
+  assert.ok(!texts.some(text=>/board from/.test(text)),'platform changes elsewhere are left out');
+  assert.ok(!texts.some(text=>/A trains/.test(text)),'other lines are left out');
+  assert.ok(notices.every(notice=>notice.warn),'the 7 still leaves Mets–Willets Point');
+  assert.ok(notices.length<=3);
+  // A suspension at Mets–Willets Point itself closes the subway for that evening.
+  const later=Date.parse('2026-12-14T03:00:00Z');
+  const shut=A.readMta(MTA,NEWYORK.liveAlerts,later,later+3*3600000,'x');
+  assert.equal(shut[0].warn,false);
+  assert.deepEqual(shut[0].modes,['subway']);
+  const result=T.plan({date:'2026-12-13',end:END,window:windowOf(every(5,'west')),route:NEWYORK,live:shut});
+  assert.equal(result.options.find(option=>option.id==='subway').available,false);
+  assert.equal(result.primary.id,'rideshare');
+});
+
+test('MTA: load reads the public feed and links to the MTA alerts page',async()=>{
+  const urls=[];
+  const live=await A.load(NEWYORK,{date:'2026-12-12',end:END,isoAt:(d,m)=>O.isoAt(d,m,NEWYORK.zone),
+    fetcher:async url=>{urls.push(url);return {ok:true,json:async()=>MTA};}});
+  assert.equal(urls[0],NEWYORK.liveAlerts.url);
+  assert.equal(live.status,'ok');
+  assert.ok(live.notices.length>0);
+  for(const notice of live.notices)assert.equal(notice.link,'https://new.mta.info/alerts');
+});
+
+test('the page reads the venue from the address and offers the other stadiums',()=>{
+  const ui=fs.readFileSync(path.join(__dirname,'../dist/trip-ui.js'),'utf8');
+  assert.match(ui,/V\.get\(new URLSearchParams\(location\.search\)\.get\('venue'\)\)/);
+  assert.doesNotMatch(ui,/CityTripRoute|torontoNow|'toronto\/events'/,'nothing Toronto-only is wired in');
+  const html=fs.readFileSync(path.join(__dirname,'../dist/trip.html'),'utf8');
+  assert.match(html,/<select id="venue">/);
+});

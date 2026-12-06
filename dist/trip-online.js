@@ -2,15 +2,18 @@
 
 // Real routes to any address, for the attendee page. Three free services, no keys:
 //  - Transitous (https://transitous.org, MOTIS): public transit itineraries on the published
-//    TTC, GO and UP Express timetables, with live updates where the operators publish them.
+//    timetables (TTC, GO and UP Express; TfL and National Rail; MTA), with live updates where
+//    the operators publish them.
 //    Use is non-commercial, open-source projects only, attributed, with contact details on the
 //    page (https://transitous.org/api/). Keep the number of requests small.
 //  - OSRM demo server (OpenStreetMap roads): driving time for rideshare and the car, without
 //    live traffic.
 //  - Photon (komoot, OpenStreetMap): address search.
-// The crowd model (trip.js) still decides when a rider can get on at Exhibition GO and
-// Exhibition Loop; Transitous then says which real trip they catch from there and when they
-// arrive. Pure apart from the injected fetch.
+// The crowd model (trip.js) still decides when a rider can get on at the stadium's own stops
+// (Exhibition GO and Loop; Wembley Park, Wembley Stadium and Wembley Central; Mets–Willets
+// Point); Transitous then says which real trip they catch from there and when they arrive.
+// Every function takes the venue's route (trip-route.js, trip-venues.js); Toronto by default.
+// Pure apart from the injected fetch.
 const CityTripOnline=(()=>{
   const node=typeof module!=='undefined';
   const ROUTE=node?require('./trip-route.js'):CityTripRoute;
@@ -19,13 +22,12 @@ const CityTripOnline=(()=>{
     search:'https://photon.komoot.io/api/',
     drive:'https://router.project-osrm.org/route/v1/driving/',
   };
-  const SEARCH_BOX='-79.95,43.40,-78.90,44.10'; // Greater Toronto
   const OFFSETS=[0,5,10,15,20,25,30]; // CityTrip.OFFSETS: base.options[].byOffset order
   const NEAR=200; // metres: a first stop this close to a crowd stop shares its line
-  const metres=(a,b)=>Math.hypot((a[0]-b[0])*80500,(a[1]-b[1])*111000);
+  const metres=(a,b)=>Math.hypot((a[0]-b[0])*111320*Math.cos(a[1]*Math.PI/180),(a[1]-b[1])*111000);
   const lonLat=place=>[place.lon,place.lat];
 
-  // Toronto local minute of the event day ↔ ISO time. A minute past 1440 is the next day.
+  // Local minute of the event day in the venue's zone ↔ ISO time. A minute past 1440 is the next day.
   function zoneOffset(date,zone=ROUTE.zone){
     const at=new Date(date+'T12:00:00Z');
     const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',
@@ -43,9 +45,10 @@ const CityTripOnline=(()=>{
     return response.json();
   }
 
-  // Address search, nearest to downtown first.
-  async function search(text,{language='en',fetcher=globalThis.fetch}={}){
-    const params=new URLSearchParams({q:text,limit:'6',lat:'43.65',lon:'-79.38',bbox:SEARCH_BOX});
+  // Address search in the venue's city, nearest to downtown first.
+  async function search(text,{language='en',fetcher=globalThis.fetch,route=ROUTE}={}){
+    const {box,lat,lon}=route.search;
+    const params=new URLSearchParams({q:text,limit:'6',lat:String(lat),lon:String(lon),bbox:box});
     if(['en','fr','de'].includes(language))params.set('lang',language);
     const data=await getJSON(fetcher,API.search+'?'+params,10000);
     return readSearch(data);
@@ -66,11 +69,11 @@ const CityTripOnline=(()=>{
   }
 
   // Transit itineraries from a point at a local minute.
-  async function transit(from,to,date,minute,{fetcher=globalThis.fetch,count=5,walk=false}={}){
+  async function transit(from,to,date,minute,{fetcher=globalThis.fetch,count=5,walk=false,zone=ROUTE.zone}={}){
     const params=new URLSearchParams({fromPlace:from.lat+','+from.lon,toPlace:to.lat+','+to.lon,
-      time:isoAt(date,minute),numItineraries:String(count)});
+      time:isoAt(date,minute,zone),numItineraries:String(count)});
     if(walk){params.set('directModes','WALK');params.set('maxDirectTime','5400');}
-    return readPlan(await getJSON(fetcher,API.plan+'?'+params),date);
+    return readPlan(await getJSON(fetcher,API.plan+'?'+params),date,zone);
   }
   // Google-style encoded polyline (MOTIS sends its precision with it) → [[lon,lat],...].
   function decodePolyline(text,precision=6){
@@ -84,16 +87,16 @@ const CityTripOnline=(()=>{
     while(index<text.length){lat+=next();lon+=next();points.push([lon/factor,lat/factor]);}
     return points;
   }
-  function readLeg(leg,date){
+  function readLeg(leg,date,zone){
     const geometry=leg.mode==='WALK'&&leg.legGeometry?.points?decodePolyline(leg.legGeometry.points,leg.legGeometry.precision??6):null;
-    return {path:geometry,mode:leg.mode,start:minuteOf(date,leg.startTime),end:minuteOf(date,leg.endTime),
+    return {path:geometry,mode:leg.mode,start:minuteOf(date,leg.startTime,zone),end:minuteOf(date,leg.endTime,zone),
       from:{name:leg.from?.name,lat:leg.from?.lat,lon:leg.from?.lon},to:{name:leg.to?.name,lat:leg.to?.lat,lon:leg.to?.lon},
       route:leg.routeShortName||leg.displayName||'',headsign:leg.headsign||'',agency:leg.agencyName||'',
       color:leg.routeColor?'#'+leg.routeColor:null,realTime:Boolean(leg.realTime),distance:leg.distance??null};
   }
-  function readPlan(data,date){
-    const itinerary=item=>({start:minuteOf(date,item.startTime),end:minuteOf(date,item.endTime),
-      transfers:item.transfers??0,legs:(item.legs||[]).map(leg=>readLeg(leg,date))});
+  function readPlan(data,date,zone=ROUTE.zone){
+    const itinerary=item=>({start:minuteOf(date,item.startTime,zone),end:minuteOf(date,item.endTime,zone),
+      transfers:item.transfers??0,legs:(item.legs||[]).map(leg=>readLeg(leg,date,zone))});
     const direct=(data?.direct||[]).find(item=>(item.legs||[]).every(leg=>leg.mode==='WALK'));
     return {itineraries:(data?.itineraries||[]).map(itinerary),walk:direct?Math.round(direct.duration/60):null};
   }
@@ -127,12 +130,21 @@ const CityTripOnline=(()=>{
   }
 
   const firstRide=itinerary=>itinerary.legs.find(leg=>leg.mode!=='WALK');
-  // Which crowd line a first stop belongs to: Exhibition GO (GO trains) or Exhibition Loop.
+  // Which crowd line a first ride belongs to: a mode whose stop is within NEAR of where the ride
+  // starts, whose kind of vehicle matches (legMode) and, where set, whose route does (legRoute);
+  // modes that name a route are tried first (the 511 before the 509 at Exhibition Loop).
   function crowdStop(leg,route=ROUTE){
     if(!leg)return null;
     const at=lonLat(leg.from);
-    if(metres(at,route.places.go.at)<NEAR&&leg.mode.includes('RAIL'))return 'go';
-    if(metres(at,route.places.loop.at)<NEAR)return /^511/.test(leg.route)?'streetcar511':'streetcar509';
+    const lines=Object.entries(route.modes).filter(([,mode])=>['train','streetcar','rail'].includes(mode.kind))
+      .sort(([,a],[,b])=>Number(Boolean(b.legRoute))-Number(Boolean(a.legRoute)));
+    for(const [id,mode] of lines){
+      const stop=route.places[mode.board];
+      if(!stop||metres(at,stop.at)>=NEAR)continue;
+      if(mode.legMode&&!new RegExp(mode.legMode).test(leg.mode))continue;
+      if(mode.legRoute&&!new RegExp(mode.legRoute).test(leg.route))continue;
+      return id;
+    }
     return null;
   }
   const signature=itinerary=>itinerary.legs.filter(leg=>leg.mode!=='WALK').map(leg=>leg.mode+':'+leg.route+'@'+leg.from.name).join(' > ');
@@ -148,7 +160,7 @@ const CityTripOnline=(()=>{
     const cache=new Map();
     const from=(place,minute,walk=false)=>{
       const key=place.lat+','+place.lon+'@'+minute+(walk?'w':'');
-      if(!cache.has(key))cache.set(key,api.transit(place,dest,date,minute,{walk}).catch(()=>({itineraries:[],walk:null})));
+      if(!cache.has(key))cache.set(key,api.transit(place,dest,date,minute,{walk,zone:route.zone}).catch(()=>({itineraries:[],walk:null})));
       return cache.get(key);
     };
     const first=await from(field,ready(0)[0],true);
@@ -220,7 +232,7 @@ const CityTripOnline=(()=>{
       if(!now)continue;
       let road=null;
       try{road=await api.drive({lat:route.places[place].at[1],lon:route.places[place].at[0]},dest,
-        {place,depart:isoAt(date,now.boardTime[0])});}catch{/* no road answer */}
+        {place:route.traffic?.[place]??place,depart:isoAt(date,now.boardTime[0],route.zone)});}catch{/* no road answer */}
       if(!road)continue;
       const minutes=Math.ceil(road.minutes*base.driveFactor);
       options.push({id,kind:id,leave:end,line:now.line,walk:now.walk,road:{...road,minutes},
