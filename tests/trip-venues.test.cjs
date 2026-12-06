@@ -460,8 +460,8 @@ test('Wembley online: the later trip after the Chiltern queue is a train, not th
     {mode,routeShortName:route,startTime:iso(start),endTime:iso(start+minutes),from,to:marylebone}]});
   const api={
     transit:async(from,to,date,minute,{zone})=>O.readPlan({itineraries:[
-      trip(minute+6,busStop,'BUS','83',30),
-      trip(minute+12,station,'RAIL','Chiltern Railways',12)]},date,zone),
+      trip(minute+6,busStop,'BUS','83',10),
+      trip(minute+12,station,'RAIL','Chiltern Railways',20)]},date,zone),
     drive:async()=>null,
   };
   const result=await O.build({base,dest:marylebone,date:DATE,api,route:LONDON});
