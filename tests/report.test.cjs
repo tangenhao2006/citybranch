@@ -69,7 +69,7 @@ test('report text exists in all six languages',()=>{
       if(['zh','ru','ar'].includes(language)&&key!=='reportCsv') assert.notEqual(I.locales[language][key],I.locales.en[key],language+' '+key);
     }
   }
-  const lines=dist('future-toronto-ui.js').split('\n').filter(line=>/^\s+report\w+:\[/.test(line));
+  const lines=dist('future-words.js').split('\n').filter(line=>/^\s+report\w+:\[/.test(line));
   assert.ok(lines.length>=6);
   for(const line of lines){
     const [,key,list]=line.match(/^\s+(\w+):(\[.*\]),\s*$/);
@@ -83,8 +83,8 @@ test('export buttons are on the page and the report scripts load after the app',
   const page=dist('index.html');
   for(const id of ['report-export','report-csv','report-status','future-report-export','future-report-csv','future-report-status'])
     assert.match(page,new RegExp('id="'+id+'"'),id);
-  const order=['app.js','report.js','report-ui.js','future-toronto-ui.js'].map(file=>page.indexOf('src="./'+file));
+  const order=['app.js','report.js','report-ui.js','future-report.js','future-toronto-ui.js'].map(file=>page.indexOf('src="./'+file));
   assert.ok(order.every(index=>index>0),'all scripts present');
   assert.deepEqual([...order].sort((a,b)=>a-b),order);
-  for(const file of ['report.js','report-ui.js']) assert.doesNotMatch(dist(file),/<\/script/i,file);
+  for(const file of ['report.js','report-ui.js','future-report.js']) assert.doesNotMatch(dist(file),/<\/script/i,file);
 });

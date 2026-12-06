@@ -46,7 +46,7 @@ test('hidden form rows stay hidden in Future events',()=>{
 });
 
 test('new Future events insight text has all six languages',()=>{
-  const source=fs.readFileSync(path.join(__dirname,'../dist/future-toronto-ui.js'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'../dist/future-words.js'),'utf8');
   const lines=source.split('\n').filter(line=>/^\s+(insight\w+|lastToLeave|shuttleNoHelp|limit\w+):\[/.test(line));
   assert.ok(lines.length>=12);
   for(const line of lines){

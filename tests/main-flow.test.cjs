@@ -79,7 +79,7 @@ test('new folding text has all six languages',()=>{
   for(const key of ['advancedAnalysis','advancedAnalysisHint','advancedTabBranch','advancedTabAdvisor','advancedTabReview'])
     for(const language of Object.keys(I.names))
       assert.ok(I.locales[language][key]?.trim(),key+' '+language);
-  const ui=read('future-toronto-ui.js');
+  const ui=read('future-words.js');
   for(const key of ['advancedAssumptions','advancedSummary','defaultsNote','replayFold']){
     const line=ui.split('\n').find(row=>row.trimStart().startsWith(key+':['));
     assert.ok(line,key);
