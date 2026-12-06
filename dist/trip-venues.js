@@ -36,6 +36,10 @@ const CityTripVenues=(()=>{
     noBusWithin:900,
     train:'tube',railDirection:'east', // TfL "outbound" at Wembley Park is towards central London
     railEstimate:{every:3,until:24*60+40},
+    // Wembley Park after events: trains about every 2 minutes towards London for two hours
+    // (the published Sunday timetable has one every 4–5); the station handles roughly 37,000
+    // people an hour after events. An estimate; never past the timetable's last train.
+    eventService:{every:2,minutes:120},
     places:{
       field:{word:'placeField',at:[-0.2795,51.5560]},
       // Olympic Way, the stadium to Wembley Park (event-day queues are held along it).

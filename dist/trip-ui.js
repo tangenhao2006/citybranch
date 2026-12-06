@@ -473,6 +473,7 @@
       if(railLine)lines.push([modeName(R.train)+': '+railLine]);
       if(Object.values(R.modes).some(mode=>mode.kind==='streetcar'||mode.kind==='rail'))lines.push([say('streetcarTimes')]);
     }
+    if(base.rail.eventTrains)lines.push([say('eventTrains',{mode:modeName(R.train)})]);
     if(R.liveAlerts&&alertInfo?.status==='ok')lines.push([say('alertsChecked',{source:R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
     else if(R.liveAlerts&&alertInfo?.status==='failed')lines.push([say('alertsUnavailable',{source:R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
     const kind={dry:'weatherDry',light:'weatherLight',rain:'weatherRain',flurries:'weatherFlurries',snow:'weatherSnow'}[base.weather];

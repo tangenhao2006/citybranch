@@ -344,3 +344,20 @@ test('Wembley online: when every first answer starts on a nearby bus, the stadiu
   assert.ok(tube.line[1]>0,'and the Wembley Park queue counts');
   assert.ok(asked.length<=12,'a handful of requests: '+asked.length);
 });
+
+test('Wembley: event-day extra trains fill the Sunday timetable gaps, but not past the last train',()=>{
+  // The Sunday 6 December timetable at Wembley Park towards London: 22 trains, 22:32 to 00:13.
+  const sunday=[1352,1354,1357,1363,1367,1372,1376,1381,1385,1390,1394,1399,1403,1408,1412,1416,1420,1428,1435,1443,1453]
+    .map(minute=>({minute,direction:'east'}));
+  const rail=T.withEventTrains({status:'partial',departures:sunday},1350,LONDON);
+  const east=rail.departures.filter(train=>train.direction==='east').map(train=>train.minute);
+  assert.ok(rail.eventTrains>20);
+  for(let i=1;i<east.length;i++)assert.ok(east[i]-east[i-1]<=2||east[i]>1470,'a train at least every 2 min: '+east[i-1]+'→'+east[i]);
+  assert.equal(Math.max(...east),1453,'nothing after the last timetabled train');
+  // Toronto and New York have no such rule.
+  assert.equal(T.withEventTrains({status:'ok',departures:sunday},1350,NEWYORK).eventTrains,undefined);
+  assert.equal(T.withEventTrains({status:'ok',departures:sunday},1350,TORONTO).eventTrains,undefined);
+  // With them, a full Wembley on that Sunday evening can still take the Tube.
+  const result=T.plan({date:'2026-12-06',end:1350,window:{start:1350,horizon:240,rail:{status:'partial',departures:sunday}},route:LONDON});
+  assert.equal(result.options.find(option=>option.id==='tube').available,true);
+});

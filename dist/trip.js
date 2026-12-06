@@ -45,6 +45,23 @@ const CityTrip=(()=>{
 
   // Hand-written notices between their dates, then live ones (trip-alerts.js) for this evening.
   // A notice with warn:true is shown but leaves its ways open (a delay, a partial closure).
+  // Event-day extra trains the published timetable leaves out (TfL runs the Jubilee and the
+  // Metropolitan as often as they can after Wembley events): fill gaps longer than `every`
+  // minutes in the riders' direction for `minutes` after the end, never past the last train.
+  function withEventTrains(rail,end,route=ROUTE){
+    const extra=route.eventService;
+    const east=(rail.departures||[]).filter(train=>train.direction==='east').map(train=>train.minute).sort((a,b)=>a-b);
+    if(!extra||rail.suspended||!east.length)return rail;
+    const until=Math.min(end+extra.minutes,east.at(-1));
+    const added=[];
+    let last=end;
+    for(const minute of [...east.filter(at=>at>end&&at<=until),until+extra.every]){
+      for(let at=last+extra.every;at<minute&&at<=until;at+=extra.every)added.push({minute:at,direction:'east',extra:true});
+      last=Math.max(last,minute);
+    }
+    return added.length?{...rail,departures:[...rail.departures,...added].sort((a,b)=>a.minute-b.minute),eventTrains:added.length}:rail;
+  }
+
   function activeNotices(date,route=ROUTE,live=[]){
     return [...(route.notices||[]),...live].filter(notice=>(!notice.from||date>=notice.from)&&(!notice.to||date<=notice.to));
   }
@@ -181,7 +198,7 @@ const CityTrip=(()=>{
     const horizon=Math.max(90,windowEnd-end);
     const weatherSource=window?.weather;
     const weather=['ok','partial'].includes(weatherSource?.status)&&engine.weatherFactors[weatherSource.kind]?weatherSource.kind:'dry';
-    const rail=railFor(window?.rail,end,end+horizon,route);
+    const rail=withEventTrains(railFor(window?.rail,end,end+horizon,route),end,route);
     const notices=activeNotices(date,route,live);
     const train=route.train;
     const off=new Map();
@@ -232,10 +249,10 @@ const CityTrip=(()=>{
     const exits=route.cases.map(c=>Math.ceil(c.release/2)).sort((a,b)=>a-b);
     const [walkFactor,driveFactor]=engine.weatherFactors[weather];
     return {date,end,crowd,drove,people,weather,exit:[exits[0],exits.at(-1)],walkFactor,driveFactor,weatherStatus:weatherSource?.status??'unavailable',
-      rail:{status:rail.status,suspended:Boolean(rail.suspended),estimate:rail.status==='estimated'},route:route.venue,
+      rail:{status:rail.status,suspended:Boolean(rail.suspended),estimate:rail.status==='estimated',eventTrains:rail.eventTrains||0},route:route.venue,
       options,primary,backups,compare,last,alerts,missed};
   }
 
-  return {plan,railFor,boardAt,clock,parseClock,windowStart,activeNotices,closedRoads,OFFSETS,WAIT};
+  return {plan,railFor,withEventTrains,boardAt,clock,parseClock,windowStart,activeNotices,closedRoads,OFFSETS,WAIT};
 })();
 if(typeof module!=='undefined')module.exports=CityTrip;

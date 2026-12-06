@@ -149,6 +149,7 @@ const CityAudienceWords=(()=>{
     fieldVenue:['Stadium','场馆','Stade','Estadio','Стадион','الملعب'],
     lineNamed:['{n} line','{n} 线','Ligne {n}','Línea {n}','Линия {n}','خط {n}'],
     alertFrom:['Service change ({source})','运营调整（{source}，英文原文）','Changement de service ({source}, en anglais)','Cambio de servicio ({source}, en inglés)','Изменение движения ({source}, на английском)','تغيير في الخدمة ({source}، بالإنجليزية)'],
+    eventTrains:['{mode}: extra trains after the event assumed (estimate)','{mode}：按散场加开班次估计','{mode} : trains supplémentaires après l’événement supposés (estimation)','{mode}: se suponen trenes extra tras el evento (estimación)','{mode}: учтены дополнительные поезда после события (оценка)','{mode}: افترضنا قطارات إضافية بعد الفعالية (تقدير)'],
     alertsChecked:['Live service alerts: {source}','实时停运通告：{source}','Alertes en direct : {source}','Avisos en vivo: {source}','Оповещения в реальном времени: {source}','تنبيهات الخدمة المباشرة: {source}'],
     alertsUnavailable:['Could not read live service alerts from {source} just now: check before you go','暂时读不到 {source} 的实时停运通告，出发前请自行查看','Impossible de lire les alertes de {source} pour l’instant : vérifiez avant de partir','No se pudieron leer los avisos de {source}: revísalos antes de salir','Не удалось получить оповещения {source}: проверьте перед выходом','تعذّرت قراءة تنبيهات {source} الآن: تحقّق قبل المغادرة'],
     placeUnion:['Union Station','联合车站','Union Station','Union Station','Юнион','محطة يونيون'],
