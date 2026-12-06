@@ -6,7 +6,9 @@ Simulate a city in one sentence. CityBranch is a 2.5D event departure simulator 
 
 **[Open CityBranch](https://tangenhao2006.github.io/citybranch/dist/)** on GitHub Pages. It opens at once: GitHub Actions (`.github/workflows/static-data.yml`, script `scripts/build_static_data.py`) refreshes the schedules, road restrictions and weather for every venue every 30 minutes and publishes them as static files next to the page (`dist/data/windows/<city>/<date>/<start>.json`, local starts 06:00–23:45 every 15 minutes, today plus 9 days). The page reads those first and asks the [Render server](https://citybranch.onrender.com/) only for a time that is not covered or a file more than three hours old; the free server may take about a minute to wake up. The first screen loads only the main simulator; Future events, the other districts' maps and the historical replay load when they are opened (`dist/lazy.js`).
 
-For offline use, download [CityBranch.html](https://github.com/tangenhao2006/citybranch/releases/download/offline/CityBranch.html), the single-file build that CI publishes from `main`, or open `dist/index.html` from a local checkout.
+**[Attendee travel helper](https://tangenhao2006.github.io/citybranch/dist/trip.html)** (`dist/trip.html`) is a separate page for people leaving an event at BMO Field: it answers how to get to Union Station, when to leave and how long it takes, on one phone screen. It compares GO, the 509 and 511 streetcars, walking, rideshare and (for people who drove) the car, using the same crowd model and the same published data as Future events, and switches to another way when GO is not running. The link can carry `?date=YYYY-MM-DD&end=HH:MM&crowd=full|half|small&lang=zh` so organizers can share it, for example as a QR code. The planner page links to it from the header, and it links back.
+
+For offline use, download [CityBranch.html](https://github.com/tangenhao2006/citybranch/releases/download/offline/CityBranch.html) (or [CityBranch-trip.html](https://github.com/tangenhao2006/citybranch/releases/download/offline/CityBranch-trip.html) for the attendee page), the single-file builds that CI publishes from `main`, or open `dist/index.html` from a local checkout.
 
 For a quick walkthrough, click **One-click demo** or [open the London demo directly](https://tangenhao2006.github.io/citybranch/dist/?demo=london). It loads the two synchronized 3D views and plays the tested Wembley scenario in about 25 seconds. Open **Advanced tools → Historical replay** for the 2024 rainfall data. Open **Scenario settings** beside the A/B inputs for weather and incidents. The strip just above the maps shows live conditions on the shared clock; it labels individual scenarios when their conditions differ.
 
@@ -124,7 +126,7 @@ The app supports Arabic, Simplified Chinese, English, French, Russian and Spanis
 ```sh
 node --test tests/*.test.cjs
 python3 -m pytest tests/
-python3 scripts/build_offline.py   # writes CityBranch.html (not committed)
+python3 scripts/build_offline.py   # writes CityBranch.html and CityBranch-trip.html (not committed)
 ```
 
 Edit the browser source in `dist/`. `CityBranch.html` is a build output and is not kept in the repository: the CI workflow (`.github/workflows/ci.yml`) runs both test suites on every push and pull request, and on each push to `main` rebuilds the file and uploads it to the [`offline` release](https://github.com/tangenhao2006/citybranch/releases/tag/offline). To link directly to a city, add a query such as `?city=tokyo` to the live demo URL.

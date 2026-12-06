@@ -26,7 +26,8 @@ test('every attendee phrase exists in all six languages, with the same placehold
       assert.ok(text.trim(),key+' '+W.languages[i]);
       assert.deepEqual(slots(text),slots(row[0]),key+' '+W.languages[i]);
     }
-    if(!['modeTrain','modeStreetcar'].includes(key))
+    // Proper names and words spelled the same in French or Spanish ("Date", "min").
+    if(!['modeTrain','modeStreetcar','placeField','placeUnion','fieldDate','minutesRange'].includes(key))
       for(let i=1;i<6;i++)assert.notEqual(row[i],row[0],key+' '+W.languages[i]+' is translated');
   }
 });

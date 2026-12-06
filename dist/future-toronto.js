@@ -118,14 +118,15 @@ const CityFutureToronto = (() => {
       const rideSlots=Math.floor(pickupCredit/60);
       pickupCredit-=rideSlots*60;
       peak=Math.max(peak,queue.east+queue.west+queue.shuttle+queue.car+queue.ride);
-      let boardedGO=0;
+      let boardedGO=0,boardedEast=0;
       for(const direction of trains[minute]){
         const boarded=Math.min(queue[direction],a.goSeats);
         queue[direction]-=boarded;
         boardedGO+=boarded;
+        if(direction==='east')boardedEast+=boarded;
       }
       rail+=boardedGO;
-      let vehicles=0,boardingShuttle=0;
+      let vehicles=0,boardingShuttle=0,carsOut=0,ridesOut=0;
       if(queue.shuttle&&join===-1)join=minute;
       const arrival=minute+onward;
       if(canDrive&&arrival<=horizon){
@@ -140,8 +141,9 @@ const CityFutureToronto = (() => {
           vehicles++;
           boardingShuttle+=boarded;
         }
-        dispatchCars('car',a.carRelease,a.carOccupancy,Infinity,arrival);
-        eligibleRide-=dispatchCars('ride',rideSlots,a.rideOccupancy,eligibleRide,arrival);
+        carsOut=dispatchCars('car',a.carRelease,a.carOccupancy,Infinity,arrival);
+        ridesOut=dispatchCars('ride',rideSlots,a.rideOccupancy,eligibleRide,arrival);
+        eligibleRide-=ridesOut;
       }
       if(!queue.shuttle)join=-1;
       if(vehicles)shuttleTrips.push({start:minute,end:arrival,vehicles,people:boardingShuttle});
@@ -159,7 +161,10 @@ const CityFutureToronto = (() => {
       timeline.push(gone);
       frames.push({waitingGO:queue.east+queue.west,waitingShuttle:queue.shuttle,
         waitingCar:queue.car,waitingRide:queue.ride,trains:trains[minute].length,boardedGO,
-        leftShuttle:leftRoad.shuttle,leftCar:leftRoad.car,leftRide:leftRoad.ride});
+        leftShuttle:leftRoad.shuttle,leftCar:leftRoad.car,leftRide:leftRoad.ride,
+        // Per-minute flows for one rider's place in line (the attendee page, trip.js).
+        readyEast:ready.east[minute],boardedEast,readyTTC:ready.ttc[minute],
+        readyCar:ready.car[minute],carsOut,readyRide:ready.ride[minute],ridesOut});
       if(gone===people&&clear===null)clear=minute;
     }
     return {clear,remaining:people-gone,rail,shuttle,ttc,car,ride,peak,timeline,frames,shuttleTrips};
@@ -182,6 +187,6 @@ const CityFutureToronto = (() => {
     return latest<0?[]:Object.keys(last).filter(mode=>last[mode]===latest);
   }
 
-  return {compare,readScenario,normalizeNumbers,limitingModes};
+  return {compare,readScenario,normalizeNumbers,limitingModes,weatherFactors};
 })();
 if(typeof module!=='undefined')module.exports=CityFutureToronto;

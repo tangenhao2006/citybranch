@@ -27,7 +27,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: CityBranch-offline
-          path: CityBranch.html
+          path: |
+            CityBranch.html
+            CityBranch-trip.html
 
   # GitHub Pages only updates after the tests above pass. The site is published with
   # its static Future events data by static-data.yml, which also runs every 30 minutes.
@@ -41,7 +43,7 @@ jobs:
     uses: ./.github/workflows/static-data.yml
 
   # Publish the offline build on every change to main, at a fixed download URL:
-  # https://github.com/<owner>/<repo>/releases/download/offline/CityBranch.html
+  # https://github.com/<owner>/<repo>/releases/download/offline/CityBranch.html (and CityBranch-trip.html)
   offline-release:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -62,4 +64,4 @@ jobs:
             gh release create offline --title "Offline build" --latest=false \
               --notes "Single-file CityBranch.html, rebuilt from main on every push."
           fi
-          gh release upload offline CityBranch.html --clobber
+          gh release upload offline CityBranch.html CityBranch-trip.html --clobber

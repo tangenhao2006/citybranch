@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1017">
+<meta name="description" content="BMO Field → Union Station after the event: how to go, when to leave, how long it takes.">
+<title>After-event travel helper · CityBranch</title>
+<link rel="stylesheet" href="./trip.css?v=trip-1">
+<script defer src="./data-source.js?v=static-1"></script>
+<script defer src="./audience-words.js?v=trip-1"></script>
+<script defer src="./future-toronto.js?v=trip-1"></script>
+<script defer src="./trip-route.js?v=trip-1"></script>
+<script defer src="./trip-map-data.js?v=trip-1"></script>
+<script defer src="./trip.js?v=trip-1"></script>
+<script defer src="./trip-ui.js?v=trip-1"></script>
+</head>
+<body>
+<header class="bar">
+  <strong class="title" data-word="pageTitle">After-event travel helper</strong>
+  <div class="bar-actions">
+    <label><span class="sr-only" data-word="language">Language</span><select id="language">
+      <option lang="en" value="en">English</option>
+      <option lang="zh" value="zh">简体中文</option>
+      <option lang="fr" value="fr">Français</option>
+      <option lang="es" value="es">Español</option>
+      <option lang="ru" value="ru">Русский</option>
+      <option lang="ar" value="ar" dir="rtl">العربية</option>
+    </select></label>
+    <a class="planner" href="./index.html" data-word="plannerLink">Planner version</a>
+  </div>
+</header>
+<main>
+  <details class="trip-input" id="trip-input">
+    <summary><span id="trip-summary"></span><span class="edit" aria-hidden="true">✎</span></summary>
+    <form id="trip-form">
+      <label class="wide" id="event-field" hidden><span data-word="fieldEvent"></span><select id="trip-event"></select></label>
+      <label><span data-word="fieldDate"></span><input id="trip-date" type="date" required></label>
+      <label><span data-word="fieldEnd"></span><input id="trip-end" type="time" step="300" required></label>
+      <label><span data-word="fieldTo"></span><select id="trip-to"><option value="union" data-word="placeUnion"></option></select></label>
+      <label><span data-word="fieldCrowd"></span><select id="trip-crowd">
+        <option value="full" data-word="crowdFull"></option>
+        <option value="half" data-word="crowdHalf"></option>
+        <option value="small" data-word="crowdSmall"></option>
+      </select></label>
+      <label class="check wide"><input id="trip-drove" type="checkbox"><span data-word="drove"></span></label>
+    </form>
+  </details>
+
+  <p id="trip-status" class="status" role="status" aria-live="polite"></p>
+  <div id="trip-alerts" class="alerts"></div>
+
+  <section id="trip-answer" class="answer" aria-labelledby="answer-mode" hidden>
+    <p class="pick" data-word="mainPick"></p>
+    <h1 id="answer-mode"></h1>
+    <dl class="three">
+      <div><dt data-word="howToGo"></dt><dd id="answer-how"></dd></div>
+      <div><dt data-word="whenToLeave"></dt><dd id="answer-when"></dd></div>
+      <div><dt data-word="howLong"></dt><dd id="answer-long"></dd></div>
+    </dl>
+    <div class="compare" id="answer-compare"></div>
+    <div class="backups" id="answer-backups"></div>
+  </section>
+
+  <section id="trip-detail" class="detail" hidden>
+    <h2 data-word="allWays"></h2>
+    <div class="tabs" role="tablist" id="trip-tabs"></div>
+    <ol class="steps" id="trip-steps"></ol>
+  </section>
+
+  <section id="trip-map-section" class="map-section" hidden>
+    <h2 data-word="mapTitle"></h2>
+    <svg id="trip-map" viewBox="0 0 360 300" role="img"></svg>
+    <ol class="places" id="trip-places"></ol>
+    <p class="note" data-word="mapNote"></p>
+  </section>
+
+  <section class="sources" id="trip-sources" hidden>
+    <h2 data-word="sourcesTitle"></h2>
+    <ul id="trip-source-list"></ul>
+    <p class="links"><a id="link-go" target="_blank" rel="noopener" data-word="checkGo"></a> · <a id="link-ttc" target="_blank" rel="noopener" data-word="checkTtc"></a> · <a id="link-venue" target="_blank" rel="noopener" data-word="checkVenue"></a></p>
+  </section>
+</main>
+</body>
+</html>
