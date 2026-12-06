@@ -100,6 +100,8 @@ class TrafficTests(unittest.TestCase):
     def test_past_departure_becomes_now(self):
         self.ask(depart="2026-12-01T00:00:00Z")
         self.assertEqual(json.loads(self.requests[0].data)["departureTime"], "2026-12-12T20:01:00Z")
+        self.ask(lon=-79.30, depart=None)
+        self.assertNotIn("departureTime", json.loads(self.requests[1].data), "no time means now, not a past second")
 
 
 if __name__ == "__main__":

@@ -130,8 +130,9 @@ def drive_time(place, lat, lon, depart=None, client="", opener=urlopen, now=None
         "destination": {"location": {"latLng": {"latitude": lat, "longitude": lon}}},
         "travelMode": "DRIVE",
         "routingPreference": "TRAFFIC_AWARE",
-        "departureTime": when.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
     }
+    if depart:  # without it Google uses "now"; a time even a second in the past is refused
+        body["departureTime"] = when.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     request = Request(URL, data=json.dumps(body).encode(), method="POST", headers={
         "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS})
     try:
