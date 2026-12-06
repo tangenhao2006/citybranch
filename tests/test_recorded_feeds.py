@@ -18,9 +18,16 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import io  # noqa: E402
+import zipfile  # noqa: E402
+from datetime import date  # noqa: E402
+
 import future_cities  # noqa: E402
 import future_toronto  # noqa: E402
 from live_fixtures import FIXTURES as SAMPLES, install  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import record_live_fixtures  # noqa: E402
 
 RECORDED = Path(__file__).resolve().parent / "fixtures" / "recorded"
 MANIFEST = json.loads((RECORDED / "manifest.json").read_text()) if (RECORDED / "manifest.json").exists() else {"files": {}}
@@ -215,6 +222,33 @@ class RecordedTimetables(unittest.TestCase):
     @needs("gtfs_paris_porte_de_paris.zip")
     def test_paris_porte_de_paris(self):
         self.check("gtfs_paris_porte_de_paris.zip")
+
+
+class TrimmedTimetable(unittest.TestCase):
+    def test_trimming_keeps_the_feed_dates_and_station_departures(self):
+        # Regression: LA Metro's feed starts with a service that never calls at Expo Park.
+        # Dropping it moved the feed's first day and made the recording day "outside".
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as feed:
+            feed.writestr("calendar.txt", "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+                          "early,1,1,1,1,1,1,1,20261205,20261205\nweek,1,1,1,1,1,1,1,20261206,20261219\n")
+            feed.writestr("routes.txt", "route_id,route_type\nE,0\nB,3\n")
+            feed.writestr("stops.txt", "stop_id,stop_name,stop_lon,parent_station\nS,Station,0,\nP,Platform,0,S\n"
+                          "W,West,-1,\nE1,East,1,\nFAR,Far,2,\n")
+            feed.writestr("trips.txt", "route_id,service_id,trip_id,direction_id\nE,week,a,0\nE,week,b,1\nE,early,c,0\nB,week,d,0\n")
+            feed.writestr("stop_times.txt", "trip_id,departure_time,stop_id,stop_sequence\n"
+                          "a,18:00:00,W,1\na,18:10:00,P,2\na,18:20:00,E1,3\na,18:30:00,FAR,4\n"
+                          "b,19:00:00,E1,1\nb,19:10:00,P,2\nb,19:20:00,W,3\n"
+                          "c,18:00:00,W,1\nc,18:10:00,E1,2\nd,18:10:00,P,1\nd,18:20:00,E1,2\n")
+        full = buffer.getvalue()
+        today = date(2026, 12, 6)
+        small = record_live_fixtures.trim_gtfs(full, (), ("0",), ("S",), today)
+        for offset in range(-1, 8):
+            day = today + timedelta(days=offset)
+            self.assertEqual(future_toronto.parse_gtfs(small, day, 1080, 1320, (), ("0",), ("S",)),
+                             future_toronto.parse_gtfs(full, day, 1080, 1320, (), ("0",), ("S",)))
+        with zipfile.ZipFile(io.BytesIO(small)) as feed:
+            self.assertNotIn("FAR", feed.read("stop_times.txt").decode())
 
 
 # Hand-written sample -> recorded response with the same shape.

@@ -262,6 +262,14 @@ def trim_gtfs(body, station_names, route_types, stop_ids, today):
         used_stops = platforms | next_stops
         used_stops |= {s.get("parent_station") for s in stops if s["stop_id"] in used_stops and s.get("parent_station")}
         services = {t["service_id"] for t in trips}
+        # parse_gtfs() takes the feed's first and last day from the earliest and latest calendar
+        # entries when feed_info has none. Keep those rows too so the trimmed feed spans the same days.
+        bounds = set()
+        if calendar:
+            bounds |= {min(calendar, key=lambda r: r["start_date"])["service_id"],
+                       max(calendar, key=lambda r: r["end_date"])["service_id"]}
+        added = [r for r in exceptions if r["exception_type"] == "1"]
+        edge_dates = [min(added, key=lambda r: r["date"]), max(added, key=lambda r: r["date"])] if added else []
         route_ids = {t["route_id"] for t in trips}
 
         output = io.BytesIO()
@@ -270,10 +278,12 @@ def trim_gtfs(body, station_names, route_types, stop_ids, today):
             if info_header:
                 write_rows(target, "feed_info", info_header, info)
             if calendar_header:
-                write_rows(target, "calendar", calendar_header, [r for r in calendar if r["service_id"] in services])
+                write_rows(target, "calendar", calendar_header,
+                           [r for r in calendar if r["service_id"] in services | bounds])
             if dates_header:
                 write_rows(target, "calendar_dates", dates_header,
-                           [r for r in exceptions if r["service_id"] in services and r["date"] in stamps])
+                           [r for r in exceptions if (r["service_id"] in services and r["date"] in stamps)
+                            or any(r is edge for edge in edge_dates)])
             write_rows(target, "routes", routes_header, [r for r in routes if r["route_id"] in route_ids])
             write_rows(target, "stops", stops_header, [s for s in stops if s["stop_id"] in used_stops])
             write_rows(target, "trips", trips_header, trips)
@@ -287,8 +297,17 @@ def gtfs(city):
     else:
         url, names, types, ids = future_cities.GTFS[city]
     today = datetime.now(timezone.utc).date()
-    return url, future_toronto.download(url, limit=400_000_000, timeout=600), \
-        lambda body: trim_gtfs(body, names, types, ids, today)
+
+    def trim(body):
+        small = trim_gtfs(body, names, types, ids, today)
+        # The trimmed feed must give exactly the schedule the full feed gives.
+        for offset in (0, 1, 6):
+            day = today + timedelta(days=offset)
+            full, cut = (future_toronto.parse_gtfs(feed, day, 1080, 1320, names, types, ids) for feed in (body, small))
+            if full != cut:
+                raise ValueError(f"Trimmed feed differs from the full feed on {day}")
+        return small
+    return url, future_toronto.download(url, limit=400_000_000, timeout=600), trim
 
 
 SOURCES = {
