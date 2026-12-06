@@ -102,7 +102,7 @@ def classify(tags):
         return ("rail", "")
     if tags.get("natural") == "water":
         return ("water", "")
-    if tags.get("leisure") == "stadium" or any(word in name for word in VENUE_NAMES):
+    if tags.get("leisure") == "stadium" or name in VENUE_NAMES:  # exact: not "Premier Inn London Wembley Stadium"
         return ("venue", name)
     return None
 

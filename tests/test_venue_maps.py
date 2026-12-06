@@ -27,6 +27,7 @@ class VenueMapTests(unittest.TestCase):
             way({"railway": "rail", "service": "siding"}, [(-0.2990, 51.5546), (-0.2710, 51.5550)]),
             way({"leisure": "stadium", "name": "Wembley Stadium"}, [(-0.2810, 51.5552), (-0.2780, 51.5552), (-0.2780, 51.5568), (-0.2810, 51.5552)]),
             way({"building": "yes", "name": "Stadium Retail Park"}, [(-0.2812, 51.5614), (-0.2800, 51.5614), (-0.2800, 51.5610)]),
+            way({"building": "hotel", "name": "Premier Inn London Wembley Stadium"}, [(-0.2830, 51.5590), (-0.2825, 51.5590), (-0.2825, 51.5594)]),
             way({"highway": "residential", "name": "Tiny Mews"}, [(-0.2900, 51.5500), (-0.2901, 51.5500)]),
             way({"highway": "primary", "name": "Far Road"}, [(-0.2000, 51.6000), (-0.1990, 51.6010)]),
         ]}
@@ -38,6 +39,7 @@ class VenueMapTests(unittest.TestCase):
         self.assertEqual(sum(1 for kind, _ in kinds if kind == "rail"), 1, "sidings are left out")
         self.assertEqual(sum(1 for kind, _ in kinds if kind == "path"), 1, "pavements and unnamed paths are left out")
         self.assertNotIn(("venue", "Stadium Retail Park"), kinds)
+        self.assertNotIn(("venue", "Premier Inn London Wembley Stadium"), kinds, "a hotel named after the stadium is not it")
         self.assertNotIn(("street", "Tiny Mews"), kinds, "a few metres of road is noise")
         self.assertNotIn(("major", "Far Road"), kinds, "outside the box")
         self.assertEqual(kinds[0][0], "venue", "areas are drawn under the roads")
