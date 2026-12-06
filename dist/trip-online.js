@@ -220,29 +220,43 @@ const CityTripOnline=(()=>{
       patterns.push(itinerary);
       if(patterns.length===4)break;
     }
-    // When that leaves fewer than two ways, ask again from the stadium's own stations (Wembley
-    // Park first), with the walk there from the stands in front.
+    // Ask again from one of the stadium's own stations, with the walk there from the stands in
+    // front; keep the first trip that really starts with that station's line.
+    async function fromStation(id){
+      const mode=route.modes[id];
+      const stop=route.places[mode.board];
+      const at={lat:stop.at[1],lon:stop.at[0]};
+      const answer=await from(at,ready(0)[0]+mode.walk);
+      for(const itinerary of answer.itineraries){
+        const ride=firstRide(itinerary);
+        const crowd=ride&&crowdStop(ride,route);
+        if(!ride||busNear(itinerary)||crowd===null||(mode.kind==='rail'&&crowd!==id))continue;
+        const rest=itinerary.legs.filter((leg,i)=>!(i===0&&leg.mode==='WALK'&&leg.end-leg.start<=2));
+        const start=ride.start-mode.walk-(rest[0]===ride?0:rest[0].end-rest[0].start);
+        const walk={mode:'WALK',start,end:start+mode.walk,path:stop.walk||null,
+          from:{name:null,lat:route.places.field.at[1],lon:route.places.field.at[0]},to:{name:ride.from.name,lat:at.lat,lon:at.lon},
+          route:'',headsign:'',agency:'',color:null,realTime:false,distance:null};
+        const joined={...itinerary,start,legs:[walk,...rest]};
+        if(patterns.some(other=>signature(other)===signature(joined)))continue;
+        patterns.push(joined);
+        return;
+      }
+    }
+    const stationIds=route.defaultModes.filter(id=>['train','rail'].includes(route.modes[id]?.kind));
+    // When that leaves fewer than two ways (Wembley, after the buses are left out), start from
+    // the stations in order, Wembley Park first.
     if(route.noBusWithin&&patterns.length<2){
-      const stations=[...new Set(route.defaultModes.map(id=>route.modes[id]).filter(mode=>['train','rail'].includes(mode.kind)))];
-      for(const mode of stations){
-        const stop=route.places[mode.board];
-        const at={lat:stop.at[1],lon:stop.at[0]};
-        const answer=await from(at,ready(0)[0]+mode.walk);
-        for(const itinerary of answer.itineraries){
-          const ride=firstRide(itinerary);
-          if(!ride||busNear(itinerary)||crowdStop(ride,route)===null)continue;
-          const rest=itinerary.legs.filter((leg,i)=>!(i===0&&leg.mode==='WALK'&&leg.end-leg.start<=2));
-          const start=ride.start-mode.walk-(rest[0]===ride?0:rest[0].end-rest[0].start);
-          const walk={mode:'WALK',start,end:start+mode.walk,path:stop.walk||null,
-            from:{name:null,lat:route.places.field.at[1],lon:route.places.field.at[0]},to:{name:ride.from.name,lat:at.lat,lon:at.lon},
-            route:'',headsign:'',agency:'',color:null,realTime:false,distance:null};
-          const joined={...itinerary,start,legs:[walk,...rest]};
-          if(patterns.some(other=>signature(other)===signature(joined)))continue;
-          patterns.push(joined);
-          break;
-        }
+      for(const id of stationIds){
+        await fromStation(id);
         if(patterns.length>=3)break;
       }
+    }
+    // A rail line that the stadium-side answer left out (Transitous from Citi Field gives only
+    // the 7, never the LIRR next door) is asked for from its own station, so it can be compared.
+    const covered=new Set(patterns.map(itinerary=>crowdStop(firstRide(itinerary),route)));
+    for(const id of stationIds){
+      if(patterns.length>=4)break;
+      if(route.modes[id].kind==='rail'&&!covered.has(id))await fromStation(id);
     }
     const options=[];
     for(const itinerary of patterns){

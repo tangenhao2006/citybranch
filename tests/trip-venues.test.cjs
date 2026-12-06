@@ -390,3 +390,34 @@ test('venue street maps: OpenStreetMap files, when built, cover the stadium and 
     for(const label of route.mapLabels.slice(0,3))assert.ok(map.lines.some(([,name])=>name===label),route.venue+' '+label);
   }
 });
+
+test('Citi Field online: the LIRR, which the stadium-side answer leaves out, is asked for from its own platform',async()=>{
+  const base=plan(NEWYORK,[...every(5,'west')]);
+  const iso=minute=>O.isoAt(DATE,minute,NEWYORK.zone);
+  const near=(a,place)=>Math.abs(a.lat-NEWYORK.places[place].at[1])<.0003&&Math.abs(a.lon-NEWYORK.places[place].at[0])<.0003;
+  const stop=place=>({name:{willets:'Mets-Willets Point',lirr:'Mets-Willets Point LIRR'}[place],lat:NEWYORK.places[place].at[1],lon:NEWYORK.places[place].at[0]});
+  const gct={name:'Grand Central',lat:40.7527,lon:-73.9772};
+  const ride=(start,from,mode,route,minutes)=>({startTime:iso(start),endTime:iso(start+minutes),transfers:0,legs:[
+    {mode,routeShortName:route,startTime:iso(start+1),endTime:iso(start+minutes),from,to:gct}]});
+  const asked=[];
+  const api={
+    transit:async(from,to,date,minute,{zone})=>{
+      asked.push(from);
+      if(near(from,'lirr'))return O.readPlan({itineraries:[ride(minute+3,stop('lirr'),'RAIL','Port Washington Branch',22)]},date,zone);
+      return O.readPlan({itineraries:[ride(minute+9,stop('willets'),'SUBWAY','7',40)]},date,zone);
+    },
+    drive:async()=>null,
+  };
+  const result=await O.build({base,dest:gct,date:DATE,api,route:NEWYORK});
+  const transit=result.options.filter(option=>option.kind==='transit');
+  assert.deepEqual(transit.map(option=>option.crowd).sort(),['lirr','subway']);
+  const lirr=transit.find(option=>option.crowd==='lirr');
+  assert.equal(lirr.legs[0].mode,'WALK','the walk from the stands comes first');
+  assert.ok(lirr.line[1]>0,'the LIRR platform queue counts');
+  assert.ok(asked.length<=10,'a handful of requests: '+asked.length);
+  // When the first answer already has the LIRR, nobody asks again.
+  const again=await O.build({base,dest:gct,date:DATE,route:NEWYORK,api:{drive:async()=>null,transit:async(from,to,date,minute,{zone})=>{
+    return O.readPlan({itineraries:[ride(minute+9,stop('willets'),'SUBWAY','7',40),ride(minute+9,stop('lirr'),'RAIL','Port Washington Branch',22)]},date,zone);
+  }}});
+  assert.equal(again.options.filter(option=>option.crowd==='lirr').length,1,'the LIRR is shown once');
+});
