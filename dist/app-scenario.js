@@ -67,7 +67,14 @@ function renderDemoStory() {
   const card=$('demo-story');
   const candidate=advisorReport?.ranked[advisorReport.applied];
   const demo=demoActive&&candidate;
+  const wasHidden=card.hidden;
   card.hidden=!demo&&!resultStory;
+  // Animate after the text is in place; keyed on the numbers so a language switch stays still.
+  const key=[demo?'demo':'story',baseline.config.people,baseline.lastBoard,variant?.lastBoard,candidate?.last].join('|');
+  if(!card.hidden)queueMicrotask(()=>{
+    if(wasHidden)CityMotion.enter(card,{y:12});
+    if(CityMotion.changed(card,key)&&!wasHidden)CityMotion.flash($('demo-times'));
+  });
   card.classList.toggle('result-story',!demo);
   $('demo-metric-label').textContent=msg(baseline.config.profile==='commute'?'profileLast':'last');
   if(card.hidden) return;

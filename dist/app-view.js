@@ -139,6 +139,7 @@ function rebuild() {
   $('weather-result').hidden=true;
   $('incident-error').hidden=true;
   for(const card of cards) card.map.dispose?.();
+  const shownBefore=cards.length;
   cards=[];
   mapRegion.replaceChildren();
   mapRegion.classList.toggle('compare',Boolean(variant||fork));
@@ -163,6 +164,7 @@ function rebuild() {
   renderAppliedCommand();
   renderDemoStory();
   render();
+  if(shownBefore&&cards.length>shownBefore)CityMotion.enter(cards.slice(shownBefore).map(card=>card.element),{y:0,x:24,stagger:.08});
 }
 function endTime() {
   return Math.max(baseline.duration,variant?.duration || 0,fork?.duration || 0);
@@ -366,7 +368,12 @@ function renderMetrics() {
     });
     p.style.gridColumn='1/-1';items.push(p);
   }
+  const previous=$('metrics').dataset.motionValues?JSON.parse($('metrics').dataset.motionValues):null;
+  const values=items.map(item=>item.textContent);
   $('metrics').replaceChildren(...items);
+  if(previous&&previous.language===language&&previous.values.length===values.length)
+    for(const [i,item] of items.entries())if(previous.values[i]!==values[i])CityMotion.flash(item);
+  $('metrics').dataset.motionValues=JSON.stringify({language,values});
 }
 function tick(now) {
   frameRequest=0;

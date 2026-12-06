@@ -257,7 +257,10 @@
     current={...input,rideHistory,results:input.cases.map((a,i)=>CityFutureToronto.compare(
       {...a,rideProfile:rideHistory?.cases[i]}, {...data,shuttle:route,historyWeather:data.seasonal?.kinds[i]},input.plans[i]))};
     showResults();
+    const firstShow=$id('future-results').hidden;
     $id('future-results').hidden=false;
+    // Plain-language lines first, then the A/B/C table rows.
+    if(firstShow)CityMotion.enter([...$id('future-insight').children,...$id('future-result-rows').rows],{y:8,stagger:.04});
     replay.install(current,route,data.rail.status,site);
     setStatus(dirty?'stale':weatherStatus||(result?'ready':'static'));
     $id('future-defaults-note').hidden=!automatic;

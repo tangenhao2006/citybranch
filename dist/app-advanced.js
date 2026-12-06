@@ -294,13 +294,17 @@ async function copyShare(){
 // under the results so the main flow is: pick a scenario, change one condition, read the result.
 const advancedTabs=[...document.querySelectorAll('#advanced-analysis [role=tab]')];
 function showAdvanced(name,open){
-  for(const tab of advancedTabs){
+  const before=advancedTabs.findIndex(tab=>tab.getAttribute('aria-selected')==='true');
+  for(const [i,tab] of advancedTabs.entries()){
     const active=tab.dataset.advanced===name;
+    const pane=$(tab.getAttribute('aria-controls'));
     tab.setAttribute('aria-selected',String(active));
     tab.tabIndex=active?0:-1;
-    $(tab.getAttribute('aria-controls')).hidden=!active;
+    // The new pane slides in from the side of the tab it came from (mirrored for Arabic).
+    if(active&&pane.hidden&&$('advanced-analysis').open)CityMotion.enter(pane,{y:0,x:i>before?14:-14});
+    pane.hidden=!active;
   }
-  if(open)$('advanced-analysis').open=true;
+  if(open&&!$('advanced-analysis').open)CityMotion.setFold($('advanced-analysis'),true);
 }
 for(const [i,tab] of advancedTabs.entries()){
   tab.addEventListener('click',()=>showAdvanced(tab.dataset.advanced,true));
