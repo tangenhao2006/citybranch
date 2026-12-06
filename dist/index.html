@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=report-1">
+<link rel="stylesheet" href="./style.css?v=ui-p1-1">
 <script defer src="./place-names.js?v=names-1"></script>
 <script defer src="./venue.js?v=20261203-15"></script>
 <script defer src="./venues.js?v=homepage-1"></script>
@@ -21,13 +21,13 @@
 <script defer src="./branch.js?v=20261203-15"></script>
 <script defer src="./advisor.js?v=20261203-15"></script>
 <script defer src="./stress.js?v=homepage-1"></script>
-<script defer src="./i18n.js?v=report-1"></script>
+<script defer src="./i18n.js?v=ui-p1-1"></script>
 <script defer src="./locale-input.js?v=20261203-15"></script>
 <script defer src="./pin-layout.js?v=ui-p0-1"></script>
 <script defer src="./map.js?v=ui-p0-1"></script>
 <script defer src="./map3d.js?v=ui-p0-1"></script>
 <script defer src="./natural-input.js?v=natural-1"></script>
-<script defer src="./app.js?v=ui-p0-1"></script>
+<script defer src="./app.js?v=ui-p1-1"></script>
 <script defer src="./report.js?v=report-1"></script>
 <script defer src="./report-ui.js?v=report-1"></script>
 <script defer src="./rain-behavior.js?v=20261203-15"></script>
@@ -41,10 +41,10 @@
 <script defer src="./nyc-ride-data.js?v=future-cities-1"></script>
 <script defer src="./future-ride-history.js?v=future-cities-1"></script>
 <script defer src="./future-toronto.js?v=ui-p0-1"></script>
-<script defer src="./future-replay.js?v=future-cities-1"></script>
+<script defer src="./future-replay.js?v=ui-p1-1"></script>
 <script defer src="./future-map-data.js?v=future-maps-1"></script>
 <script defer src="./future-venues.js?v=future-coverage-1"></script>
-<script defer src="./future-toronto-ui.js?v=report-1"></script>
+<script defer src="./future-toronto-ui.js?v=ui-p1-1"></script>
 </head>
 <body>
 <header class="top">
@@ -283,6 +283,14 @@
 <p id="report-status" class="report-status" role="status" aria-live="polite" hidden></p>
 <div id="metrics" class="metrics"></div>
 </section>
+<details class="advanced-analysis" id="advanced-analysis">
+<summary><strong data-copy="advancedAnalysis"></strong> <span data-copy="advancedAnalysisHint"></span></summary>
+<div class="advanced-tabs" role="tablist" data-aria="advancedAnalysis">
+  <button type="button" role="tab" id="advanced-tab-branch" aria-controls="advanced-pane-branch" aria-selected="true" data-advanced="branch" data-copy="advancedTabBranch"></button>
+  <button type="button" role="tab" id="advanced-tab-advisor" aria-controls="advanced-pane-advisor" aria-selected="false" tabindex="-1" data-advanced="advisor" data-copy="advancedTabAdvisor"></button>
+  <button type="button" role="tab" id="advanced-tab-review" aria-controls="advanced-pane-review" aria-selected="false" tabindex="-1" data-advanced="review" data-copy="advancedTabReview"></button>
+</div>
+<div class="advanced-pane" role="tabpanel" id="advanced-pane-branch" aria-labelledby="advanced-tab-branch">
 <section class="branch-panel" aria-labelledby="branch-heading">
   <div class="branch-head">
     <div><h2 id="branch-heading" data-copy="branchTitle"></h2><p data-copy="branchHint"></p></div>
@@ -300,8 +308,10 @@
     <button id="branch-jump" type="button" class="ghost" data-copy="branchJump" hidden></button>
   </div>
 </section>
-<details class="advisor" id="advisor">
-  <summary><strong data-copy="advisorTitle"></strong> <span data-copy="advisorGoal"></span></summary>
+</div>
+<div class="advanced-pane" role="tabpanel" id="advanced-pane-advisor" aria-labelledby="advanced-tab-advisor" hidden>
+<section class="advisor" id="advisor" aria-labelledby="advisor-title">
+  <h2 class="advisor-title"><span id="advisor-title" data-copy="advisorTitle"></span> <small data-copy="advisorGoal"></small></h2>
   <div class="advisor-help">
     <p data-copy="advisorHint"></p>
     <div class="advisor-examples">
@@ -335,7 +345,9 @@
       </div>
     </div>
   </section>
-</details>
+</section>
+</div>
+<div class="advanced-pane" role="tabpanel" id="advanced-pane-review" aria-labelledby="advanced-tab-review" hidden>
 <section class="review-panel" id="review-panel" aria-labelledby="review-title">
   <div class="review-head"><div><h2 id="review-title" data-copy="replayTitle"></h2><p data-copy="replayHint"></p></div>
     <button id="share-copy" class="ghost" type="button" data-copy="shareLabel"></button></div>
@@ -344,6 +356,8 @@
   <div id="peak-buttons" class="peak-buttons"></div>
   <p id="replay-detail" role="status" aria-live="polite"></p>
 </section>
+</div>
+</details>
 <footer><span>CityBranch</span><span data-copy="footer"></span></footer>
 </div>
 <section id="future-panel" hidden aria-labelledby="future-title">
@@ -366,70 +380,73 @@
         <label><span data-future="date"></span><input id="future-date" type="date" required></label>
         <label><span data-future="time"></span><input id="future-time" type="time" value="22:00" required></label>
       </div>
-      <fieldset class="future-fields">
-        <legend data-future="assumptions"></legend>
-        <p class="future-full future-note" data-future="rangeHelp"></p>
-        <label><span data-future="people"></span><input id="future-people" dir="ltr" value="2000" required maxlength="17"></label>
-        <label><span data-future="release"></span><input id="future-release" dir="ltr" value="15–25" required maxlength="17"></label>
-        <label><span data-future="gates"></span><input id="future-gates" dir="ltr" value="20/50/30" required maxlength="25"></label>
-        <label><span data-future="gateStress"></span><input id="future-gates2" dir="ltr" value="20/50/30" required maxlength="25"></label>
-        <label><span data-future="railShare"></span><input id="future-rail" type="number" min="0" max="100" value="20" required></label>
-        <label><span data-future="eastShare"></span><input id="future-east" type="number" min="0" max="100" value="60" required></label>
-        <label><span data-future="ttcShare"></span><input id="future-ttc-share" type="number" min="0" max="100" value="15" required></label>
-        <label><span data-future="shuttleShare"></span><input id="future-shuttle-share" type="number" min="0" max="100" value="25" required></label>
-        <label><span data-future="carShare"></span><input id="future-car-share" type="number" min="0" max="100" value="25" required></label>
-        <label><span data-future="rideShare"></span><input id="future-ride-share" type="number" min="0" max="100" value="15" required></label>
-        <p class="future-full future-note" data-future="rideAutomatic"></p>
-        <button id="future-mixed" type="button" class="ghost future-full" data-future="mixed"></button>
-        <label><span data-future="railSeats"></span><input id="future-go-seats" dir="ltr" value="120–200" required maxlength="17"></label>
-        <label><span data-future="busSeats"></span><input id="future-seats" dir="ltr" value="40–50" required maxlength="17"></label>
-        <label class="future-check future-full" data-local-only hidden><input id="future-rail-open" type="checkbox" checked><span data-future="primaryOperating"></span></label>
-        <label class="future-check future-full"><input id="future-ttc" type="checkbox"><span data-future="ttc"></span></label>
-        <details class="future-full future-mode-settings" id="future-local-estimates" hidden>
-          <summary data-future="localEstimates"></summary>
-          <p class="future-note" data-future="localEstimateNote"></p>
-          <div class="future-fields">
-            <label><span data-future="headway"></span><input id="future-headway" type="number" min="0" max="120" value="0" required></label>
-            <label><span data-future="lastRail"></span><input id="future-last-rail" type="time" value="00:30" required></label>
-            <label><span data-future="roadMinutes"></span><input id="future-road-minutes" type="number" min="1" max="120" value="10" required></label>
-            <label data-modeled-rides><span data-future="localRideWait"></span><input id="future-local-ride-wait" type="number" min="0" max="120" value="10" required></label>
-            <label data-modeled-rides><span data-future="localRideRate"></span><input id="future-local-ride-rate" type="number" min="0" max="120" value="3" required></label>
+      <details class="future-advanced" id="future-advanced">
+        <summary><strong data-future="advancedAssumptions"></strong> <span id="future-advanced-summary" dir="auto"></span></summary>
+        <fieldset class="future-fields">
+          <legend data-future="assumptions"></legend>
+          <p class="future-full future-note" data-future="rangeHelp"></p>
+          <label><span data-future="people"></span><input id="future-people" dir="ltr" value="2000" required maxlength="17"></label>
+          <label><span data-future="release"></span><input id="future-release" dir="ltr" value="15–25" required maxlength="17"></label>
+          <label><span data-future="gates"></span><input id="future-gates" dir="ltr" value="20/50/30" required maxlength="25"></label>
+          <label><span data-future="gateStress"></span><input id="future-gates2" dir="ltr" value="20/50/30" required maxlength="25"></label>
+          <label><span data-future="railShare"></span><input id="future-rail" type="number" min="0" max="100" value="20" required></label>
+          <label><span data-future="eastShare"></span><input id="future-east" type="number" min="0" max="100" value="60" required></label>
+          <label><span data-future="ttcShare"></span><input id="future-ttc-share" type="number" min="0" max="100" value="15" required></label>
+          <label><span data-future="shuttleShare"></span><input id="future-shuttle-share" type="number" min="0" max="100" value="25" required></label>
+          <label><span data-future="carShare"></span><input id="future-car-share" type="number" min="0" max="100" value="25" required></label>
+          <label><span data-future="rideShare"></span><input id="future-ride-share" type="number" min="0" max="100" value="15" required></label>
+          <p class="future-full future-note" data-future="rideAutomatic"></p>
+          <button id="future-mixed" type="button" class="ghost future-full" data-future="mixed"></button>
+          <label><span data-future="railSeats"></span><input id="future-go-seats" dir="ltr" value="120–200" required maxlength="17"></label>
+          <label><span data-future="busSeats"></span><input id="future-seats" dir="ltr" value="40–50" required maxlength="17"></label>
+          <label class="future-check future-full" data-local-only hidden><input id="future-rail-open" type="checkbox" checked><span data-future="primaryOperating"></span></label>
+          <label class="future-check future-full"><input id="future-ttc" type="checkbox"><span data-future="ttc"></span></label>
+          <details class="future-full future-mode-settings" id="future-local-estimates" hidden>
+            <summary data-future="localEstimates"></summary>
+            <p class="future-note" data-future="localEstimateNote"></p>
+            <div class="future-fields">
+              <label><span data-future="headway"></span><input id="future-headway" type="number" min="0" max="120" value="0" required></label>
+              <label><span data-future="lastRail"></span><input id="future-last-rail" type="time" value="00:30" required></label>
+              <label><span data-future="roadMinutes"></span><input id="future-road-minutes" type="number" min="1" max="120" value="10" required></label>
+              <label data-modeled-rides><span data-future="localRideWait"></span><input id="future-local-ride-wait" type="number" min="0" max="120" value="10" required></label>
+              <label data-modeled-rides><span data-future="localRideRate"></span><input id="future-local-ride-rate" type="number" min="0" max="120" value="3" required></label>
+            </div>
+          </details>
+          <details class="future-full future-mode-settings">
+            <summary data-future="modeSettings"></summary>
+            <p class="future-note" data-future="modeNote"></p>
+            <div class="future-fields">
+              <label><span data-future="carOccupancy"></span><input id="future-car-occupancy" type="number" min="1" max="8" value="2" required></label>
+              <label><span data-future="carRelease"></span><input id="future-car-release" type="number" min="0" max="120" value="8" required></label>
+              <label><span data-future="rideOccupancy"></span><input id="future-ride-occupancy" type="number" min="1" max="8" value="2" required></label>
+              <label><span data-future="roadCapacity"></span><input id="future-road-capacity" type="number" min="0" max="300" value="12" required></label>
+              <label><span data-future="ttcWait"></span><input id="future-ttc-wait" type="number" min="0" max="120" value="5" required></label>
+            </div>
+          </details>
+          <button id="future-weather-compare" class="ghost future-full" type="button" data-future="weatherCompare"></button>
+        </fieldset>
+        <fieldset class="future-plans">
+          <legend data-future="plans"></legend>
+          <div class="future-fields"><strong>A</strong>
+            <label><span data-future="fleet"></span><input id="future-fleet-a" dir="ltr" value="4–5" required maxlength="17"></label>
+            <label><span data-future="weather"></span><select id="future-weather-a"></select></label>
           </div>
-        </details>
-        <details class="future-full future-mode-settings">
-          <summary data-future="modeSettings"></summary>
-          <p class="future-note" data-future="modeNote"></p>
-          <div class="future-fields">
-            <label><span data-future="carOccupancy"></span><input id="future-car-occupancy" type="number" min="1" max="8" value="2" required></label>
-            <label><span data-future="carRelease"></span><input id="future-car-release" type="number" min="0" max="120" value="8" required></label>
-            <label><span data-future="rideOccupancy"></span><input id="future-ride-occupancy" type="number" min="1" max="8" value="2" required></label>
-            <label><span data-future="roadCapacity"></span><input id="future-road-capacity" type="number" min="0" max="300" value="12" required></label>
-            <label><span data-future="ttcWait"></span><input id="future-ttc-wait" type="number" min="0" max="120" value="5" required></label>
+          <div class="future-fields"><strong>B</strong>
+            <label><span data-future="fleet"></span><input id="future-fleet-b" dir="ltr" value="8–9" required maxlength="17"></label>
+            <label><span data-future="weather"></span><select id="future-weather-b"></select></label>
+            <label class="future-ttc-override"><span data-future="ttcChanged"></span><select id="future-ttc-b"></select></label>
+            <label class="future-ttc-override" data-local-only hidden><span data-future="primaryPlan"></span><select id="future-station-b"></select></label>
+            <label class="future-ttc-override"><span data-future="redirect"></span><input id="future-redirect-b" type="number" min="0" max="100" value="0" required></label>
           </div>
-        </details>
-        <button id="future-weather-compare" class="ghost future-full" type="button" data-future="weatherCompare"></button>
-      </fieldset>
-      <fieldset class="future-plans">
-        <legend data-future="plans"></legend>
-        <div class="future-fields"><strong>A</strong>
-          <label><span data-future="fleet"></span><input id="future-fleet-a" dir="ltr" value="4–5" required maxlength="17"></label>
-          <label><span data-future="weather"></span><select id="future-weather-a"></select></label>
-        </div>
-        <div class="future-fields"><strong>B</strong>
-          <label><span data-future="fleet"></span><input id="future-fleet-b" dir="ltr" value="8–9" required maxlength="17"></label>
-          <label><span data-future="weather"></span><select id="future-weather-b"></select></label>
-          <label class="future-ttc-override"><span data-future="ttcChanged"></span><select id="future-ttc-b"></select></label>
-          <label class="future-ttc-override" data-local-only hidden><span data-future="primaryPlan"></span><select id="future-station-b"></select></label>
-          <label class="future-ttc-override"><span data-future="redirect"></span><input id="future-redirect-b" type="number" min="0" max="100" value="0" required></label>
-        </div>
-        <div class="future-fields"><strong>C</strong>
-          <label><span data-future="fleet"></span><input id="future-fleet-c" dir="ltr" value="12–13" required maxlength="17"></label>
-          <label><span data-future="weather"></span><select id="future-weather-c"></select></label>
-          <label class="future-ttc-override"><span data-future="ttcChanged"></span><select id="future-ttc-c"></select></label>
-          <label class="future-ttc-override" data-local-only hidden><span data-future="primaryPlan"></span><select id="future-station-c"></select></label>
-          <label class="future-ttc-override"><span data-future="redirect"></span><input id="future-redirect-c" type="number" min="0" max="100" value="15" required></label>
-        </div>
-      </fieldset>
+          <div class="future-fields"><strong>C</strong>
+            <label><span data-future="fleet"></span><input id="future-fleet-c" dir="ltr" value="12–13" required maxlength="17"></label>
+            <label><span data-future="weather"></span><select id="future-weather-c"></select></label>
+            <label class="future-ttc-override"><span data-future="ttcChanged"></span><select id="future-ttc-c"></select></label>
+            <label class="future-ttc-override" data-local-only hidden><span data-future="primaryPlan"></span><select id="future-station-c"></select></label>
+            <label class="future-ttc-override"><span data-future="redirect"></span><input id="future-redirect-c" type="number" min="0" max="100" value="15" required></label>
+          </div>
+        </fieldset>
+      </details>
       <button id="future-run" class="primary" type="submit" data-future="run"></button>
       <p id="future-status" class="future-note" role="status"></p>
     </form>
@@ -457,6 +474,7 @@
           <button id="future-report-csv" class="ghost" type="button" data-future-shared="reportCsv"></button>
           <p id="future-report-status" role="status" aria-live="polite" hidden></p>
         </div>
+        <p class="future-note future-defaults-note" id="future-defaults-note" data-future="defaultsNote" hidden></p>
         <p class="future-note" data-future="modelNote"></p>
         <p class="future-note" data-future="caseNote"></p>
         <div class="future-table">
@@ -476,6 +494,8 @@
             </table>
           </div>
         </details>
+        <details class="future-replay-fold" id="future-replay-fold">
+        <summary data-future="replayFold"></summary>
         <section class="future-replay" aria-labelledby="future-replay-title">
           <div class="future-replay-heading">
             <h3 id="future-replay-title" data-future="replay"></h3>
@@ -533,11 +553,11 @@
           </div>
           <div id="future-replay-map"></div>
         </section>
+        </details>
       </section>
       <section class="future-sources" aria-labelledby="future-sources-title">
-        <h2 id="future-sources-title" data-future="sources"></h2>
-        <p class="future-note" id="future-snapshot"></p>
-        <p class="future-note" lang="en" data-toronto-only>Data used in this product or service is provided with the permission of Metrolinx. Metrolinx makes no representations or warranties of any kind, express or implied, with respect to the Data and assumes no responsibility for the accuracy or currency of the data used in this product or service.</p>
+        <details class="future-sources-fold" id="future-sources-fold">
+        <summary><h2 id="future-sources-title" data-future="sources"></h2> <span class="future-note" id="future-snapshot"></span></summary>
         <details open><summary><b id="future-rail-title"></b> <span id="future-rail-state"></span></summary><ul id="future-trains"></ul><a id="future-rail-link" href="https://www.gotransit.com/en/partner-with-us/software-developers" target="_blank" rel="noopener"></a></details>
         <details id="future-road-panel"><summary><b id="future-road-title"></b> <span id="future-roads-state"></span></summary><ul id="future-restrictions"></ul><a id="future-road-link" href="https://open.toronto.ca/dataset/road-restrictions/" target="_blank" rel="noopener"></a></details>
         <details><summary><b id="future-weather-title"></b> <span id="future-weather-state"></span></summary><ul id="future-hours"></ul><a id="future-weather-link" href="https://api.weather.gc.ca/collections/citypageweather-realtime" target="_blank" rel="noopener"></a></details>
@@ -554,8 +574,10 @@
           <a href="https://open.toronto.ca/dataset/traffic-volumes-midblock-vehicle-speed-volume-and-classification-counts/" target="_blank" rel="noopener">Midblock counts</a> ·
           <a href="https://open.toronto.ca/dataset/traffic-volumes-at-intersections-for-all-modes/" target="_blank" rel="noopener">Intersection counts</a>
         </details>
-        <p class="future-note" data-toronto-only data-future="license"></p>
+        </details>
         <p class="future-note" id="future-local-coverage" hidden></p>
+        <p class="future-note" lang="en" data-toronto-only>Data used in this product or service is provided with the permission of Metrolinx. Metrolinx makes no representations or warranties of any kind, express or implied, with respect to the Data and assumes no responsibility for the accuracy or currency of the data used in this product or service.</p>
+        <p class="future-note" data-toronto-only data-future="license"></p>
       </section>
     </div>
   </div>

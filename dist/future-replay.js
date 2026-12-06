@@ -240,12 +240,28 @@ const CityFutureReplay=(()=>{
     new ResizeObserver(drawChart).observe(chart);
     new ResizeObserver(drawMap).observe(map);
 
+    // The replay is folded by default. While it is closed the map stays at the top of the board
+    // as a static map; opening the replay moves it next to the queues so it can animate.
+    const fold=get('replay-fold');
+    function placeMap(){
+      const inReplay=Boolean(model)&&(!fold||fold.open);
+      if(inReplay){
+        get('replay-map').append(figure);
+        get('map-home').hidden=true;
+        map.hidden=false;
+      }else{
+        if(!fold?.open)pause();
+        map.hidden=true;
+        get('map-home').hidden=false;
+        get('map-home').append(figure);
+      }
+    }
+    fold?.addEventListener('toggle',placeMap);
+
     function reset(){
       pause();
       model=null;
-      map.hidden=true;
-      get('map-home').hidden=false;
-      get('map-home').append(figure);
+      placeMap();
     }
 
     function install(result,route,coverage,site){
@@ -256,9 +272,7 @@ const CityFutureReplay=(()=>{
       slider.max=horizon();
       caseSelect.value='1';
       mapPlan.value='0';
-      get('replay-map').append(figure);
-      get('map-home').hidden=true;
-      map.hidden=false;
+      placeMap();
       collectEvents();
       seek(0);
       translate();

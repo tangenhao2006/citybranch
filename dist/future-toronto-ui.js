@@ -11,6 +11,10 @@
     nyRideMethod:['NYC TLC Zone 93 completed trips, June–July 2025, and Citi Field home games. Uses comparable hours and the extra pickups on game days. Summer observations are an approximation for other seasons.','使用 NYC TLC 第 93 区 2025 年 6–7 月完单和 Citi Field 主场赛程，按可比时段及比赛日接客增量估算。非夏季把这组数据作为近似。','Courses TLC zone 93, juin–juillet 2025, et matchs à Citi Field. Heures comparables et surplus les jours de match. Approximation hors été.','Viajes TLC de la zona 93, junio–julio de 2025, y partidos en Citi Field. Horas comparables y recogidas adicionales. Aproximación fuera de verano.','Поездки TLC в зоне 93 за июнь–июль 2025 и матчи Citi Field. Сравниваются часы и прирост поездок. Для других сезонов это приближение.','رحلات الدائرة 93 في يونيو ويوليو 2025 ومباريات سيتي فيلد. تُستخدم الساعات المتشابهة والرحلات الإضافية. تقدير لبقية الفصول.'],
     nyCoverage:['Parking release is modeled. Local road restrictions are unavailable.','停车放行为模拟假设，未接入当地封路资料。','Sortie du parking modélisée. Restrictions locales indisponibles.','Salida de aparcamiento simulada. Cierres locales no disponibles.','Выезд с парковки смоделирован. Данные о перекрытиях недоступны.','مغادرة المواقف محاكاة. الإغلاقات المحلية غير متاحة.'],
     nyRideAutomatic:['Ride-hail values use NYC TLC history. Mode shares are editable event assumptions.','网约车等待和接客量使用纽约 TLC 历史数据估算。出行比例可调整。','Les paramètres VTC proviennent de l’historique TLC. Les parts modales sont réglables.','Los parámetros por app usan el historial de TLC. Las cuotas son ajustables.','Используются данные TLC. Доли видов транспорта можно менять.','تُستخدم بيانات TLC التاريخية لخدمة السيارات. نسب وسائل النقل قابلة للتعديل.'],
+    advancedAssumptions:['Advanced assumptions','高级假设','Hypothèses avancées','Supuestos avanzados','Расширенные допущения','افتراضات متقدمة'],
+    advancedSummary:['{people} attendees · shuttles A {a} / B {b} / C {c}','{people} 名观众 · 接驳车 A {a} / B {b} / C {c} 辆','{people} spectateurs · navettes A {a} / B {b} / C {c}','{people} personas · autobuses A {a} / B {b} / C {c}','{people} зрителей · автобусы A {a} / B {b} / C {c}','{people} شخص · حافلات A {a} / B {b} / C {c}'],
+    defaultsNote:['Calculated with the default assumptions. Open Advanced assumptions to change attendance, travel modes or plans, then compare again.','已按默认假设算出结果。要改人数、出行方式或调度方案，打开“高级假设”修改后再比较。','Calculé avec les hypothèses par défaut. Ouvrez Hypothèses avancées pour modifier le public, les modes ou les plans, puis comparez à nouveau.','Calculado con los supuestos predeterminados. Abre Supuestos avanzados para cambiar asistencia, modos o planes y vuelve a comparar.','Рассчитано по допущениям по умолчанию. Откройте «Расширенные допущения», чтобы изменить число зрителей, виды транспорта или планы, и сравните снова.','حُسبت النتائج بالافتراضات الافتراضية. افتح «افتراضات متقدمة» لتغيير عدد الحضور أو وسائل التنقل أو الخطط، ثم قارن مجددًا.'],
+    replayFold:['Minute-by-minute replay: queues, chart and map','逐分钟回放：排队、曲线与地图','Rejeu minute par minute : files, graphique et carte','Reproducción minuto a minuto: colas, gráfico y mapa','Поминутный повтор: очереди, график и карта','إعادة عرض دقيقة بدقيقة: الطوابير والرسم والخريطة'],
     cityField:['City','城市','Ville','Ciudad','Город','المدينة'],
     venueInfo:['Venue and access ↗','场馆与交通 ↗','Site et accès ↗','Recinto y acceso ↗','Арена и доступ ↗','المكان والوصول ↗'],
     operatorSource:['Operator data','运营方资料','Données opérateur','Datos del operador','Данные оператора','بيانات المشغل'],
@@ -253,13 +257,19 @@
     element.textContent=line;
     return element;
   }));
-  let current=null, events=[],eventsLoaded=false,statusKey='',parseKey='',dirty=false,requestId=0;
+  let current=null, autoRun=false, events=[],eventsLoaded=false,statusKey='',parseKey='',dirty=false,requestId=0;
   let route=CityFutureVenues.roadRoute(cityId,{},10);
   let data={rail:empty,roads:empty,weather:empty};
 
   function setStatus(key){
     statusKey=key;
     $id('future-status').textContent=t(key);
+  }
+
+  // The folded "Advanced assumptions" heading still says what will be compared.
+  function summarizeAssumptions(){
+    const values={people:value('people'),a:value('fleet-a'),b:value('fleet-b'),c:value('fleet-c')};
+    $id('future-advanced-summary').textContent=t('advancedSummary').replace(/\{(\w+)\}/gu,(match,name)=>values[name]??match);
   }
 
   function translatedOptions(select,keys,initial){
@@ -311,6 +321,7 @@
     showSources();
     if(current)showResults();
     replay.translate();
+    summarizeAssumptions();
   }
 
   function updateCalendar(){
@@ -339,6 +350,7 @@
     panel.hidden=false;
     $id('future-title').focus({preventScroll:true});
     window.scrollTo(0,0);
+    runDefaults();
     if(isToronto()&&!eventsLoaded){
       eventsLoaded=true;
       const source=await get('toronto/events');
@@ -349,7 +361,16 @@
     }
   }
 
+  // Opening Future events (or switching city) shows a result for the default plans right away;
+  // the assumptions stay folded until the planner wants to change them.
+  function runDefaults(){
+    if(current||statusKey==='loading')return;
+    autoRun=true;
+    form.requestSubmit();
+  }
+
   function changed(){
+    summarizeAssumptions();
     if(!current&&statusKey!=='loading')return;
     dirty=true;
     if(statusKey!=='loading')setStatus('stale');
@@ -416,6 +437,8 @@
 
   async function submit(event){
     event.preventDefault();
+    const automatic=autoRun;
+    autoRun=false;
     if($id('future-scenario').value!==lastDescription)applyDescription();
     const input=readForm();
     if(!input){setStatus('invalid');return;}
@@ -462,7 +485,8 @@
     $id('future-results').hidden=false;
     replay.install(current,route,data.rail.status,site);
     setStatus(dirty?'stale':weatherStatus||(result?'ready':'static'));
-    if(!panel.hidden)$id('future-results-title').focus();
+    $id('future-defaults-note').hidden=!automatic;
+    if(!panel.hidden&&!automatic)$id('future-results-title').focus();
   }
 
   function showSources(){
@@ -836,8 +860,7 @@
   dateField.addEventListener('input',()=>{selectEvent.value='';});
   form.addEventListener('input',changed);
   form.addEventListener('invalid',event=>{
-    const fields=event.target.closest('details');
-    if(fields)fields.open=true;
+    for(let fields=event.target.closest('details');fields;fields=fields.parentElement.closest('details'))fields.open=true;
   },true);
   $id('future-report-export').addEventListener('click',()=>{
     if(current)reportStatus(CityReport.open(reportPage(),reportName())?'reportOpened':'reportBlocked');
@@ -889,6 +912,7 @@
     setStatus('');
     initializeDate();
     translate();
+    if(!panel.hidden)runDefaults();
     if(isToronto()&&!eventsLoaded){
       get('toronto/events').then(result=>{
         if(result?.status==='ok'){events=result.items;eventsLoaded=true;updateCalendar();}

@@ -405,7 +405,7 @@ async function recommendShuttles(request) {
   const all=CityAdvisor.allocations(inputs.config.fleet,request.budget);
   const candidates=CityAdvisor.filterAllocations(all,request);
   const evaluated=[];
-  $('advisor').open=true;
+  showAdvanced('advisor',false);
   if(!candidates.length){
     advisorReport={request,tested:0,ranked:[],failure:'stations',allowed:all.at(-1)?.added ?? 0};
     clearFailedComparison();
@@ -1235,7 +1235,7 @@ async function executeCommand(kind,input,approved=null){
   }catch(error){
     const type=error.code==='advisorMixed'?'advisorUnsupported':error.code;
     const code=error instanceof CityEngine.InputError||['weatherSchedule','advisorRange','advisorUnsupported','railTimingError','profileRange','incidentInvalid','incidentEventOnly'].includes(type)?type:'parseFailed';
-    if(code.startsWith('advisor')){$('advisor').open=true;}
+    if(code.startsWith('advisor'))showAdvanced('advisor',true);
     feedback={error:code,detail:error.detail,sourceLanguage:language};renderFeedback();
   }finally{
     setCommandBusy(false);
@@ -1340,6 +1340,29 @@ $('arrival-minutes').addEventListener('keydown',event=>{
   if(event.key==='Enter'){event.preventDefault();applyArrivalWindow();}
 });
 $('profile-apply').addEventListener('click',applyArrivalWindow);
+// Advanced analysis (timeline C, advisor and stress test, replay and sharing) stays folded
+// under the results so the main flow is: pick a scenario, change one condition, read the result.
+const advancedTabs=[...document.querySelectorAll('#advanced-analysis [role=tab]')];
+function showAdvanced(name,open){
+  for(const tab of advancedTabs){
+    const active=tab.dataset.advanced===name;
+    tab.setAttribute('aria-selected',String(active));
+    tab.tabIndex=active?0:-1;
+    $(tab.getAttribute('aria-controls')).hidden=!active;
+  }
+  if(open)$('advanced-analysis').open=true;
+}
+for(const [i,tab] of advancedTabs.entries()){
+  tab.addEventListener('click',()=>showAdvanced(tab.dataset.advanced,true));
+  tab.addEventListener('keydown',event=>{
+    const step={ArrowRight:1,ArrowLeft:-1,Home:-i,End:advancedTabs.length-1-i}[event.key];
+    if(step===undefined)return;
+    event.preventDefault();
+    const rtl=document.documentElement.dir==='rtl'&&/^Arrow/.test(event.key)?-1:1;
+    const next=advancedTabs[(i+step*rtl+advancedTabs.length)%advancedTabs.length];
+    showAdvanced(next.dataset.advanced,true);next.focus();
+  });
+}
 {
   const menu=$('advanced-tools');
   menu.addEventListener('keydown',event=>{
@@ -1542,11 +1565,13 @@ localizePage(language);
 rebuild();
 renderFeedback();
 if(snapshot){
+  showAdvanced('review',true);
   $('scenario').value='';
   $('intervention').value='';
   $('share-status').hidden=false;
   $('share-status').textContent=msg('branchShareRestored');
 } else if(shareInvalid){
+  showAdvanced('review',true);
   $('share-status').hidden=false;$('share-status').textContent=msg('shareInvalid');
 } else {
   const demo=new URLSearchParams(location.search).get('demo');

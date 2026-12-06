@@ -404,3 +404,43 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 .future-insight p{margin:0;font-size:14px;line-height:1.5;color:var(--ink)}
 .future-insight p.future-insight-warning{color:#ffd9a0;font-size:13px}
 .results-title{flex-wrap:wrap}.report-actions{display:flex;flex-wrap:wrap;gap:6px;margin-inline-start:auto}.results-title .report-actions .ghost{font-size:13px;padding:6px 10px;color:var(--ink)}.report-status{margin:0 0 8px;font-size:12px;color:var(--muted)}.future-report{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.future-report p{margin:0;font-size:12px;color:var(--muted)}
+/* Advanced analysis: one folded area under the results, with tabs. */
+.advanced-analysis{margin-top:14px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
+.advanced-analysis>summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:12px 15px;cursor:pointer;list-style:none;min-height:44px}
+.advanced-analysis>summary::-webkit-details-marker{display:none}
+.advanced-analysis>summary::before{content:"";align-self:center;flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s}
+[dir=rtl] .advanced-analysis>summary::before{transform:rotate(135deg)}
+.advanced-analysis[open]>summary::before{transform:rotate(45deg)}
+.advanced-analysis>summary strong{font-size:15px}
+.advanced-analysis>summary span{font-size:12px;color:var(--muted);line-height:1.45}
+.advanced-analysis>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:12px}
+.advanced-tabs{display:flex;flex-wrap:wrap;gap:0 4px;padding:0 12px;border-bottom:1px solid var(--line)}
+.advanced-tabs [role=tab]{flex:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:9px 10px;min-height:42px;font-size:13px;white-space:nowrap}
+.advanced-tabs [role=tab][aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:650}
+.advanced-tabs [role=tab]:hover{color:var(--ink)}
+.advanced-tabs [role=tab]:focus-visible{outline-offset:-2px}
+.advanced-pane{padding:4px 12px 12px}
+.advanced-pane[hidden]{display:none}
+.advanced-pane>.branch-panel,.advanced-pane>.advisor,.advanced-pane>.review-panel{margin:8px 0 0;border:0;background:none;padding:4px 2px}
+.advisor-title{font-size:16px;margin:0 0 2px;color:var(--ink)}
+.advisor-title small{font-size:12px;font-weight:400;color:var(--muted);margin-inline-start:4px}
+/* Future events: defaults first, assumptions, replay and sources folded. */
+.future-advanced{border-block-start:1px solid var(--line);padding-block-start:9px}
+.future-advanced>summary,.future-replay-fold>summary{cursor:pointer;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px;min-height:36px;padding-block:6px}
+.future-advanced>summary strong{font-size:15px}
+.future-advanced>summary span{font-size:12px;color:var(--muted)}
+.future-advanced[open]>summary{margin-block-end:9px}
+.future-advanced>fieldset+fieldset{margin-block-start:14px}
+.future-replay-fold{border-block-start:1px solid var(--line);margin-block-start:12px;padding-block-start:6px}
+.future-replay-fold>summary{font-size:14px;font-weight:650}
+.future-sources #future-sources-fold{border:0;padding:0}
+#future-sources-fold>summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px}
+#future-sources-fold>summary h2{display:inline;margin:0}
+#future-sources-fold[open]>summary{margin-block-end:9px}
+.future-sources>.future-note{margin-block-start:9px}
+.future-defaults-note{color:#c8e9df}
+.future-advanced>summary,.future-replay-fold>summary,#future-sources-fold>summary{list-style:none}
+.future-advanced>summary::-webkit-details-marker,.future-replay-fold>summary::-webkit-details-marker,#future-sources-fold>summary::-webkit-details-marker{display:none}
+.future-advanced>summary::before,.future-replay-fold>summary::before,#future-sources-fold>summary::before{content:"";align-self:center;flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s}
+[dir=rtl] :is(.future-advanced,.future-replay-fold,#future-sources-fold)>summary::before{transform:rotate(135deg)}
+:is(.future-advanced,.future-replay-fold,#future-sources-fold)[open]>summary::before{transform:rotate(45deg)}
