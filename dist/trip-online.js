@@ -214,8 +214,11 @@ const CityTripOnline=(()=>{
       const ride=firstRide(itinerary);
       return route.noBusWithin&&ride?.mode==='BUS'&&metres(lonLat(ride.from),field_at)<route.noBusWithin;
     };
+    // A trip that boards a crowded stadium line further on (bus 83 to Wembley Park, then the
+    // Tube) would skip that line's queue in the model, so it is left out.
+    const joinsLater=itinerary=>itinerary.legs.filter(leg=>leg.mode!=='WALK').slice(1).some(leg=>crowdStop(leg,route));
     for(const itinerary of first.itineraries){
-      if(!firstRide(itinerary)||busNear(itinerary))continue;
+      if(!firstRide(itinerary)||busNear(itinerary)||joinsLater(itinerary))continue;
       if(patterns.some(other=>signature(other)===signature(itinerary)))continue;
       patterns.push(itinerary);
       if(patterns.length===4)break;
@@ -230,7 +233,7 @@ const CityTripOnline=(()=>{
       for(const itinerary of answer.itineraries){
         const ride=firstRide(itinerary);
         const crowd=ride&&crowdStop(ride,route);
-        if(!ride||busNear(itinerary)||crowd===null||(mode.kind==='rail'&&crowd!==id))continue;
+        if(!ride||busNear(itinerary)||joinsLater(itinerary)||crowd===null||(mode.kind==='rail'&&crowd!==id))continue;
         // The walk from the stands to the platform replaces the answer's own first walk.
         const rest=itinerary.legs.slice(itinerary.legs.indexOf(ride));
         const start=ride.start-mode.walk;

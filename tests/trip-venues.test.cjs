@@ -428,3 +428,24 @@ test('Citi Field online: the LIRR, which the stadium-side answer leaves out, is 
   }}});
   assert.equal(again.options.filter(option=>option.crowd==='lirr').length,1,'the LIRR is shown once');
 });
+
+test('Wembley online: a bus that joins the Tube at Wembley Park is left out (it would skip the queue there)',async()=>{
+  const base=plan(LONDON,[...every(3,'east')]);
+  const park=LONDON.places.park.at;
+  const iso=minute=>O.isoAt(DATE,minute,LONDON.zone);
+  const parkStop={name:'Wembley Park',lat:park[1],lon:park[0]}, baker={name:'Baker Street',lat:51.5226,lon:-0.1571};
+  const south={name:'Ealing Road',lat:51.5440,lon:-0.2950};
+  const api={
+    transit:async(from,to,date,minute,{zone})=>O.readPlan({itineraries:[
+      {startTime:iso(minute),endTime:iso(minute+60),transfers:1,legs:[
+        {mode:'BUS',routeShortName:'83',startTime:iso(minute+12),endTime:iso(minute+30),from:south,to:parkStop},
+        {mode:'SUBWAY',routeShortName:'Metropolitan',startTime:iso(minute+32),endTime:iso(minute+45),from:parkStop,to:baker}]},
+      {startTime:iso(minute),endTime:iso(minute+40),transfers:0,legs:[
+        {mode:'SUBWAY',routeShortName:'Jubilee',startTime:iso(minute+9),endTime:iso(minute+40),from:parkStop,to:baker}]}]},date,zone),
+    drive:async()=>null,
+  };
+  const result=await O.build({base,dest:baker,date:DATE,api,route:LONDON});
+  const transit=result.options.filter(option=>option.kind==='transit');
+  assert.ok(transit.length>0);
+  assert.ok(transit.every(option=>option.firstMode!=='BUS'),transit.map(option=>option.firstMode).join());
+});
