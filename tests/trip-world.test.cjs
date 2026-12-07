@@ -188,10 +188,11 @@ test('route answers name MTR and Tokyo lines in the page language, and a whole w
   assert.equal(name(TOKYO,'Toei','E'),'modeOedo');
   assert.equal(name(TOKYO,'Tokyo Metro','G'),'modeGinza');
   assert.equal(name(TOKYO,'JR East','JC'),undefined);
-  for(const route of [PARIS,HK,TOKYO])for(const [,key] of route.railNames)assert.equal(route.words[key]?.length,6,route.venue+' '+key);
+  assert.equal(name(LA,'Metro - Los Angeles','Metro E Line'),'modeEline');
+  for(const route of [PARIS,LA,HK,TOKYO])for(const [,key] of route.railNames)assert.equal(route.words[key]?.length,6,route.venue+' '+key);
   const ui=fs.readFileSync(path.join(__dirname,'../dist/trip-ui.js'),'utf8');
   assert.match(ui,/id==='walk'\?say\('modeWalk'\)/);
-  assert.match(ui,/RAIL\|SUBWAY\|METRO\/\.test\(leg\.mode\)&&R\.venue!=='toronto'/);
+  assert.match(ui,/RAIL\|SUBWAY\|METRO\|TRAM\/\.test\(leg\.mode\)&&R\.venue!=='toronto'/);
 });
 
 test('Stade de France and the Coliseum leave out trips starting on a bus by the closed streets',()=>{

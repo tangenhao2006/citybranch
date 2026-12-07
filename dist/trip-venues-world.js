@@ -192,6 +192,8 @@ const CityTripWorldVenues=(()=>{
       lot:{word:'placeLot',at:[-118.2850,34.0120],walk:[[-118.2878,34.0139],[-118.2850,34.0120]]},
       union:{word:'placeUnion',at:[-118.2587,34.0487]}, // 7th St/Metro Center, the preset destination
     },
+    // The E Line as the route answers name it ("Metro E Line", a light rail "tram"), in the page's language.
+    railNames:[['(^|\\s)E Line$|(^|\\s)E$','modeEline']],
     defaultModes:['eline','jline','rideshare'],
     modes:{
       // E Line to 7th St/Metro Center: 5 stops, about 12 minutes.

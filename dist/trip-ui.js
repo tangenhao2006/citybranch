@@ -49,7 +49,7 @@
   // One ride of a real itinerary, named the way riders know it.
   function rideName(leg){
     // A line the venue names itself (the LIRR at Citi Field, the MTR's TML, JR's JB), in the page's language.
-    if(/RAIL|SUBWAY|METRO/.test(leg.mode)&&R.venue!=='toronto')
+    if(/RAIL|SUBWAY|METRO|TRAM/.test(leg.mode)&&R.venue!=='toronto')
       for(const [pattern,key] of R.railNames||[])if(new RegExp(pattern,'i').test(leg.agency+' '+leg.route))return say(key);
     if(/RAIL/.test(leg.mode)){
       if(R.venue==='toronto')return /UP/i.test(leg.agency+leg.route)?'UP Express':'GO '+leg.route;
