@@ -452,3 +452,9 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 @media(max-width:570px){.top{gap:8px}.top-actions{min-width:0}.language select{max-width:88px}.attendee-link{white-space:normal!important;line-height:1.15;text-align:center;max-width:132px}.command textarea{min-height:88px}}
 .profile-main select{max-width:100%}
 textarea{field-sizing:content}
+/* First screen: a smaller title area, so the map shows without scrolling on a laptop. */
+.hero .eyebrow{display:none}
+@media(min-width:571px){.hero{padding:18px 0 12px}.hero h1{font-size:clamp(32px,4vw,48px);margin:2px 0 6px}.hero p{font-size:15px;line-height:1.5}.demo-hero{margin-block-start:10px}.venue-select{margin-top:10px}.profile-panel{padding:8px 12px;margin-bottom:8px}.profile-main p{margin:4px 0 0}}
+/* Phones: the 2.5D map scales to the screen width, so a taller box would only add empty space. Smaller stop
+   labels instead, so they cover each other and the place names less. */
+@media(max-width:570px){.map-pin{font-size:10px;padding:2px 5px;border-radius:4px}.map-pin strong{font-size:10px;margin-inline-start:3px}}

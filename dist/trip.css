@@ -117,3 +117,9 @@ text.map-street{fill:#8fa1b5;stroke:none;font:7.5px system-ui,sans-serif}
 .sources li a{color:var(--muted)}
 /* Phones: the title gets its own line, so the stadium and language menus never squeeze it to a letter or two. */
 @media(max-width:560px){.bar{flex-wrap:wrap;row-gap:6px}.title{flex:1 1 100%;font-size:15px;-webkit-line-clamp:1}.bar-actions{flex:1 1 100%;min-width:0}.bar-actions>label:first-child{flex:1 1 0;min-width:0}.bar #venue{width:100%;max-width:none}.bar select{max-width:110px}.planner{flex:0 0 auto;max-width:40%;overflow:hidden;text-overflow:ellipsis}}
+/* The row of ways of travelling slides sideways on phones: fade the side that has more (set by trip-ui.js). */
+.tabs.more-end{-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);mask-image:linear-gradient(to right,#000 82%,transparent)}
+.tabs.more-start{-webkit-mask-image:linear-gradient(to left,#000 82%,transparent);mask-image:linear-gradient(to left,#000 82%,transparent)}
+.tabs.more-start.more-end{-webkit-mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent)}
+[dir=rtl] .tabs.more-end{-webkit-mask-image:linear-gradient(to left,#000 82%,transparent);mask-image:linear-gradient(to left,#000 82%,transparent)}
+[dir=rtl] .tabs.more-start{-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);mask-image:linear-gradient(to right,#000 82%,transparent)}

@@ -307,7 +307,17 @@
       class:'tab'+(choice.available?'':' off'),'aria-selected':String(choice.id===selected),onclick:()=>choose(choice.id)},
       el('b',{},choice.label),
       el('span',{},choice.available?atPlace(choice.arrive):offReason(choice)))));
+    tabFade();
   }
+  // On a phone the ways of travelling do not all fit: fade the edge that has more behind it, so
+  // people see the row slides.
+  function tabFade(){
+    const tabs=$('trip-tabs'), room=tabs.scrollWidth-tabs.clientWidth, at=Math.abs(tabs.scrollLeft);
+    tabs.classList.toggle('more-end',room>2&&at<room-2);
+    tabs.classList.toggle('more-start',room>2&&at>2);
+  }
+  $('trip-tabs').addEventListener('scroll',tabFade,{passive:true});
+  addEventListener('resize',tabFade);
 
   const arriveText=range=>range[0]===range[1]?atPlace(range):say('arrivePlace',{place:destName(),...clockRange(range)});
 
