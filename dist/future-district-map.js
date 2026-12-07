@@ -3,7 +3,7 @@
 // Draws the Future events district map on its canvas: streets, the route out of the district,
 // reported road closures and the venue, rail and pickup markers. future-toronto-ui.js passes the labels.
 const CityFutureDistrictMap={
-  draw(canvas,{site,route,roads,torontoRoads,labels}){
+  draw(canvas,{site,route,roads,torontoRoads,labels,stations=[]}){
     const ctx=canvas.getContext('2d');
     const project=site.project;
     const unit=Math.max(1,840/(canvas.clientWidth||840));
@@ -67,7 +67,9 @@ const CityFutureDistrictMap={
     const markers=[
       [project(site.field),labels.venue,'#f2fb94',-11],
       [project(site.railPoint),labels.rail,'#a9bcff',-9],
-      [project(site.pickup),labels.pickup,'#71e1c5',18]
+      [project(site.pickup),labels.pickup,'#71e1c5',18],
+      // The other nearby stations (future-stations.js), in map metres already.
+      ...stations.map(([point,label])=>[project(point),label,'#c9b8ff',-9])
     ];
     for(const [[left,top],,colour] of markers){
       ctx.beginPath();ctx.arc(left,top,4.5*unit,0,Math.PI*2);

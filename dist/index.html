@@ -54,15 +54,20 @@
 <script data-lazy="future" data-src="./toronto-ride-data.js?v=future-cities-1"></script>
 <script data-lazy="future" data-src="./nyc-ride-data.js?v=future-cities-1"></script>
 <script data-lazy="future" data-src="./future-ride-history.js?v=future-cities-1"></script>
-<script data-lazy="future" data-src="./future-toronto.js?v=trip-1"></script>
+<script data-lazy="future" data-src="./future-toronto.js?v=stations-1"></script>
 <script data-lazy="future" data-src="./future-replay.js?v=ui-p1-1"></script>
 <script data-lazy="futureMaps" data-src="./future-map-data.js?v=future-maps-1"></script>
+<script data-lazy="futureMaps" data-src="./trip-route.js?v=stations-1"></script>
+<script data-lazy="futureMaps" data-src="./trip-venues-world.js?v=stations-1"></script>
+<script data-lazy="futureMaps" data-src="./trip-venues-china.js?v=stations-1"></script>
+<script data-lazy="futureMaps" data-src="./trip-venues.js?v=stations-1"></script>
 <script data-lazy="future" data-src="./future-venues.js?v=attendee-p0-1"></script>
+<script data-lazy="future" data-src="./future-stations.js?v=stations-1"></script>
 <script data-lazy="future" data-src="./future-words.js?v=attendee-p0-1"></script>
 <script data-lazy="future" data-src="./data-source.js?v=static-1"></script>
 <script data-lazy="future" data-src="./future-report.js?v=split-1"></script>
-<script data-lazy="future" data-src="./future-district-map.js?v=split-1"></script>
-<script data-lazy="future" data-src="./future-toronto-ui.js?v=attendee-p0-1"></script>
+<script data-lazy="future" data-src="./future-district-map.js?v=stations-1"></script>
+<script data-lazy="future" data-src="./future-toronto-ui.js?v=stations-1"></script>
 </head>
 <body>
 <header class="top">
@@ -416,6 +421,7 @@
           <label><span data-future="rideShare"></span><input id="future-ride-share" type="number" min="0" max="100" value="15" required></label>
           <p class="future-full future-note" data-future="rideAutomatic"></p>
           <button id="future-mixed" type="button" class="ghost future-full" data-future="mixed"></button>
+          <button id="future-typical" type="button" class="ghost future-full" data-local-only hidden data-future="typical"></button>
           <label><span data-future="railSeats"></span><input id="future-go-seats" dir="ltr" value="120–200" required maxlength="17"></label>
           <label><span data-future="busSeats"></span><input id="future-seats" dir="ltr" value="40–50" required maxlength="17"></label>
           <label class="future-check future-full" data-local-only hidden><input id="future-rail-open" type="checkbox" checked><span data-future="primaryOperating"></span></label>
@@ -578,6 +584,7 @@
         <details class="future-sources-fold" id="future-sources-fold">
         <summary><h2 id="future-sources-title" data-future="sources"></h2> <span class="future-note" id="future-snapshot"></span></summary>
         <details open><summary><b id="future-rail-title"></b> <span id="future-rail-state"></span></summary><ul id="future-trains"></ul><a id="future-rail-link" href="https://www.gotransit.com/en/partner-with-us/software-developers" target="_blank" rel="noopener"></a></details>
+        <details open id="future-stations-panel" hidden><summary><b data-future="stationsTitle"></b></summary><ul id="future-stations"></ul><p class="future-note" data-future="stationsNote"></p></details>
         <details id="future-road-panel"><summary><b id="future-road-title"></b> <span id="future-roads-state"></span></summary><ul id="future-restrictions"></ul><a id="future-road-link" href="https://open.toronto.ca/dataset/road-restrictions/" target="_blank" rel="noopener"></a></details>
         <details><summary><b id="future-weather-title"></b> <span id="future-weather-state"></span></summary><ul id="future-hours"></ul><a id="future-weather-link" href="https://api.weather.gc.ca/collections/citypageweather-realtime" target="_blank" rel="noopener"></a></details>
         <details open id="future-ride-evidence">

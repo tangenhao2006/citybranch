@@ -34,6 +34,9 @@
   }));
   let current=null, autoRun=false, events=[],eventsLoaded=false,statusKey='',parseKey='',dirty=false,requestId=0;
   let route=CityFutureVenues.roadRoute(cityId,{},10);
+  // Other stations near the venue (future-stations.js, from the attendee page's venue data).
+  const stationLines=()=>isToronto()||typeof CityFutureStations==='undefined'?[]:CityFutureStations.lines(cityId);
+  const stationName=line=>CityFutureStations.label(cityId,line,locale());
   let data={rail:empty,roads:empty,weather:empty};
 
   function setStatus(key){
@@ -72,6 +75,8 @@
     $id('future-rail-link').href=site.rail;
     $id('future-rail-link').textContent=isToronto()?'Metrolinx GTFS · Access and Use Agreement':t('operatorSource');
     $id('future-road-panel').hidden=!isToronto()&&cityId!=='london';
+    // Riders at the other stations queue for their trains, so the flat other-transit wait does not apply.
+    $id('future-ttc-wait').closest('label').hidden=stationLines().length>0;
     $id('future-road-title').textContent=isToronto()?'Toronto RoDARS':'TfL';
     $id('future-road-link').href=isToronto()?'https://open.toronto.ca/dataset/road-restrictions/':'https://api.tfl.gov.uk/';
     $id('future-road-link').textContent=isToronto()?'City of Toronto · Road Restrictions':'Transport for London · Road Disruptions';
@@ -95,6 +100,7 @@
     drawMap();
     showSources();
     if(current)showResults();
+    else showStations();
     replay.translate();
     summarizeAssumptions();
   }
@@ -173,7 +179,7 @@
   }
 
   function readForm(){
-    const people=range('people',1,60000),release=range('release',1,180);
+    const people=range('people',1,100000),release=range('release',1,180);
     const goSeats=range('go-seats',0,2000),shuttleSeats=range('seats',1,150);
     const splits=[gates('gates'),gates('gates2')];
     const [railShare,ttcShare,shuttleShare,carShare,rideShare,eastbound]=
@@ -190,6 +196,8 @@
       railOpen:isToronto()||$id('future-rail-open').checked,
       rideWait:Number(value('local-ride-wait')),ridePickups:Number(value('local-ride-rate')),
       horizon:240,date:dateField.value,ttc:$id('future-ttc').checked};
+    const lines=stationLines();
+    if(lines.length)base.lines=lines;
     return {
       cityId,headway:Number(value('headway')),lastRail:value('last-rail'),roadMinutes:Number(value('road-minutes')),
       cases:[0,1].map(i=>({...base,people:people[i],release:release[i],goSeats:goSeats[1-i],
@@ -310,6 +318,26 @@
       sample.name,sample.date,n(sample.vehicles)+' '+t('vehicles'),n(sample.pedestrians)+' '+t('pedestrians'),n(sample.hours)+' h'
     ].join(' · '));
     list('future-counts',[...speed,...counts]);
+    showStations();
+  }
+
+  // The other nearby stations: their assumed service, then (after a run) how each one did in plan A.
+  function showStations(){
+    const lines=stationLines();
+    $id('future-stations-panel').hidden=!lines.length;
+    if(!lines.length)return;
+    const fill=(key,values)=>t(key).replace(/\{(\w+)\}/gu,(match,name)=>values[name]??match);
+    const text=lines.map(line=>fill('stationLine',{name:stationName(line),walk:n(line.walk),every:n(line.every),
+      seats:n(line.seats),last:line.last==null?t('stationAllNight'):departureClock(data.date||dateField.value,line.last),
+      share:n(Math.round(line.share*100))}));
+    for(const [caseIndex,results] of (current?.results||[]).entries()){
+      for(const item of results[0].lines||[]){
+        const line=lines.find(entry=>entry.id===item.id);
+        if(line)text.push(fill('stationResult',{case:'A · '+t(caseIndex?'higher':'lower'),name:stationName(line),
+          boarded:n(item.boarded),peak:n(item.peak)}));
+      }
+    }
+    list('future-stations',text);
   }
 
   // Notes that explain a GO closure or a timetable gap. Shown with the sources and under the result.
@@ -361,6 +389,7 @@
         for(const count of [...counts,walking])modeRow.insertCell().textContent=n(count);
       }
     }
+    showStations();
     const notes=railNotes(data.rail).filter(note=>note!=='railStale').map(note=>{
       const line=document.createElement('p');
       line.className='future-insight-warning';
@@ -402,6 +431,8 @@
   function drawMap(){
     CityFutureDistrictMap.draw($id('future-map'),{
       site,route,roads:data.roads.items||[],torontoRoads:isToronto(),
+      stations:stationLines().map(line=>[CityFutureStations.mapPoint(site.streets,line.at),
+        CityFutureStations.station(cityId,line,locale())]).filter(([point])=>point),
       labels:{venue:CityFutureVenues.displayName(site.venue,locale()),rail:$id('future-rail-title').textContent,pickup:t('pickup')}
     });
   }
@@ -429,6 +460,32 @@
     for(const [field,share] of Object.entries({rail:20,'ttc-share':15,'shuttle-share':25,'car-share':25,'ride-share':15})){
       $id('future-'+field).value=share;
     }
+    changed();
+  });
+  // The attendee page's typical evening for this venue: crowd, mode shares, people per train.
+  // Whatever share is left over after rail, other stations, cars and ride-hail stays with the
+  // shuttles up to its current value; the rest walk.
+  $id('future-typical').addEventListener('click',()=>{
+    const typical=typeof CityFutureStations==='undefined'?null:CityFutureStations.typical(cityId);
+    if(!typical)return;
+    const span=([low,high])=>low===high?String(low):low+'–'+high;
+    const used=typical.rail+typical.ttc+typical.car+typical.ride;
+    const fields={people:typical.people,release:span(typical.release),'go-seats':span(typical.seats),
+      rail:typical.rail,east:typical.east,'ttc-share':typical.ttc,'car-share':typical.car,
+      'ride-share':typical.ride,'shuttle-share':Math.max(0,Math.min(Number(value('shuttle-share')),100-used))};
+    // The form takes whole people per vehicle.
+    if(typical.carOccupancy)fields['car-occupancy']=Math.round(typical.carOccupancy);
+    if(typical.rideOccupancy)fields['ride-occupancy']=Math.round(typical.rideOccupancy);
+    if(typical.rideWait!=null&&!hasRideData())fields['local-ride-wait']=typical.rideWait;
+    // Beijing and Shanghai have no timetable: use the attendee page's estimated frequency and last train.
+    if(['beijing','shanghai'].includes(cityId)&&typical.headway){
+      fields.headway=typical.headway;
+      const last=typical.lastRail%1440;
+      fields['last-rail']=String(Math.floor(last/60)).padStart(2,'0')+':'+String(last%60).padStart(2,'0');
+    }
+    for(const [field,entry] of Object.entries(fields))$id('future-'+field).value=entry;
+    $id('future-ttc').checked=true;
+    $id('future-parse-status').textContent=t('typicalDone');
     changed();
   });
   $id('future-weather-compare').addEventListener('click',()=>{
@@ -491,7 +548,8 @@
     $id('future-run').disabled=false;
     $id('future-scenario').value='';
     $id('future-rail-open').checked=true;
-    $id('future-ttc').checked=false;
+    // Other-transit riders take the venue's other stations when there are some (all cities but Toronto).
+    $id('future-ttc').checked=stationLines().length>0;
     for(const letter of letters){
       $id('future-weather-'+letter).value=isToronto()?'snow':'history';
       if(letter!=='a'){

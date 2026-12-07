@@ -63,6 +63,14 @@ const CityFutureToronto = (() => {
       const minute=train.minute-start;
       if(minute>=0&&minute<=horizon)trains[minute].push(train.direction);
     }
+    // Other stations near the venue (future-stations.js): the other-transit riders split between
+    // them by share, and each one boards up to `seats` people per train every `every` minutes
+    // (on the local clock) until its last train. Without lines that share leaves without queuing.
+    const lines=(a.ttc&&a.lines||[]).filter(line=>line.open!==false&&line.share>0);
+    const lineShare=lines.reduce((sum,line)=>sum+line.share,0);
+    const lineReady=lines.map(()=>new Int32Array(horizon+1));
+    const lineQueue=lines.map(()=>0);
+    const lineResults=lines.map(line=>({id:line.id,boarded:0,peak:0,last:null}));
     for(let i=0;i<people;i++){
       const gate=assignedGate(sample(i,451),a.gates);
       const intent=sample(i,113);
@@ -73,6 +81,16 @@ const CityFutureToronto = (() => {
       else if(intent<shuttleEnd)channel='shuttle';
       else if(intent<carEnd)channel='car';
       else if(intent<rideEnd)channel='ride';
+      if(channel==='ttc'&&a.lines?.length){
+        if(!lines.length)channel='shuttle';
+        else{
+          let pick=sample(i,727)/100*lineShare,index=0;
+          while(index<lines.length-1&&pick>=lines[index].share)pick-=lines[index++].share;
+          const minute=Math.floor(i*a.release/people)+Math.ceil((lines[index].walk+(sources.shuttle?.crossing??0))*walkFactor);
+          if(minute<=horizon)lineReady[index][minute]++;
+          continue;
+        }
+      }
       const walking=Math.ceil((walk[channel][gate]+(sources.shuttle?.crossing??0))*walkFactor);
       const minute=Math.floor(i*a.release/people)+walking+(channel==='ttc'?a.ttcWait:0);
       if(minute<=horizon)ready[channel][minute]++;
@@ -117,7 +135,21 @@ const CityFutureToronto = (() => {
       pickupCredit+=a.rideProfile?service?.rides??0:60*a.ridePickups;
       const rideSlots=Math.floor(pickupCredit/60);
       pickupCredit-=rideSlots*60;
-      peak=Math.max(peak,queue.east+queue.west+queue.shuttle+queue.car+queue.ride);
+      let boardedLines=0;
+      for(const [index,line] of lines.entries()){
+        lineQueue[index]+=lineReady[index][minute];
+        const clock=start+minute;
+        if(lineQueue[index]&&clock%line.every===0&&(line.last==null||clock<=line.last)){
+          const boarded=Math.min(lineQueue[index],line.seats);
+          lineQueue[index]-=boarded;
+          lineResults[index].boarded+=boarded;
+          lineResults[index].last=minute;
+          boardedLines+=boarded;
+        }
+        lineResults[index].peak=Math.max(lineResults[index].peak,lineQueue[index]);
+      }
+      const waitingLines=lineQueue.reduce((sum,count)=>sum+count,0);
+      peak=Math.max(peak,queue.east+queue.west+queue.shuttle+queue.car+queue.ride+waitingLines);
       let boardedGO=0,boardedEast=0;
       for(const direction of trains[minute]){
         const boarded=Math.min(queue[direction],a.goSeats);
@@ -156,18 +188,20 @@ const CityFutureToronto = (() => {
       shuttle+=leftRoad.shuttle;
       car+=leftRoad.car;
       ride+=leftRoad.ride;
-      ttc+=ready.ttc[minute];
-      gone+=boardedGO+leftRoad.shuttle+leftRoad.car+leftRoad.ride+ready.ttc[minute]+ready.direct[minute];
+      ttc+=ready.ttc[minute]+boardedLines;
+      gone+=boardedGO+leftRoad.shuttle+leftRoad.car+leftRoad.ride+ready.ttc[minute]+boardedLines+ready.direct[minute];
       timeline.push(gone);
       frames.push({waitingGO:queue.east+queue.west,waitingShuttle:queue.shuttle,
         waitingCar:queue.car,waitingRide:queue.ride,trains:trains[minute].length,boardedGO,
         leftShuttle:leftRoad.shuttle,leftCar:leftRoad.car,leftRide:leftRoad.ride,
         // Per-minute flows for one rider's place in line (the attendee page, trip.js).
         readyEast:ready.east[minute],boardedEast,readyTTC:ready.ttc[minute],
-        readyCar:ready.car[minute],carsOut,readyRide:ready.ride[minute],ridesOut});
+        readyCar:ready.car[minute],carsOut,readyRide:ready.ride[minute],ridesOut,
+        ...(lines.length?{waitingLines,boardedLines,lines:[...lineQueue]}:{})});
       if(gone===people&&clear===null)clear=minute;
     }
-    return {clear,remaining:people-gone,rail,shuttle,ttc,car,ride,peak,timeline,frames,shuttleTrips};
+    return {clear,remaining:people-gone,rail,shuttle,ttc,car,ride,peak,timeline,frames,shuttleTrips,
+      ...(lines.length?{lines:lineResults}:{})};
   }
   function compare(base,sources,plans){
     return plans.map(plan=>run({shuttleShare:100,carShare:0,rideShare:0,ttcWait:0,rideWait:10,
@@ -176,9 +210,10 @@ const CityFutureToronto = (() => {
   // Which travel modes still had people waiting or leaving in the latest minute of a run.
   // These are the groups that set the clearance time, so they explain why a plan does not finish sooner.
   function limitingModes(result){
-    const last={rail:-1,shuttle:-1,car:-1,ride:-1};
+    const last={rail:-1,lines:-1,shuttle:-1,car:-1,ride:-1};
     for(const [minute,frame] of (result?.frames||[]).entries()){
       if(frame.waitingGO>0||frame.boardedGO>0)last.rail=minute;
+      if(frame.waitingLines>0||frame.boardedLines>0)last.lines=minute;
       if(frame.waitingShuttle>0||frame.leftShuttle>0)last.shuttle=minute;
       if(frame.waitingCar>0||frame.leftCar>0)last.car=minute;
       if(frame.waitingRide>0||frame.leftRide>0)last.ride=minute;
