@@ -48,6 +48,9 @@ const CityTripChinaVenues=(()=>{
     train:'line8',railDirection:'east', // no timetable: estimated trains run in the riders' direction
     // About every 3 minutes after events, service extended to about 23:30 (estimates).
     railEstimate:{every:3,until:23*60+30},
+    // Roads round the Olympic Green are closed or controlled after big events, so a trip that
+    // starts on a bus within 900 m (AMap offers the 82 from 国家体育场东) is left out.
+    noBusWithin:900,
     places:{
       field:{word:'placeField',at:[116.3903,39.9914]},
       oSports:{word:'placeOSports',at:[116.3876,39.9841],walk:[[116.3903,39.9914],[116.3920,39.9885],[116.3900,39.9860],[116.3876,39.9841]]},
@@ -134,6 +137,8 @@ const CityTripChinaVenues=(()=>{
     road:{carRelease:30,carOccupancy:2.5,ridePickups:30,rideOccupancy:3,rideWait:15},
     train:'line1',railDirection:'east', // no timetable: estimated trains run in the riders' direction
     railEstimate:{every:3,until:23*60+15},
+    // Streets next to the stadium are controlled after big events: no bus start within 600 m.
+    noBusWithin:600,
     places:{
       field:{word:'placeField',at:[121.4374,31.1833]},
       indoor:{word:'placeIndoor',at:[121.4325,31.1845],walk:[[121.4374,31.1833],[121.4350,31.1840],[121.4325,31.1845]]},
