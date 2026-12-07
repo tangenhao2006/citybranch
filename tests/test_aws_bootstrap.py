@@ -192,15 +192,57 @@ def test_deploy_role_policy_follows_the_bootstrap_region():
     )
 
 
-def test_deploy_role_trust_requires_exact_github_repo_branch_and_audience():
+def _resolve_oidc_subject(subject, conditions, parameters):
+    def resolve(expression):
+        match expression:
+            case {"Ref": name}:
+                return parameters[name]
+            case {"Sub": template}:
+                return re.sub(r"\$\{([^}]+)\}", lambda match: parameters[match[1]], template)
+            case {"If": [condition, when_true, when_false]}:
+                return resolve(when_true if resolve(conditions[condition]) else when_false)
+            case {"And": operands}:
+                return all(resolve(operand) for operand in operands)
+            case {"Not": [operand]}:
+                return not resolve(operand)
+            case {"Equals": [left, right]}:
+                return resolve(left) == resolve(right)
+            case str():
+                return expression
+            case _:
+                raise AssertionError(f"Unsupported OIDC subject expression: {expression!r}")
+
+    return resolve(subject)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected_subject"),
+    [
+        pytest.param(
+            {},
+            "repo:tangenhao2006@309195618/citybranch@1481464266:ref:refs/heads/main",
+            id="immutable-defaults",
+        ),
+        pytest.param(
+            {"GitHubOwnerId": "", "GitHubRepoId": ""},
+            "repo:tangenhao2006/citybranch:ref:refs/heads/main",
+            id="legacy-with-empty-ids",
+        ),
+    ],
+)
+def test_deploy_role_trust_requires_exact_github_repo_branch_and_audience(overrides, expected_subject):
     bootstrap = _template("bootstrap.yaml")
     role = bootstrap["Resources"]["DeployRole"]["Properties"]
     defaults = {
-        name: bootstrap["Parameters"][name]["Default"]
-        for name in ("GitHubOwner", "GitHubRepo", "Branch")
+        name: parameter["Default"] for name, parameter in bootstrap["Parameters"].items()
     }
-    assert defaults == {"GitHubOwner": "tangenhao2006", "GitHubRepo": "citybranch", "Branch": "main"}
-    assert role["AssumeRolePolicyDocument"]["Statement"] == [{
+    statements = role["AssumeRolePolicyDocument"]["Statement"]
+    string_equals = statements[0]["Condition"]["StringEquals"]
+    subject_key = "token.actions.githubusercontent.com:sub"
+    string_equals[subject_key] = _resolve_oidc_subject(
+        string_equals[subject_key], bootstrap["Conditions"], defaults | overrides
+    )
+    assert statements == [{
         "Effect": "Allow",
         "Action": "sts:AssumeRoleWithWebIdentity",
         "Principal": {"Federated": {"If": [
@@ -208,8 +250,6 @@ def test_deploy_role_trust_requires_exact_github_repo_branch_and_audience():
         ]}},
         "Condition": {"StringEquals": {
             "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-            "token.actions.githubusercontent.com:sub": {
-                "Sub": "repo:${GitHubOwner}/${GitHubRepo}:ref:refs/heads/${Branch}",
-            },
+            subject_key: expected_subject,
         }},
     }]
