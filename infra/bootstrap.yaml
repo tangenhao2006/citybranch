@@ -85,6 +85,20 @@ Resources:
       ClientIdList: [sts.amazonaws.com]
       # IAM can retrieve the certificate thumbprint when ThumbprintList is omitted.
 
+  ApiExecutionBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Maximum permissions for the CityBranch API Lambda execution role
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [logs:CreateLogStream, logs:PutLogEvents]
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/citybranch-api-api:log-stream:*'
+          - Effect: Allow
+            Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+            Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/citybranch-api-*'
+
   DeployRole:
     Type: AWS::IAM::Role
     Properties:
@@ -114,6 +128,7 @@ Resources:
                   - cloudformation:ExecuteChangeSet
                   - cloudformation:DescribeStacks
                   - cloudformation:DescribeStackEvents
+                  - cloudformation:GetTemplateSummary
                   - cloudformation:DeleteStack
                 Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/citybranch-api/*'
               - Sid: SamTransform
@@ -124,6 +139,10 @@ Resources:
                 Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:AbortMultipartUpload]
                 Resource: !Sub '${ArtifactBucket.Arn}/citybranch-api/*'
+              - Sid: ListArtifactBucket
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt ArtifactBucket.Arn
               - Sid: ApiFunctions
                 Effect: Allow
                 Action:
@@ -149,7 +168,7 @@ Resources:
                 Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:citybranch-api-*'
               - Sid: HttpApis
                 Effect: Allow
-                Action: apigateway:*
+                Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE]
                 Resource:
                   - !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis'
                   - !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*'
@@ -175,20 +194,41 @@ Resources:
               - Sid: ManageApiExecutionRole
                 Effect: Allow
                 Action:
-                  - iam:CreateRole
                   - iam:GetRole
                   - iam:UpdateRole
                   - iam:UpdateRoleDescription
-                  - iam:UpdateAssumeRolePolicy
                   - iam:DeleteRole
                   - iam:ListAttachedRolePolicies
                   - iam:ListRolePolicies
+                  - iam:ListRoleTags
                   - iam:GetRolePolicy
-                  - iam:PutRolePolicy
                   - iam:DeleteRolePolicy
                   - iam:TagRole
                   - iam:UntagRole
                 Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/citybranch-api-ApiRole-*'
+              - Sid: ConfigureBoundedApiExecutionRole
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:PutRolePolicy
+                  - iam:PutRolePermissionsBoundary
+                  # CloudFormation can update the trust policy while the execution permissions stay bounded.
+                  - iam:UpdateAssumeRolePolicy
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/citybranch-api-ApiRole-*'
+                Condition:
+                  StringEquals:
+                    iam:PermissionsBoundary: !Ref ApiExecutionBoundary
+              - Sid: DenyBoundaryRemoval
+                Effect: Deny
+                Action: iam:DeleteRolePermissionsBoundary
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/citybranch-api-ApiRole-*'
+              - Sid: DenyOtherBoundaries
+                Effect: Deny
+                Action: iam:PutRolePermissionsBoundary
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/citybranch-api-ApiRole-*'
+                Condition:
+                  StringNotEquals:
+                    iam:PermissionsBoundary: !Ref ApiExecutionBoundary
               - Sid: PassApiExecutionRole
                 Effect: Allow
                 Action: iam:PassRole
@@ -210,9 +250,6 @@ Resources:
                   - logs:DeleteLogGroup
                   - logs:PutRetentionPolicy
                   - logs:DeleteRetentionPolicy
-                  - logs:DescribeLogStreams
-                  - logs:GetLogEvents
-                  - logs:FilterLogEvents
                   - logs:GetDataProtectionPolicy
                   - logs:PutMetricFilter
                   - logs:DescribeMetricFilters
@@ -282,7 +319,12 @@ Resources:
                 Resource: !Sub 'arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:citybranch-api-*'
               - Sid: ApiBudget
                 Effect: Allow
-                Action: budgets:*
+                Action:
+                  - budgets:ModifyBudget
+                  - budgets:ViewBudget
+                  - budgets:TagResource
+                  - budgets:UntagResource
+                  - budgets:ListTagsForResource
                 Resource: !Sub 'arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/citybranch-api-${AWS::Region}-monthly'
 
 Outputs:
@@ -292,3 +334,6 @@ Outputs:
   DeployRoleArn:
     Description: Role assumed by GitHub Actions
     Value: !GetAtt DeployRole.Arn
+  PermissionsBoundaryArn:
+    Description: Permissions boundary required by the deploy role for the API execution role
+    Value: !Ref ApiExecutionBoundary

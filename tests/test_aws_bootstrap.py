@@ -69,6 +69,77 @@ def test_deploy_role_policy_covers_api_template_resource_types():
         assert RESOURCE_ACTION_PREFIXES[resource_type] in prefixes, resource_type
 
 
+def test_deploy_role_allows_cloudformation_cli_and_role_lifecycle():
+    statements = {statement["Sid"]: statement for statement in _deploy_role_policy_statements()}
+    assert {
+        "cloudformation:GetTemplateSummary",
+        "cloudformation:CreateChangeSet",
+        "cloudformation:ExecuteChangeSet",
+        "cloudformation:DescribeChangeSet",
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:DeleteStack",
+    } <= set(statements["ApiStackChangeSets"]["Action"])
+    assert "iam:ListRoleTags" in statements["ManageApiExecutionRole"]["Action"]
+    assert statements["PassApiExecutionRole"]["Action"] == "iam:PassRole"
+    assert statements["PassApiExecutionRole"]["Condition"]["StringEquals"] == {
+        "iam:PassedToService": "lambda.amazonaws.com",
+    }
+
+
+def test_deploy_role_requires_the_runtime_boundary():
+    statements = _deploy_role_policy_statements()
+    boundary = {"Ref": "ApiExecutionBoundary"}
+    restricted_actions = {
+        "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:PutRolePermissionsBoundary",
+        "iam:UpdateAssumeRolePolicy",
+    }
+    granted = set()
+    for statement in statements:
+        if statement["Effect"] == "Allow":
+            actions = statement["Action"]
+            if isinstance(actions, str):
+                actions = [actions]
+            restricted_grants = restricted_actions.intersection(actions)
+            if restricted_grants:
+                assert statement["Condition"]["StringEquals"]["iam:PermissionsBoundary"] == boundary
+                granted.update(restricted_grants)
+    assert granted == restricted_actions
+
+    denies = {statement["Sid"]: statement for statement in statements if statement["Effect"] == "Deny"}
+    assert denies["DenyBoundaryRemoval"]["Action"] == "iam:DeleteRolePermissionsBoundary"
+    assert denies["DenyOtherBoundaries"]["Action"] == "iam:PutRolePermissionsBoundary"
+    assert denies["DenyOtherBoundaries"]["Condition"]["StringNotEquals"] == {
+        "iam:PermissionsBoundary": boundary,
+    }
+
+    api = _template("template.yaml")
+    assert api["Parameters"]["PermissionsBoundaryArn"]["Default"] == ""
+    assert api["Resources"]["ApiRole"]["Properties"]["PermissionsBoundary"] == {
+        "If": ["HasPermissionsBoundary", {"Ref": "PermissionsBoundaryArn"}, {"Ref": "AWS::NoValue"}],
+    }
+    bootstrap = _template("bootstrap.yaml")
+    assert bootstrap["Outputs"]["PermissionsBoundaryArn"]["Value"] == boundary
+    runtime_boundary = bootstrap["Resources"]["ApiExecutionBoundary"]
+    assert runtime_boundary["Type"] == "AWS::IAM::ManagedPolicy"
+    assert runtime_boundary["Properties"]["PolicyDocument"]["Statement"] == [
+        {
+            "Effect": "Allow",
+            "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+            "Resource": {"Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:"
+                                "log-group:/aws/lambda/citybranch-api-api:log-stream:*"},
+        },
+        {
+            "Effect": "Allow",
+            "Action": ["dynamodb:GetItem", "dynamodb:UpdateItem"],
+            "Resource": {"Sub": "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:"
+                                "table/citybranch-api-*"},
+        },
+    ]
+
+
 def test_deploy_role_policy_follows_the_bootstrap_region():
     statements = {statement["Sid"]: statement for statement in _deploy_role_policy_statements()}
     for statement in statements.values():
@@ -81,6 +152,7 @@ def test_deploy_role_policy_follows_the_bootstrap_region():
             if arn.startswith("arn:") and statement["Sid"] not in {
                 "ManageApiExecutionRole", "PassApiExecutionRole",
                 "CreateApiGatewayServiceLinkedRole", "ApiDashboard", "ApiBudget",
+                "ConfigureBoundedApiExecutionRole", "DenyBoundaryRemoval", "DenyOtherBoundaries",
             }:
                 assert ":${AWS::Region}:" in arn, arn
 

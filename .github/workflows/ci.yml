@@ -96,6 +96,7 @@ jobs:
       AWS_ARTIFACT_BUCKET: ${{ vars.AWS_ARTIFACT_BUCKET }}
       AWS_BUDGET_EMAIL: ${{ vars.AWS_BUDGET_EMAIL }}
       AWS_ALARM_EMAIL: ${{ vars.AWS_ALARM_EMAIL }}
+      AWS_PERMISSIONS_BOUNDARY_ARN: ${{ vars.AWS_PERMISSIONS_BOUNDARY_ARN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -105,6 +106,7 @@ jobs:
         run: |
           : "${AWS_ARTIFACT_BUCKET:?Set the AWS_ARTIFACT_BUCKET repository variable}"
           : "${AWS_BUDGET_EMAIL:?Set the AWS_BUDGET_EMAIL repository variable}"
+          : "${AWS_PERMISSIONS_BOUNDARY_ARN:?Set the AWS_PERMISSIONS_BOUNDARY_ARN repository variable}"
           python scripts/build_lambda.py
       - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
@@ -118,4 +120,5 @@ jobs:
           aws cloudformation deploy --region "$AWS_REGION" \
             --template-file infra/.packaged.yaml --stack-name citybranch-api \
             --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset \
-            --parameter-overrides "DeployedCommit=$GITHUB_SHA" "BudgetEmail=$AWS_BUDGET_EMAIL" "AlarmEmail=$AWS_ALARM_EMAIL"
+            --parameter-overrides "DeployedCommit=$GITHUB_SHA" "BudgetEmail=$AWS_BUDGET_EMAIL" \
+            "AlarmEmail=$AWS_ALARM_EMAIL" "PermissionsBoundaryArn=$AWS_PERMISSIONS_BOUNDARY_ARN"
