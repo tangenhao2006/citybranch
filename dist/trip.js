@@ -253,6 +253,19 @@ const CityTrip=(()=>{
       options,primary,backups,compare,last,alerts,missed};
   }
 
-  return {plan,railFor,withEventTrains,boardAt,clock,parseClock,windowStart,activeNotices,closedRoads,OFFSETS,WAIT};
+  // The venue's crowd option (full / half / small) closest to a head count, on a log scale
+  // (20,000 is nearer 45,000 than 2,000 is to 20,000). null when the count is not a number.
+  function crowdFor(crowds,people){
+    const count=Number(people);
+    if(!Number.isFinite(count)||count<=0)return null;
+    let best=null,gap=Infinity;
+    for(const [key,size] of Object.entries(crowds||{})){
+      const distance=Math.abs(Math.log(size/count));
+      if(distance<gap){best=key;gap=distance;}
+    }
+    return best;
+  }
+
+  return {plan,railFor,withEventTrains,boardAt,clock,parseClock,windowStart,activeNotices,closedRoads,crowdFor,OFFSETS,WAIT};
 })();
 if(typeof module!=='undefined')module.exports=CityTrip;

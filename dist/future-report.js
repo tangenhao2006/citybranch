@@ -59,6 +59,8 @@ const CityFutureReport={
       };
       add('future-rail-title','future-rail-state','future-rail-link');
       if(!$id('future-road-panel').hidden)add('future-road-title','future-roads-state','future-road-link');
+      add('future-traffic-title','future-traffic-state','future-traffic-link');
+      for(const line of $id('future-traffic').children)items.push(plain(line.textContent.trim()));
       add('future-weather-title','future-weather-state','future-weather-link');
       for(const id of ['future-ride-coverage','future-snapshot','future-local-coverage'])
         if(!$id(id).hidden&&$id(id).textContent.trim())items.push(plain($id(id).textContent.trim()));
@@ -70,6 +72,12 @@ const CityFutureReport={
       return CityFutureVenues.displayName(site.venue,locale())+' · '+CityVenues.name(cityId,locale())+' · '+base.date+' '+plain(time(base.start));
     };
     const generated=()=>shared('reportGenerated',{time:new Intl.DateTimeFormat(locale(),{dateStyle:'long',timeStyle:'short'}).format(new Date())});
+    // The attendee page's QR code and link (future-toronto-ui.js showAttendee), for signs and tickets.
+    function attendeeSection(){
+      const box=$id('future-attendee'),qr=$id('future-attendee-qr')?.getAttribute('src')||'';
+      if(!box||box.hidden||!qr.startsWith('data:image/png;base64,'))return null;
+      return {title:t('attendeeTitle'),images:[{src:qr,caption:$id('future-attendee-link').href}]};
+    }
     function reportPage(){
       const insight=[...$id('future-insight').children].map(line=>plain(line.textContent));
       const {results,modes}=reportRows(false);
@@ -83,6 +91,7 @@ const CityFutureReport={
           {title:t('modeTotals'),table:modes},
           {title:shared('reportParams'),pairs:reportSettings()},
           image?{title:$id('future-map').getAttribute('aria-label'),images:[{src:image,caption:venueLine()}]}:null,
+          attendeeSection(),
           {title:shared('reportSources'),items:reportSources()}
         ].filter(Boolean),
         footer:shared('reportApp')

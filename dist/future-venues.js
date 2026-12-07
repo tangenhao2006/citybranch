@@ -38,8 +38,17 @@ const CityFutureVenues=(()=>{
     return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(site.location.join(','));
   }
 
-  function roadRoute(id,roads,minutes){
-    if(id==='toronto')return CityFutureStreets.plan(CityTorontoStreets,roads);
+  // traffic: the server's /api/future/drive answer (Google or AMap on the same exit route).
+  // Toronto keeps its street model with closures and takes the slower of the two; elsewhere the
+  // traffic time replaces the planner's assumed minutes when it is there.
+  function roadRoute(id,roads,minutes,traffic){
+    const live=traffic?.status==='ok'&&traffic.outbound>0&&traffic.return>0?traffic:null;
+    if(id==='toronto'){
+      const plan=CityFutureStreets.plan(CityTorontoStreets,roads);
+      if(!live||plan.status!=='ok')return plan;
+      return {...plan,outbound:Math.max(plan.outbound,live.outbound),return:Math.max(plan.return,live.return),traffic:live};
+    }
+    if(live)return {status:'traffic',outbound:live.outbound,return:live.return,outgoing:mapOf(id).outgoing,traffic:live};
     return {status:'modeled',outbound:minutes,return:minutes,outgoing:mapOf(id).outgoing};
   }
 

@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 from future_toronto import get_events, get_window, protect
 from future_cities import CITIES, get_city_window
 import amap_routes
+import future_roads
 import live_alerts
 import traffic_routes
 
@@ -80,6 +81,17 @@ class Handler(SimpleHTTPRequestHandler):
                     params.get("depart", [None])[0], client=client)
             except (ValueError, TypeError, OverflowError):
                 return self.send_json({"error": "Invalid place, destination or time."}, 400)
+            self.send_json(answer)
+        elif url.path == "/api/future/drive":
+            # Road exit times with traffic for Future events (Google / AMap, same limits); "off" → the planner's estimate.
+            params = parse_qs(url.query)
+            client = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+            try:
+                answer = future_roads.exit_times(
+                    params.get("city", [""])[0], date.fromisoformat(params.get("date", [""])[0]),
+                    int(params.get("start", [""])[0]), client=client)
+            except (ValueError, TypeError, OverflowError):
+                return self.send_json({"error": "Invalid city, date or time."}, 400)
             self.send_json(answer)
         elif url.path == "/api/transit":
             # Transit routes in Beijing and Shanghai for the attendee page (AMap, key kept here); "off" → crowd model.
