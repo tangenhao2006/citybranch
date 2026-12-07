@@ -179,3 +179,17 @@ test('Transport Department: news about the roads by Kai Tak warns the road ways,
   assert.deepEqual(urls,[HK.liveAlerts.url.en,HK.liveAlerts.url.zh]);
   assert.equal(live.notices[0].link,HK.links.td);
 });
+
+test('route answers name MTR and Tokyo lines in the page language, and a whole walk is called walking',()=>{
+  const name=(route,agency,line)=>route.railNames.find(([pattern])=>new RegExp(pattern,'i').test(agency+' '+line))?.[1];
+  assert.equal(name(HK,'MTR','TML'),'modeTml');
+  assert.equal(name(HK,'MTR','EAL'),'modeEal');
+  assert.equal(name(TOKYO,'JR East','JB'),'modeJr');
+  assert.equal(name(TOKYO,'Toei','E'),'modeOedo');
+  assert.equal(name(TOKYO,'Tokyo Metro','G'),'modeGinza');
+  assert.equal(name(TOKYO,'JR East','JC'),undefined);
+  for(const route of [PARIS,HK,TOKYO])for(const [,key] of route.railNames)assert.equal(route.words[key]?.length,6,route.venue+' '+key);
+  const ui=fs.readFileSync(path.join(__dirname,'../dist/trip-ui.js'),'utf8');
+  assert.match(ui,/id==='walk'\?say\('modeWalk'\)/);
+  assert.match(ui,/RAIL\|SUBWAY\|METRO\/\.test\(leg\.mode\)&&R\.venue!=='toronto'/);
+});

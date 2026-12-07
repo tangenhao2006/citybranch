@@ -262,6 +262,8 @@ const CityTripWorldVenues=(()=>{
       lot:{word:'placeLot',at:[114.1990,22.3215],walk:[[114.1974,22.3222],[114.1990,22.3215]]},
       union:{word:'placeUnion',at:[114.1580,22.2819]}, // Central, the preset destination
     },
+    // MTR lines as the route answers name them (TML, EAL…), in the page's language.
+    railNames:[['(^|\\s)TML$','modeTml'],['(^|\\s)EAL$','modeEal'],['(^|\\s)TWL$','modeTwl'],['(^|\\s)ISL$','modeIsl'],['(^|\\s)KTL$','modeKtl']],
     defaultModes:['tml','kaitak','rideshare'],
     modes:{
       // Tuen Ma Line to Hung Hom, East Rail Line to Admiralty, Tsuen Wan Line to Central: about 20 min.
@@ -303,6 +305,10 @@ const CityTripWorldVenues=(()=>{
       placeMeet:['Taxis, Sung Wong Toi Road pick-up area','宋皇台道上落客区（的士）','Taxis, aire de prise en charge de Sung Wong Toi Road','Taxis, zona de recogida de Sung Wong Toi Road','Такси, площадка Sung Wong Toi Road','سيارات الأجرة، منطقة Sung Wong Toi Road'],
       placeLot:['Kai Tak Sports Park car park','启德体育园停车场','Parking du Kai Tak Sports Park','Aparcamiento del Kai Tak Sports Park','Парковка Kai Tak Sports Park','موقف Kai Tak Sports Park'],
       modeTml:['MTR Tuen Ma Line','港铁屯马线','MTR ligne Tuen Ma','MTR línea Tuen Ma','MTR, линия Tuen Ma','MTR خط Tuen Ma'],
+      modeEal:['MTR East Rail Line','港铁东铁线','MTR ligne East Rail','MTR línea East Rail','MTR, линия East Rail','MTR خط East Rail'],
+      modeTwl:['MTR Tsuen Wan Line','港铁荃湾线','MTR ligne Tsuen Wan','MTR línea Tsuen Wan','MTR, линия Tsuen Wan','MTR خط Tsuen Wan'],
+      modeIsl:['MTR Island Line','港铁港岛线','MTR ligne Island','MTR línea Island','MTR, линия Island','MTR خط Island'],
+      modeKtl:['MTR Kwun Tong Line','港铁观塘线','MTR ligne Kwun Tong','MTR línea Kwun Tong','MTR, линия Kwun Tong','MTR خط Kwun Tong'],
       modeKaiTak:['MTR from Kai Tak station','港铁（启德站上车）','MTR depuis Kai Tak','MTR desde Kai Tak','MTR со станции Kai Tak','MTR من محطة Kai Tak'],
       modeRideshare:['Taxi','的士','Taxi','Taxi','Такси','سيارة أجرة'],
       loading:['Checking the MTR, roads and the weather…','正在查看港铁、道路和天气…','Vérification du MTR, des routes et de la météo…','Consultando el MTR, las carreteras y el tiempo…','Проверяем MTR, дороги и погоду…','جارٍ التحقق من MTR والطرق والطقس…'],
@@ -341,6 +347,8 @@ const CityTripWorldVenues=(()=>{
       lot:{word:'placeLot',at:[139.7180,35.6765],walk:[[139.7147,35.6779],[139.7180,35.6765]]},
       union:{word:'placeUnion',at:[139.7006,35.6896]}, // Shinjuku, the preset destination
     },
+    // Lines as the route answers name them (E, G, JB, JY…), in the page's language.
+    railNames:[['(^|\\s)E$','modeOedo'],['(^|\\s)G$','modeGinza'],['(^|\\s)M$','modeMarunouchi'],['(^|\\s)JB$','modeJr'],['(^|\\s)JY$','modeYamanote']],
     defaultModes:['oedo','jr','ginza','rideshare'],
     modes:{
       // Ōedo Line: Kokuritsu-Kyōgijō → Yoyogi → Shinjuku, about 5 min.
@@ -390,6 +398,8 @@ const CityTripWorldVenues=(()=>{
       modeOedo:['Toei Ōedo Line','都营大江户线','Ligne Toei Ōedo','Línea Toei Ōedo','Линия Тоэй Оэдо','خط Toei Ōedo'],
       modeJr:['JR Chūō-Sōbu Line (local)','JR 中央・总武线（各站停车）','Ligne JR Chūō-Sōbu (omnibus)','Línea JR Chūō-Sōbu (local)','Линия JR Тюо-Собу (местная)','خط JR Chūō-Sōbu (محلي)'],
       modeGinza:['Tokyo Metro Ginza Line','东京地铁银座线','Ligne Ginza du métro de Tokyo','Línea Ginza del metro de Tokio','Линия Гиндза токийского метро','خط Ginza لمترو طوكيو'],
+      modeMarunouchi:['Tokyo Metro Marunouchi Line','东京地铁丸之内线','Ligne Marunouchi du métro de Tokyo','Línea Marunouchi del metro de Tokio','Линия Маруноути токийского метро','خط Marunouchi لمترو طوكيو'],
+      modeYamanote:['JR Yamanote Line','JR 山手线','Ligne JR Yamanote','Línea JR Yamanote','Линия JR Яманотэ','خط JR Yamanote'],
       modeRideshare:['Taxi','出租车','Taxi','Taxi','Такси','سيارة أجرة'],
       loading:['Checking the Ōedo Line, JR and the weather…','正在查看大江户线、JR 和天气…','Vérification de la ligne Ōedo, de JR et de la météo…','Consultando la línea Ōedo, JR y el tiempo…','Проверяем линию Оэдо, JR и погоду…','جارٍ التحقق من خط Ōedo وJR والطقس…'],
       streetcarTimes:['JR and Ginza Line frequencies and last trains are typical values','JR 和银座线的班次、末班时间为一般情况估计','Fréquences et derniers trains JR et ligne Ginza : valeurs habituelles','Frecuencias y últimos trenes de JR y la línea Ginza: valores habituales','Частота и последние поезда JR и линии Гиндза: обычные значения','تواتر قطارات JR وخط Ginza وآخر رحلاتها قيم معتادة'],

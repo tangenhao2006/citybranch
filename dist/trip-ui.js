@@ -1,6 +1,7 @@
 'use strict';
 
-// The attendee page (trip.html): from a stadium (BMO Field, Wembley or Citi Field: ?venue=) to
+// The attendee page (trip.html): from a stadium (BMO Field, Wembley, Citi Field, Stade de France,
+// the Coliseum, Kai Tak or the National Stadium: ?venue=) to
 // any address. The crowd model (trip.js, on the same Future events data as the planner page)
 // decides how long the lines are; real routes come from Transitous, OSRM and Photon
 // (trip-online.js); live service alerts from TfL and the MTA (trip-alerts.js). Offline, or when
@@ -42,14 +43,16 @@
   }
 
   const destName=()=>dest.preset==='union'?say('placeUnion'):dest.name;
-  const modeName=id=>{const mode=R.modes[id];return mode?say(mode.name)+(mode.suffix||''):id;};
+  // A whole walk found online is 'walk' even where the venue has no walking way of its own.
+  const modeName=id=>{const mode=R.modes[id];return mode?say(mode.name)+(mode.suffix||''):id==='walk'?say('modeWalk'):id;};
   const placeName=key=>R.places[key]?.word?say(R.places[key].word):key;
   // One ride of a real itinerary, named the way riders know it.
   function rideName(leg){
+    // A line the venue names itself (the LIRR at Citi Field, the MTR's TML, JR's JB), in the page's language.
+    if(/RAIL|SUBWAY|METRO/.test(leg.mode)&&R.venue!=='toronto')
+      for(const [pattern,key] of R.railNames||[])if(new RegExp(pattern,'i').test(leg.agency+' '+leg.route))return say(key);
     if(/RAIL/.test(leg.mode)){
       if(R.venue==='toronto')return /UP/i.test(leg.agency+leg.route)?'UP Express':'GO '+leg.route;
-      // A line the venue names itself (the LIRR at Citi Field), in the page's language.
-      for(const [pattern,key] of R.railNames||[])if(new RegExp(pattern,'i').test(leg.agency+' '+leg.route))return say(key);
       // Some feeds put the train number where the line name goes (LIRR "6397", Chiltern "CH383000"): use the operator.
       return (/^[A-Z]{0,3}\d{3,}$/.test(leg.route)?leg.agency:leg.route)||leg.agency||leg.mode;
     }
