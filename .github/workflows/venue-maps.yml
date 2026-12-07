@@ -6,6 +6,11 @@ name: Venue street maps
 # when the maps should be refreshed; cloud sandboxes cannot reach Overpass, Actions can.
 on:
   workflow_dispatch:
+    inputs:
+      venues:
+        description: "Only these attendee-page maps, space-separated (for example london-o2 tokyo-dome); empty for all"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -25,7 +30,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build
-        run: python scripts/build_venue_maps.py
+        env:
+          VENUES: ${{ inputs.venues }}
+        run: python scripts/build_venue_maps.py $VENUES
       # The planner's district maps for each city's second venue (OpenStreetMap Map API extracts).
       - name: Planner maps for the second venues
         run: |

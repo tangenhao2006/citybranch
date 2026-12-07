@@ -11,6 +11,8 @@ Overpass is not reachable from every machine (cloud sandboxes block it); the Git
 workflow .github/workflows/venue-maps.yml runs this script and commits the result.
     python3 scripts/build_venue_maps.py            # fetch from Overpass
     python3 scripts/build_venue_maps.py --from F   # a saved Overpass answer (JSON per venue)
+    python3 scripts/build_venue_maps.py london-o2  # only these venues
+When every Overpass mirror is busy, the same streets come from the OpenStreetMap Map API instead.
 Data © OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright).
 """
 import json
@@ -20,10 +22,12 @@ import time
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from xml.etree import ElementTree
 
 root = Path(__file__).resolve().parent.parent
 OVERPASS = "https://overpass-api.de/api/interpreter"
 # Public mirrors, tried in turn when the main instance cannot be reached (GitHub runners sometimes cannot).
+MAP_API = "https://api.openstreetmap.org/api/0.6/map?bbox="
 MIRRORS = (OVERPASS, "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter")
 # west, south, east, north: the stadium, its stations, pickup places and car parks, with a margin.
 BOXES = {
@@ -75,19 +79,75 @@ def query(box):
             f');out tags geom;')
 
 
-def fetch(box):
+def fetch_overpass(box, attempts=3):
     body = urlencode({"data": query(box)}).encode()
-    for attempt in range(6):
+    for attempt in range(attempts):
         url = MIRRORS[attempt % len(MIRRORS)]
         try:
             request = Request(url, data=body, headers={"User-Agent": "citybranch-venue-maps"})
-            with urlopen(request, timeout=120) as response:
+            with urlopen(request, timeout=90) as response:
                 return json.loads(response.read())
         except (OSError, ValueError) as error:  # unreachable, busy (an HTML "rate limited" page), cut off
             print("Overpass", url, "failed:", type(error).__name__, error, flush=True)
-            if attempt == 5:
+            if attempt == attempts - 1:
                 raise
-            time.sleep(15 * (attempt + 1))
+            time.sleep(10 * (attempt + 1))
+
+
+def wanted(tags):
+    """The same ways the Overpass query asks for."""
+    return (tags.get("highway") in KINDS or tags.get("railway") in ("rail", "subway", "light_rail")
+            or tags.get("natural") == "water" or tags.get("leisure") == "stadium"
+            or ("building" in tags and "name" in tags))
+
+
+def from_osm_xml(documents):
+    """OpenStreetMap Map API answers (XML) → the Overpass "out tags geom" shape lines_for reads."""
+    nodes, ways = {}, {}
+    for text in documents:
+        root_element = ElementTree.fromstring(text)
+        for item in root_element.findall("node"):
+            nodes[item.get("id")] = {"lat": float(item.get("lat")), "lon": float(item.get("lon"))}
+        for item in root_element.findall("way"):
+            tags = {tag.get("k"): tag.get("v") for tag in item.findall("tag")}
+            if wanted(tags):
+                ways[item.get("id")] = ([ref.get("ref") for ref in item.findall("nd")], tags)
+    elements = []
+    for refs, tags in ways.values():
+        geometry = [nodes[ref] for ref in refs if ref in nodes]
+        if len(geometry) >= 2:
+            elements.append({"type": "way", "tags": tags, "geometry": geometry})
+    return {"elements": elements}
+
+
+def fetch_map_api(box, columns=2, rows=2):
+    """The same box from the OpenStreetMap Map API, in tiles (its answers are capped at 50,000 nodes)."""
+    west, south, east, north = box
+    dx, dy = (east - west) / columns, (north - south) / rows
+    documents = []
+    for row in range(rows):
+        for column in range(columns):
+            tile = (west + column * dx, south + row * dy, west + (column + 1) * dx, south + (row + 1) * dy)
+            url = MAP_API + ",".join(f"{value:.5f}" for value in tile)
+            for attempt in range(4):
+                try:
+                    with urlopen(Request(url, headers={"User-Agent": "citybranch-venue-maps"}), timeout=120) as response:
+                        documents.append(response.read())
+                    break
+                except OSError as error:
+                    print("Map API failed:", type(error).__name__, error, flush=True)
+                    if attempt == 3:
+                        raise
+                    time.sleep(10 * (attempt + 1))
+    return from_osm_xml(documents)
+
+
+def fetch(box):
+    """Overpass first; when every mirror is busy or unreachable, the OpenStreetMap Map API."""
+    try:
+        return fetch_overpass(box)
+    except (OSError, ValueError):
+        return fetch_map_api(box)
 
 
 def simplify(path, metres_per_lon):
@@ -187,7 +247,10 @@ def main(argv):
     saved = None
     if len(argv) >= 2 and argv[0] == "--from":
         saved = json.loads(Path(argv[1]).read_text())
-    for number, (venue, box) in enumerate(BOXES.items()):
+        argv = argv[2:]
+    # Venue names after the options build only those (the workflow's "venues" input).
+    chosen = {venue: BOXES[venue] for venue in argv} if argv else BOXES
+    for number, (venue, box) in enumerate(chosen.items()):
         if number and not saved:
             time.sleep(10)  # Overpass asks clients not to send queries back to back
         data = saved[venue] if saved else fetch(box)

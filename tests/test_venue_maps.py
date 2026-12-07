@@ -61,6 +61,18 @@ class VenueMapTests(unittest.TestCase):
         self.assertIn("(51.5485,-0.3005,51.5665,-0.2715)", query)
         self.assertIn('way["railway"~"^(rail|subway|light_rail)$"]', query)
 
+    def test_map_api_answers_read_like_overpass_ones(self):
+        # The fallback when Overpass is busy: OpenStreetMap Map API XML in tiles, ways kept once.
+        xml = (b'<osm version="0.6"><node id="1" lat="51.556" lon="-0.285"/><node id="2" lat="51.557" lon="-0.283"/>'
+               b'<node id="3" lat="51.558" lon="-0.281"/><way id="9"><nd ref="1"/><nd ref="2"/><nd ref="3"/>'
+               b'<tag k="highway" v="primary"/><tag k="name" v="Empire Way"/></way>'
+               b'<way id="10"><nd ref="1"/><nd ref="2"/><tag k="highway" v="service"/></way></osm>')
+        data = M.from_osm_xml([xml, xml])
+        self.assertEqual(len(data["elements"]), 1)
+        self.assertEqual(data["elements"][0]["geometry"][0], {"lat": 51.556, "lon": -0.285})
+        lines = M.lines_for(data, BOX)
+        self.assertEqual(lines[0][:2], ["major", "Empire Way"])
+
 
 if __name__ == "__main__":
     unittest.main()
