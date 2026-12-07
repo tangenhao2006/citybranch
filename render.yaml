@@ -21,3 +21,12 @@ services:
       # service alerts on the attendee page. Set it in the Render dashboard; never in the repository.
       - key: IDFM_PRIM_KEY
         sync: false
+      # AMap (Gaode) Web service key (lbs.amap.com, "Web服务") for Beijing and Shanghai transit
+      # routes and driving times on the attendee page. Set it in the Render dashboard; never in the
+      # repository. Keep the limits under the quota shown in the AMap console.
+      - key: AMAP_KEY
+        sync: false
+      - key: AMAP_DAILY
+        value: "300"
+      - key: AMAP_MONTHLY
+        value: "4500"

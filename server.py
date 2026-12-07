@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from future_toronto import get_events, get_window, protect
 from future_cities import CITIES, get_city_window
+import amap_routes
 import live_alerts
 import traffic_routes
 
@@ -70,12 +71,26 @@ class Handler(SimpleHTTPRequestHandler):
             # Driving time with traffic for the attendee page (Google, key kept here); "off" → OSRM.
             params = parse_qs(url.query)
             client = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+            place = params.get("place", [""])[0]
+            # Beijing and Shanghai pickup places ask AMap (Google has no mainland traffic).
+            routes = amap_routes if place in amap_routes.PLACES else traffic_routes
             try:
-                answer = traffic_routes.drive_time(
-                    params.get("place", [""])[0], params.get("lat", [""])[0], params.get("lon", [""])[0],
+                answer = routes.drive_time(
+                    place, params.get("lat", [""])[0], params.get("lon", [""])[0],
                     params.get("depart", [None])[0], client=client)
             except (ValueError, TypeError, OverflowError):
                 return self.send_json({"error": "Invalid place, destination or time."}, 400)
+            self.send_json(answer)
+        elif url.path == "/api/transit":
+            # Transit routes in Beijing and Shanghai for the attendee page (AMap, key kept here); "off" → crowd model.
+            params = parse_qs(url.query)
+            client = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+            try:
+                answer = amap_routes.transit(
+                    params.get("city", [""])[0], params.get("from", [""])[0], params.get("to", [""])[0],
+                    params.get("time", [""])[0], walk=params.get("walk", [""])[0] == "1", client=client)
+            except (ValueError, TypeError, OverflowError):
+                return self.send_json({"error": "Invalid city, places or time."}, 400)
             self.send_json(answer)
         elif url.path.startswith("/api/alerts/"):
             # LA Metro and Île-de-France Mobilités alerts for the attendee page (no CORS / key kept here).
@@ -84,7 +99,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"error": "Unknown alerts source."}, 404)
             self.send_json(live_alerts.get_alerts(kind))
         elif url.path == "/api/drive/usage":
-            self.send_json(traffic_routes.usage())
+            self.send_json({**traffic_routes.usage(), "amap": amap_routes.usage()})
         else:
             super().do_GET()
 

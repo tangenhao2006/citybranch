@@ -222,7 +222,10 @@ const CityTripVenues=(()=>{
 
   // Stade de France, the Coliseum, Kai Tak and the National Stadium (trip-venues-world.js).
   const world=node?require('./trip-venues-world.js'):CityTripWorldVenues;
-  const routes={toronto,london:wembley,newyork:citi,paris:world.paris,losangeles:world.losangeles,hongkong:world.hongkong,tokyo:world.tokyo};
+  // The Bird's Nest and Shanghai Stadium (trip-venues-china.js): routes and traffic from AMap.
+  const china=node?require('./trip-venues-china.js'):CityTripChinaVenues;
+  const routes={toronto,london:wembley,newyork:citi,paris:world.paris,losangeles:world.losangeles,hongkong:world.hongkong,tokyo:world.tokyo,
+    beijing:china.beijing,shanghai:china.shanghai};
   const ids=Object.keys(routes);
   const get=id=>routes[id]||toronto;
   return {routes,ids,get};

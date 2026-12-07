@@ -136,6 +136,19 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn("key", json.dumps(data).replace('"on"', ""))
 
 
+    def test_beijing_and_shanghai_ask_amap_for_transit_and_traffic(self):
+        with mock.patch.dict("os.environ", {"AMAP_KEY": ""}):
+            status, data, _ = self.call("GET", "/api/transit?city=beijing&from=39.9914,116.3903&to=39.914,116.4105&time=2026-12-12T14:30:00Z")
+            self.assertEqual((status, data), (200, {"status": "off", "reason": "no key"}))
+            status, data, _ = self.call("GET", "/api/drive?place=birdsnest-meet&lat=39.914&lon=116.4105")
+            self.assertEqual((status, data), (200, {"status": "off", "reason": "no key"}))
+        status, _, _ = self.call("GET", "/api/transit?city=beijing&from=39.9914,116.3903&to=31.2,121.4&time=2026-12-12T14:30:00Z")
+        self.assertEqual(status, 400)
+        status, _, _ = self.call("GET", "/api/transit?city=london&from=51.5,-0.2&to=51.5,-0.1&time=2026-12-12T14:30:00Z")
+        self.assertEqual(status, 400)
+        status, data, _ = self.call("GET", "/api/drive/usage")
+        self.assertIn("amap", data)
+
     def test_alerts_only_for_the_two_known_sources(self):
         self.patch("live_alerts", mock.Mock(KINDS=("lametro", "idfm"), get_alerts=lambda kind: {"status": "ok", "kind": kind}))
         status, data, response = self.call("GET", "/api/alerts/lametro")

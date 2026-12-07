@@ -420,6 +420,6 @@ const CityTripWorldVenues=(()=>{
     },
   };
 
-  return {paris,losangeles,hongkong,tokyo};
+  return {paris,losangeles,hongkong,tokyo,common};
 })();
 if(typeof module!=='undefined')module.exports=CityTripWorldVenues;

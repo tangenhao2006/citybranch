@@ -1,5 +1,5 @@
 """Street maps around the attendee page's stadiums (Wembley, Citi Field, Stade de France, the LA
-Coliseum, Kai Tak, the Japan National Stadium), from OpenStreetMap.
+Coliseum, Kai Tak, the Japan National Stadium, the Bird's Nest, Shanghai Stadium), from OpenStreetMap.
 
 The Toronto map (dist/trip-map-data.js) is cut from the City of Toronto centrelines by
 scripts/build_trip_map.py. The other cities have no such city file here, so this script asks
@@ -31,6 +31,9 @@ BOXES = {
     "losangeles": (-118.2960, 34.0090, -118.2700, 34.0250),  # LA Memorial Coliseum
     "hongkong": (114.1875, 22.3185, 114.2030, 22.3330),   # Kai Tak Stadium
     "tokyo": (139.7080, 35.6680, 139.7210, 35.6840),      # Japan National Stadium
+    # Mainland China: OpenStreetMap is WGS-84 there too, like the page (AMap's GCJ-02 is converted on the server).
+    "beijing": (116.3820, 39.9735, 116.4030, 40.0035),    # National Stadium (Bird's Nest), Olympic Park to Beitucheng
+    "shanghai": (121.4290, 31.1785, 121.4445, 31.1895),   # Shanghai Stadium
 }
 KINDS = {
     "motorway": "highway", "trunk": "highway", "motorway_link": "highway", "trunk_link": "highway",
@@ -42,7 +45,7 @@ ORDER = ["water", "venue", "highway", "major", "street", "path", "rail"]  # draw
 TOLERANCE = 4  # metres
 SHORTEST = 25  # metres: shorter bits are noise at this scale
 VENUE_NAMES = ("Wembley Stadium", "OVO Arena", "Wembley Arena", "Citi Field", "Arthur Ashe Stadium", "Louis Armstrong Stadium",
-               "Stade de France", "Los Angeles Memorial Coliseum", "BMO Stadium", "啟德主場館", "国立競技場")
+               "Stade de France", "Los Angeles Memorial Coliseum", "BMO Stadium", "啟德主場館", "国立競技場", "国家体育场", "上海体育场")
 
 
 def query(box):

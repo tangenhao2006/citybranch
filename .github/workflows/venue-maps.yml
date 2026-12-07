@@ -1,7 +1,7 @@
 name: Venue street maps
 
 # Fetch the streets around the attendee page's stadiums from OpenStreetMap (Overpass) and
-# commit dist/trip-map-<venue>.js (London, New York, Paris, Los Angeles, Hong Kong, Tokyo). Run by hand
+# commit dist/trip-map-<venue>.js (London, New York, Paris, Los Angeles, Hong Kong, Tokyo, Beijing, Shanghai). Run by hand
 # when the maps should be refreshed; cloud sandboxes cannot reach Overpass, Actions can.
 on:
   workflow_dispatch:
@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: "22"
       - name: Check the page still reads them
-        run: node --test tests/trip-venues.test.cjs tests/trip-world.test.cjs tests/trip.test.cjs
+        run: node --test tests/trip-venues.test.cjs tests/trip-world.test.cjs tests/trip-china.test.cjs tests/trip.test.cjs
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

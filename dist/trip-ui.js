@@ -470,8 +470,7 @@
     svg.replaceChildren(...nodes);
     $('trip-places').replaceChildren(...places.map((place,index)=>{
       const [lon,lat]=place.at;
-      const url='https://www.google.com/maps/dir/?api=1&travelmode=walking&origin='+R.places.field.at.slice().reverse().join(',')+
-        '&destination='+lat+','+lon;
+      const url=O.googleMapsURL({lat,lon},R,'walking');
       return el('li',{class:isBoard(place)?'board':''},el('b',{},String(index+1)),el('span',{},place.name),
         place.key==='field'?null:el('a',{href:url,target:'_blank',rel:'noopener'},say('openMaps')));
     }));
@@ -482,8 +481,8 @@
     const rail=windowInfo?.rail, lines=[];
     const stamp=windowInfo?.generated||rail?.fetched;
     if(view.source==='online'){
-      lines.push([say('sourceTransit'),'https://transitous.org/sources/']);
-      if(view.options.some(choice=>choice.road?.traffic))lines.push([say('sourceTraffic'),'https://developers.google.com/maps/documentation/routes']);
+      lines.push([say('sourceTransit'),R.transitLink||'https://transitous.org/sources/']);
+      if(view.options.some(choice=>choice.road?.traffic))lines.push([say('sourceTraffic'),R.trafficLink||'https://developers.google.com/maps/documentation/routes']);
       if(view.options.some(choice=>choice.road&&!choice.road.traffic))lines.push([say('sourceRoads'),'https://project-osrm.org/']);
       if(!dest.preset)lines.push([say('sourceGeo'),'https://www.openstreetmap.org/copyright']);
     }else{
@@ -496,6 +495,7 @@
     if(base.rail.eventTrains)lines.push([say('eventTrains',{mode:modeName(R.train)})]);
     if(R.liveAlerts&&alertInfo?.status==='ok')lines.push([say('alertsChecked',{source:R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
     else if(R.liveAlerts&&alertInfo?.status==='failed')lines.push([say('alertsUnavailable',{source:R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
+    else if(R.noAlertFeed)lines.push([say('noLiveAlerts'),R.links[R.modes[R.train].link]]); // Beijing, Shanghai: no open feed
     const kind={dry:'weatherDry',light:'weatherLight',rain:'weatherRain',flurries:'weatherFlurries',snow:'weatherSnow'}[base.weather];
     lines.push([say('weatherIs',{kind:say(kind)})+' · '+W.sourceLine('weather',windowInfo?.weather,language)]);
     if(R.roadData!==false)lines.push([W.sourceLine('roads',windowInfo?.roads,language)]);

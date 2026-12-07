@@ -69,7 +69,18 @@ const CityTripOnline=(()=>{
   }
 
   // Transit itineraries from a point at a local minute.
-  async function transit(from,to,date,minute,{fetcher=globalThis.fetch,count=5,walk=false,zone=ROUTE.zone}={}){
+  // A venue with transitApi (Beijing, Shanghai: Transitous has no mainland timetables) asks our
+  // server instead, which asks AMap and answers in the same shape (amap_routes.py). When the
+  // server has no key or is over its limit it says "off": no itineraries, like a quiet Transitous.
+  async function transit(from,to,date,minute,{fetcher=globalThis.fetch,count=5,walk=false,zone=ROUTE.zone,route=null}={}){
+    if(route?.transitApi){
+      const params=new URLSearchParams({city:route.city,from:from.lat.toFixed(5)+','+from.lon.toFixed(5),
+        to:to.lat.toFixed(5)+','+to.lon.toFixed(5),time:isoAt(date,minute,zone)});
+      if(walk)params.set('walk','1');
+      const data=await getJSON(fetcher,route.transitApi+'?'+params,12000);
+      if(data?.status==='off')return {itineraries:[],walk:null,off:data.reason||'off'};
+      return readPlan(data,date,zone);
+    }
     const params=new URLSearchParams({fromPlace:from.lat+','+from.lon,toPlace:to.lat+','+to.lon,
       time:isoAt(date,minute,zone),numItineraries:String(count)});
     if(walk){params.set('directModes','WALK');params.set('maxDirectTime','5400');}
@@ -88,7 +99,9 @@ const CityTripOnline=(()=>{
     return points;
   }
   function readLeg(leg,date,zone){
-    const geometry=leg.mode==='WALK'&&leg.legGeometry?.points?decodePolyline(leg.legGeometry.points,leg.legGeometry.precision??6):null;
+    // MOTIS sends an encoded polyline; our AMap answers send the points ([[lon,lat],...]).
+    const geometry=leg.mode!=='WALK'?null:Array.isArray(leg.path)?leg.path
+      :leg.legGeometry?.points?decodePolyline(leg.legGeometry.points,leg.legGeometry.precision??6):null;
     return {path:geometry,mode:leg.mode,start:minuteOf(date,leg.startTime,zone),end:minuteOf(date,leg.endTime,zone),
       from:{name:leg.from?.name,lat:leg.from?.lat,lon:leg.from?.lon},to:{name:leg.to?.name,lat:leg.to?.lat,lon:leg.to?.lon},
       route:leg.routeShortName||leg.displayName||'',headsign:leg.headsign||'',agency:leg.agencyName||'',
@@ -160,10 +173,12 @@ const CityTripOnline=(()=>{
     const cache=new Map();
     const from=(place,minute,walk=false)=>{
       const key=place.lat+','+place.lon+'@'+minute+(walk?'w':'');
-      if(!cache.has(key))cache.set(key,api.transit(place,dest,date,minute,{walk,zone:route.zone}).catch(()=>({itineraries:[],walk:null})));
+      if(!cache.has(key))cache.set(key,api.transit(place,dest,date,minute,{walk,zone:route.zone,route}).catch(()=>({itineraries:[],walk:null})));
       return cache.get(key);
     };
     const first=await from(field,ready(0)[0],true);
+    // Our AMap service is off (no key yet, or over its limit): no real routes, the crowd model instead.
+    if(first.off)return null;
 
     // The earliest a rider can board the itinerary's first ride, leaving `offset` after the end,
     // in the fewer-people (0) or more-people (1) crowd.
@@ -317,8 +332,15 @@ const CityTripOnline=(()=>{
       transitFound:first.itineraries.length>0||Boolean(first.walk)};
   }
 
-  function googleMapsURL(dest,route=ROUTE,mode='transit'){
-    const [lon,lat]=route.places.field.at;
+  // Directions in the map app riders use there: Google, or AMap (Gaode) in mainland China,
+  // where Google Maps is blocked. AMap's link takes WGS-84 points as they are (coordinate=wgs84).
+  function googleMapsURL(dest,route=ROUTE,mode='transit',from=null){
+    const [lon,lat]=from||route.places.field.at;
+    if(route.mapsLink==='amap'){
+      const params=new URLSearchParams({from:lon+','+lat,to:dest.lon+','+dest.lat+(dest.name?','+String(dest.name).replace(/,/g,' '):''),
+        mode:{transit:'bus',walking:'walk',driving:'car'}[mode]||'bus',coordinate:'wgs84',callnative:'0'});
+      return 'https://uri.amap.com/navigation?'+params.toString().replace(/%2C/g,',');
+    }
     return 'https://www.google.com/maps/dir/?api=1&origin='+lat+','+lon+'&destination='+dest.lat+','+dest.lon+'&travelmode='+mode;
   }
 

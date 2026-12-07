@@ -24,10 +24,11 @@ const windowOf=departures=>({start:END,horizon:240,roads:{status:'ok',items:[]},
   rail:{status:'ok',departures}});
 const plan=(route,departures,extra={})=>T.plan({date:DATE,end:END,window:windowOf(departures),route,...extra});
 
-test('seven stadiums, Toronto by default and for unknown names',()=>{
-  assert.deepEqual(V.ids,['toronto','london','newyork','paris','losangeles','hongkong','tokyo']);
+test('nine stadiums, Toronto by default and for unknown names',()=>{
+  assert.deepEqual(V.ids,['toronto','london','newyork','paris','losangeles','hongkong','tokyo','beijing','shanghai']);
   assert.equal(V.get(null),TORONTO);
-  assert.equal(V.get('beijing'),TORONTO);
+  assert.equal(V.get('osaka'),TORONTO);
+  assert.equal(V.get('beijing').venueName,'National Stadium (Bird’s Nest)');
   assert.equal(V.get('paris').venueName,'Stade de France');
   assert.equal(V.get('hongkong').venueName,'Kai Tak Stadium');
   assert.equal(V.get('london').venueName,'Wembley Stadium');
@@ -70,8 +71,8 @@ test('every venue names its places, ways and links with words that exist in all 
   }
 });
 
-test('the Google traffic places the venues send are the ones the server knows',()=>{
-  const server=fs.readFileSync(path.join(__dirname,'../traffic_routes.py'),'utf8');
+test('the traffic places the venues send are the ones the server knows (Google, or AMap in China)',()=>{
+  const server=fs.readFileSync(path.join(__dirname,'../traffic_routes.py'),'utf8')+fs.readFileSync(path.join(__dirname,'../amap_routes.py'),'utf8');
   for(const route of Object.values(V.routes))
     for(const name of Object.values(route.traffic))assert.match(server,new RegExp('"'+name+'": \\('),name);
 });
