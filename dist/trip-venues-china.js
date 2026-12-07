@@ -54,7 +54,7 @@ const CityTripChinaVenues=(()=>{
       oPark:{word:'placeOPark',at:[116.3866,39.9995],walk:[[116.3903,39.9914],[116.3920,39.9965],[116.3880,39.9985],[116.3866,39.9995]]},
       beitucheng:{word:'placeBeitucheng',at:[116.3879,39.9764],walk:[[116.3903,39.9914],[116.3920,39.9885],[116.3900,39.9820],[116.3885,39.9780],[116.3879,39.9764]]},
       // Taxis and ride-hailing are kept off the central axis after events: the east side, Beichen East Road.
-      meet:{word:'placeMeet',at:[116.3985,39.9880],walk:[[116.3903,39.9914],[116.3930,39.9885],[116.3985,39.9880]]},
+      meet:{word:'placeMeet',at:[116.3950,39.9880],walk:[[116.3903,39.9914],[116.3930,39.9890],[116.3950,39.9880]]},
       lot:{word:'placeLot',at:[116.3960,39.9950],walk:[[116.3903,39.9914],[116.3935,39.9940],[116.3960,39.9950]]},
       union:{word:'placeUnion',at:[116.4105,39.9140]}, // Wangfujing, the preset destination
     },
@@ -86,8 +86,8 @@ const CityTripChinaVenues=(()=>{
     search:{box:'115.42,39.44,117.50,41.06',lat:39.91,lon:116.40},
     traffic:{meet:'birdsnest-meet',lot:'birdsnest-lot'},
     ...amap,
-    map:null,mapFile:'trip-map-beijing.js?v=map-1',
-    mapLabels:['国家体育场南路','国家体育场北路','北辰东路','北辰西路','北四环中路','湖景东路'],
+    map:null,mapFile:'trip-map-beijing.js?v=map-2',
+    mapLabels:['国家体育场南路','国家体育场北路','北辰东路','北四环中路','大屯路','北土城东路'],
     events:null,
     roadData:false,
     words:{
@@ -139,7 +139,7 @@ const CityTripChinaVenues=(()=>{
       indoor:{word:'placeIndoor',at:[121.4325,31.1845],walk:[[121.4374,31.1833],[121.4350,31.1840],[121.4325,31.1845]]},
       stadiumStn:{word:'placeStadiumStn',at:[121.4392,31.1874],walk:[[121.4374,31.1833],[121.4385,31.1855],[121.4392,31.1874]]},
       swim:{word:'placeSwim',at:[121.4368,31.1813],walk:[[121.4374,31.1833],[121.4370,31.1820],[121.4368,31.1813]]},
-      meet:{word:'placeMeet',at:[121.4412,31.1828],walk:[[121.4374,31.1833],[121.4395,31.1830],[121.4412,31.1828]]},
+      meet:{word:'placeMeet',at:[121.4402,31.1828],walk:[[121.4374,31.1833],[121.4390,31.1830],[121.4402,31.1828]]},
       lot:{word:'placeLot',at:[121.4370,31.1803],walk:[[121.4374,31.1833],[121.4372,31.1815],[121.4370,31.1803]]},
       union:{word:'placeUnion',at:[121.4737,31.2317]}, // People's Square, the preset destination
     },
@@ -169,8 +169,8 @@ const CityTripChinaVenues=(()=>{
     search:{box:'120.85,30.67,122.20,31.88',lat:31.23,lon:121.47},
     traffic:{meet:'shstadium-meet',lot:'shstadium-lot'},
     ...amap,
-    map:null,mapFile:'trip-map-shanghai.js?v=map-1',
-    mapLabels:['漕溪北路','中山南二路','龙华西路','天钥桥南路','零陵路','内环高架路'],
+    map:null,mapFile:'trip-map-shanghai.js?v=map-2',
+    mapLabels:['漕溪北路','中山南二路','天钥桥路','零陵路','内环高架路','龙华西路'],
     events:null,
     roadData:false,
     words:{
@@ -186,7 +186,7 @@ const CityTripChinaVenues=(()=>{
       placeIndoor:['Shanghai Indoor Stadium station (Lines 1 and 4)','上海体育馆站（1、4 号线）','Station Shanghai Indoor Stadium (lignes 1 et 4)','Estación Shanghai Indoor Stadium (líneas 1 y 4)','Станция Shanghai Indoor Stadium (линии 1 и 4)','محطة Shanghai Indoor Stadium (الخطان 1 و4)'],
       placeStadiumStn:['Shanghai Stadium station (Line 4)','上海体育场站（4 号线）','Station Shanghai Stadium (ligne 4)','Estación Shanghai Stadium (línea 4)','Станция Shanghai Stadium (линия 4)','محطة Shanghai Stadium (الخط 4)'],
       placeSwim:['Shanghai Swimming Center station (Line 12)','上海游泳馆站（12 号线）','Station Shanghai Swimming Center (ligne 12)','Estación Shanghai Swimming Center (línea 12)','Станция Shanghai Swimming Center (линия 12)','محطة Shanghai Swimming Center (الخط 12)'],
-      placeMeet:['Taxis and ride-hailing, Tianyaoqiao South Road (east side)','天钥桥南路出租车、网约车上车点（东侧）','Taxis et VTC, Tianyaoqiao South Road (côté est)','Taxis y VTC, Tianyaoqiao South Road (lado este)','Такси, Тяньяоцяо-Саут-роуд (восточная сторона)','سيارات الأجرة، Tianyaoqiao South Road (الجهة الشرقية)'],
+      placeMeet:['Taxis and ride-hailing, Tianyaoqiao Road (east side)','天钥桥路出租车、网约车上车点（东侧）','Taxis et VTC, Tianyaoqiao Road (côté est)','Taxis y VTC, Tianyaoqiao Road (lado este)','Такси, Тяньяоцяо-роуд (восточная сторона)','سيارات الأجرة، Tianyaoqiao Road (الجهة الشرقية)'],
       placeLot:['Shanghai Stadium car park','上海体育场停车场','Parking du stade de Shanghai','Aparcamiento del Estadio de Shanghái','Парковка стадиона «Шанхай»','موقف ملعب شنغهاي'],
       modeLine1:['Metro Line 1','地铁 1 号线','Métro ligne 1','Metro línea 1','Метро, линия 1','المترو الخط 1'],
       modeLine4:['Metro Line 4','地铁 4 号线','Métro ligne 4','Metro línea 4','Метро, линия 4','المترو الخط 4'],
@@ -194,7 +194,7 @@ const CityTripChinaVenues=(()=>{
       modeRideshare:['Taxi or ride-hailing','出租车或网约车','Taxi ou VTC','Taxi o VTC','Такси','سيارة أجرة أو عبر تطبيق'],
       loading:['Checking the metro, roads and the weather…','正在查看地铁、道路和天气…','Vérification du métro, des routes et de la météo…','Consultando el metro, las carreteras y el tiempo…','Проверяем метро, дороги и погоду…','جارٍ التحقق من المترو والطرق والطقس…'],
       streetcarTimes:['No open timetable: metro frequencies and last trains are estimates (Shanghai Metro sometimes extends service after big events)','地铁没有公开时刻表，班次和末班时间均为估计（大型活动后上海地铁有时延时运营）','Pas d’horaire ouvert : fréquences et derniers trains estimés (le métro de Shanghai prolonge parfois le service après les grands événements)','Sin horario abierto: frecuencias y últimos trenes estimados (el metro de Shanghái a veces amplía el servicio tras grandes eventos)','Открытого расписания нет: частота и последние поезда — оценка (после крупных событий метро иногда работает дольше)','لا جدول مفتوح: التواتر وآخر القطارات تقديرية (أحيانًا يمدّد مترو شنغهاي الخدمة بعد الفعاليات الكبيرة)'],
-      meetNote:['Roads next to the stadium are controlled after big events; taxis and ride-hailing pick up on Tianyaoqiao South Road. Follow the signs on the day.','大型活动后球场周边道路管制，出租车和网约车在天钥桥南路上车；以现场指引为准。','Les rues autour du stade sont contrôlées après les grands événements ; taxis et VTC prennent en charge sur Tianyaoqiao South Road. Suivez la signalisation.','Las calles junto al estadio se controlan tras los grandes eventos; taxis y VTC recogen en Tianyaoqiao South Road. Sigue la señalización.','После крупных событий движение у стадиона ограничено; такси забирают на Тяньяоцяо-Саут-роуд. Следуйте указателям.','تُنظَّم الطرق قرب الملعب بعد الفعاليات الكبيرة؛ تقف سيارات الأجرة في Tianyaoqiao South Road. اتبع اللافتات.'],
+      meetNote:['Roads next to the stadium are controlled after big events; taxis and ride-hailing pick up on Tianyaoqiao Road. Follow the signs on the day.','大型活动后球场周边道路管制，出租车和网约车在天钥桥路上车；以现场指引为准。','Les rues autour du stade sont contrôlées après les grands événements ; taxis et VTC prennent en charge sur Tianyaoqiao Road. Suivez la signalisation.','Las calles junto al estadio se controlan tras los grandes eventos; taxis y VTC recogen en Tianyaoqiao Road. Sigue la señalización.','После крупных событий движение у стадиона ограничено; такси забирают на Тяньяоцяо-роуд. Следуйте указателям.','تُنظَّم الطرق قرب الملعب بعد الفعاليات الكبيرة؛ تقف سيارات الأجرة في Tianyaoqiao Road. اتبع اللافتات.'],
       checkVenue:['Shanghai Stadium information','上海体育场场馆信息','Infos du stade de Shanghai','Información del Estadio de Shanghái','Информация о стадионе «Шанхай»','معلومات ملعب شنغهاي'],
       checkShMetro:['Shanghai Metro service','上海地铁运营信息','Service du métro de Shanghai','Servicio del metro de Shanghái','Работа шанхайского метро','خدمة مترو شنغهاي'],
     },

@@ -149,7 +149,7 @@ class AmapTests(unittest.TestCase):
     def test_driving_uses_traffic_now_only(self):
         answer = A.drive_time("birdsnest-meet", 39.914, 116.4105, "2026-12-12T13:30:00Z", opener=self.opener, now=NOW)
         self.assertEqual(answer, {"status": "ok", "minutes": 29, "km": 12.4, "traffic": True, "source": "amap"})
-        self.assertEqual(parse_qs(urlsplit(self.urls[0]).query)["origin"], [gcj(39.9880, 116.3985)])
+        self.assertEqual(parse_qs(urlsplit(self.urls[0]).query)["origin"], [gcj(39.9880, 116.3950)])
         later = A.drive_time("birdsnest-meet", 39.914, 116.4105, "2026-12-13T14:30:00Z", opener=self.opener, now=NOW)
         self.assertEqual(later, {"status": "off", "reason": "later"})
         self.assertEqual(len(self.urls), 1)

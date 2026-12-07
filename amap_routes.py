@@ -43,8 +43,8 @@ AREAS = {
 CITY_CODES = {"beijing": "010", "shanghai": "021"}
 # Pickup places (dist/trip-venues-china.js places.meet / places.lot, sent as traffic.meet / .lot).
 PLACES = {
-    "birdsnest-meet": (39.9880, 116.3985, "beijing"), "birdsnest-lot": (39.9950, 116.3960, "beijing"),
-    "shstadium-meet": (31.1828, 121.4412, "shanghai"), "shstadium-lot": (31.1803, 121.4370, "shanghai"),
+    "birdsnest-meet": (39.9880, 116.3950, "beijing"), "birdsnest-lot": (39.9950, 116.3960, "beijing"),
+    "shstadium-meet": (31.1828, 121.4402, "shanghai"), "shstadium-lot": (31.1803, 121.4370, "shanghai"),
 }
 CACHE_SECONDS = 15 * 60
 PER_CLIENT = 120
