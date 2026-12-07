@@ -38,10 +38,6 @@ jobs:
         run: |
           python scripts/fetch_future_extracts.py --dir /tmp/osm
           python scripts/build_future_maps.py --raw-dir /tmp/osm --collected "$(date -u +%Y-%m-%d)" --more
-      # Stations OpenStreetMap has round the second venues, to check the hand-placed positions (log only).
-      - name: Check station positions
-        continue-on-error: true
-        run: python scripts/check_venue_stations.py
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

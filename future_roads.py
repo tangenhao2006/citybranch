@@ -51,8 +51,8 @@ SECOND = {
     "losangeles-arena": ((34.04226, -118.26766), (34.03869, -118.26107), "America/Los_Angeles", "losangeles"),
     "hongkong-coliseum": ((22.30187, 114.1818), (22.30338, 114.17473), "Asia/Hong_Kong", "hongkong"),
     "tokyo-dome": ((35.70459, 139.75142), (35.70257, 139.7447), "Asia/Tokyo", "tokyo"),
-    "beijing-wukesong": ((39.91039, 116.27339), (39.90661, 116.27729), "Asia/Shanghai", "beijing"),
-    "shanghai-mbarena": ((31.19039, 121.49024), (31.18766, 121.48325), "Asia/Shanghai", "shanghai"),
+    "beijing-wukesong": ((39.91038, 116.27339), (39.9066, 116.27729), "Asia/Shanghai", "beijing"),
+    "shanghai-mbarena": ((31.1901, 121.4899), (31.18766, 121.48283), "Asia/Shanghai", "shanghai"),
 }
 ROUTES.update({venue: route[:3] for venue, route in SECOND.items()})
 AMAP = {"beijing", "shanghai"}
