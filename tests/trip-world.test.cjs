@@ -193,3 +193,11 @@ test('route answers name MTR and Tokyo lines in the page language, and a whole w
   assert.match(ui,/id==='walk'\?say\('modeWalk'\)/);
   assert.match(ui,/RAIL\|SUBWAY\|METRO\/\.test\(leg\.mode\)&&R\.venue!=='toronto'/);
 });
+
+test('Stade de France and the Coliseum leave out trips starting on a bus by the closed streets',()=>{
+  assert.equal(PARIS.noBusWithin,900);
+  assert.equal(LA.noBusWithin,900);
+  // The J Line stop is far enough away to stay a way of its own.
+  const [x,y]=LA.places.jline.at, [fx,fy]=LA.places.field.at;
+  assert.ok(Math.hypot((x-fx)*92000,(y-fy)*111000)>900);
+});

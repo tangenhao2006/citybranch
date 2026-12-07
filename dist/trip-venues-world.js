@@ -89,6 +89,9 @@ const CityTripWorldVenues=(()=>{
     road:{carRelease:40,carOccupancy:2.5,ridePickups:15,rideOccupancy:2,rideWait:12},
     train:'m13',railDirection:'east', // Châtillon–Montrouge (Paris-bound) trains are 'east' in the IDFM data window
     railEstimate:{every:4,until:25*60+15},
+    // The streets round the stadium close after events (stadefrance.com), so a trip that starts on
+    // a bus within 900 m is left out and the Métro and RER stations are asked instead.
+    noBusWithin:900,
     places:{
       field:{word:'placeField',at:[2.3601,48.9245]},
       porte:{word:'placePorte',at:[2.3562,48.9299],walk:[[2.3601,48.9245],[2.3590,48.9270],[2.3572,48.9290],[2.3562,48.9299]]},
@@ -178,6 +181,9 @@ const CityTripWorldVenues=(()=>{
     railEstimate:{every:12,until:25*60},
     // Game days: E Line trains about every 6 minutes (LAist), against 12 on a usual weekend.
     eventService:{every:6,minutes:90},
+    // Streets next to the Coliseum close after games: no trip starting on a bus within 900 m
+    // (the J Line, 1.6 km away on the Harbor Transitway, is its own way).
+    noBusWithin:900,
     places:{
       field:{word:'placeField',at:[-118.2878,34.0139]},
       expo:{word:'placeExpo',at:[-118.2857,34.0182],walk:[[-118.2878,34.0139],[-118.2880,34.0160],[-118.2868,34.0178],[-118.2857,34.0182]]},
