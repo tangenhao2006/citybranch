@@ -15,7 +15,16 @@ aws cloudformation deploy --region us-east-2 --stack-name citybranch-bootstrap \
   --template-file infra/bootstrap.yaml --capabilities CAPABILITY_IAM
 ```
 
-The deploy role trusts the `main` branch of `tangenhao2006/citybranch` by default. For a fork, append `--parameter-overrides GitHubOwner=YOUR_OWNER GitHubRepo=YOUR_REPO` and set `Branch=YOUR_BRANCH` in the same overrides if needed. CI deploys only from `main` unless you also update its branch filters.
+The deploy role trusts the immutable OIDC subject for the `main` branch of `tangenhao2006/citybranch` by default. To check which subject format your repository uses and look up its IDs, run these commands for the repository that runs the deploy workflow. [GitHub OIDC subject claims](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims)
+
+```sh
+gh api repos/OWNER/REPO/actions/oidc/customization/sub
+gh api repos/OWNER/REPO --jq '.owner.id, .id'
+```
+
+When `use_immutable_subject` is `true`, set `GitHubOwnerId` and `GitHubRepoId` to the IDs in `sub_claim_prefix` (`repo:OWNER@OWNER-ID/REPO@REPO-ID`) or use the owner ID and repository ID from the second command, in that order. For a repository that uses the legacy subject (`repo:OWNER/REPO`), explicitly pass `GitHubOwnerId= GitHubRepoId=` in `--parameter-overrides` to clear both defaults.
+
+For a fork, pass its `GitHubOwner` and `GitHubRepo` along with its own IDs or empty values, according to its OIDC settings. Add `Branch=YOUR_BRANCH` to the same overrides if needed. CI deploys only from `main` unless you also update its branch filters. If the bootstrap stack already exists, rerun the bootstrap deploy command with the updated template before retrying CI.
 
 If your AWS account already has the GitHub OIDC provider, use the following command with its ARN. The existing provider must allow the `sts.amazonaws.com` audience. [GitHub OIDC setup](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
 

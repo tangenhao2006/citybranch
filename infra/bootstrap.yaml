@@ -6,10 +6,18 @@ Parameters:
     Type: String
     Default: tangenhao2006
     AllowedPattern: '[A-Za-z0-9-]+'
+  GitHubOwnerId:
+    Type: String
+    Default: '309195618'
+    AllowedPattern: '[0-9]*'
   GitHubRepo:
     Type: String
     Default: citybranch
     AllowedPattern: '[A-Za-z0-9_.-]+'
+  GitHubRepoId:
+    Type: String
+    Default: '1481464266'
+    AllowedPattern: '[0-9]*'
   Branch:
     Type: String
     Default: main
@@ -33,6 +41,9 @@ Rules:
 
 Conditions:
   CreateGitHubOidcProvider: !Equals [!Ref CreateOidcProvider, 'true']
+  HasGitHubIds: !And
+    - !Not [!Equals [!Ref GitHubOwnerId, '']]
+    - !Not [!Equals [!Ref GitHubRepoId, '']]
 
 Resources:
   ArtifactBucket:
@@ -113,7 +124,10 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubOwner}/${GitHubRepo}:ref:refs/heads/${Branch}'
+                token.actions.githubusercontent.com:sub: !If
+                  - HasGitHubIds
+                  - !Sub 'repo:${GitHubOwner}@${GitHubOwnerId}/${GitHubRepo}@${GitHubRepoId}:ref:refs/heads/${Branch}'
+                  - !Sub 'repo:${GitHubOwner}/${GitHubRepo}:ref:refs/heads/${Branch}'
       Policies:
         - PolicyName: DeployCityBranchApi
           PolicyDocument:
