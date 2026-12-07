@@ -33,6 +33,8 @@ Browser code lives in `dist/`. Deploy the server on Render with `render.yaml`; o
 
 ## More
 
+The API also supports [deployment on AWS Lambda](docs/aws.md).
+
 Feature details, data sources, API limits and data refresh steps are in **[docs/GUIDE.md](docs/GUIDE.md)**.
 
 ## License

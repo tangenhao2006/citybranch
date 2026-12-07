@@ -4,7 +4,7 @@ from csv import DictWriter
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from io import TextIOWrapper
-from os import fstat
+from os import environ, fstat
 import math
 import re
 import time
@@ -45,7 +45,7 @@ GTFS = {
 }
 WMO = ["dry", "light", "flurries", "rain", "snow"]
 paris_feed_lock = Lock()
-PARIS_FEED = Path(__file__).resolve().parent / ".generated" / "paris-station.zip"
+PARIS_FEED = Path(environ.get("PARIS_FEED_PATH", Path(__file__).resolve().parent / ".generated" / "paris-station.zip"))
 paris_refresh_attempt = None
 log = logging.getLogger(__name__)
 

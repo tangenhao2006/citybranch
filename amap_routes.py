@@ -33,6 +33,8 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 from zoneinfo import ZoneInfo
 
+from quota_store import counter_store
+
 BASE = "https://restapi.amap.com/v3/direction/"
 CHINA = ZoneInfo("Asia/Shanghai")
 # south, west, north, east (WGS-84)
@@ -126,18 +128,6 @@ def limits():
     return int(os.environ.get("AMAP_DAILY", "300")), int(os.environ.get("AMAP_MONTHLY", "4500"))
 
 
-def _read_counts(today):
-    try:
-        counts = json.loads(COUNTS.read_text())
-    except (OSError, ValueError):
-        counts = {}
-    if counts.get("day") != today.isoformat():
-        counts.update(day=today.isoformat(), today=0)
-    if counts.get("month") != today.strftime("%Y-%m"):
-        counts.update(month=today.strftime("%Y-%m"), this_month=0)
-    return counts
-
-
 def _billing_day(now):
     return now.astimezone(CHINA).date()
 
@@ -145,9 +135,9 @@ def _billing_day(now):
 def usage(now=None):
     now = now or datetime.now(timezone.utc)
     with _lock:
-        counts = _read_counts(_billing_day(now))
+        used_today, used_month = counter_store("amap", COUNTS).read(_billing_day(now))
     daily, monthly = limits()
-    return {"today": counts["today"], "month": counts["this_month"], "daily": daily, "monthly": monthly,
+    return {"today": used_today, "month": used_month, "daily": daily, "monthly": monthly,
             "on": bool(os.environ.get("AMAP_KEY"))}
 
 
@@ -158,17 +148,9 @@ def _take_call(client, now):
         recent = [t for t in _clients.get(client, []) if now_ts - t < 3600]
         if len(recent) >= PER_CLIENT:
             return "client"
-        counts = _read_counts(_billing_day(now))
-        if counts["today"] >= daily:
-            return "daily"
-        if counts["this_month"] >= monthly:
-            return "monthly"
-        counts["today"] += 1
-        counts["this_month"] += 1
-        try:
-            COUNTS.write_text(json.dumps(counts))
-        except OSError:
-            pass
+        stop = counter_store("amap", COUNTS).take(_billing_day(now), daily, monthly)
+        if stop:
+            return stop
         _clients[client] = recent + [now_ts]
     return None
 

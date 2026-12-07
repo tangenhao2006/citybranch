@@ -8,6 +8,7 @@ from http.server import ThreadingHTTPServer
 from unittest import mock
 from urllib.error import URLError
 
+import api
 import server
 
 
@@ -24,7 +25,7 @@ class ServerTests(unittest.TestCase):
         cls.host = "127.0.0.1:%d" % cls.httpd.server_port
 
     def patch(self, name, value):
-        patcher = mock.patch.object(server, name, value)
+        patcher = mock.patch.object(api, name, value)
         patcher.start()
         self.addCleanup(patcher.stop)
         return value
@@ -151,7 +152,7 @@ class ServerTests(unittest.TestCase):
 
     def test_future_drive_answers_off_without_keys_and_rejects_bad_input(self):
         with mock.patch.dict("os.environ", {"GOOGLE_ROUTES_KEY": "", "AMAP_KEY": ""}):
-            server.future_roads._cache.clear()
+            api.future_roads._cache.clear()
             status, data, _ = self.call("GET", "/api/future/drive?city=london&date=2099-06-12&start=1290")
             self.assertEqual((status, data["status"], data["reason"]), (200, "off", "no key"))
         for query in ("city=atlantis&date=2099-06-12&start=1290", "city=london&date=x&start=1290",
