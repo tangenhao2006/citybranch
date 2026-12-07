@@ -81,7 +81,7 @@ test('the first screen does not download the Future events or historical replay 
     assert.ok(!eager.includes(file),file+' is not loaded up front');
   assert.ok(eager.includes('lazy.js'));
   const group=name=>lazy.filter(entry=>entry.groups.includes(name)).map(entry=>entry.file);
-  assert.deepEqual(group('futureMaps'),['future-map-data.js','trip-route.js','trip-venues-world.js','trip-venues-china.js','trip-venues.js'],
+  assert.deepEqual(group('futureMaps'),['future-map-data.js','future-map-more.js','trip-route.js','trip-venues-world.js','trip-venues-china.js','trip-venues-more.js','trip-venues.js'],
     'other districts and their nearby stations load only when chosen');
   for(const file of ['weather-data.js','future-venues.js','data-source.js','future-toronto-ui.js'])assert.ok(group('future').includes(file),file);
   assert.equal(group('future').at(-1),'future-toronto-ui.js','the panel script runs after its data');

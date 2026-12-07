@@ -45,6 +45,9 @@ CITY_CODES = {"beijing": "010", "shanghai": "021"}
 PLACES = {
     "birdsnest-meet": (39.9880, 116.3950, "beijing"), "birdsnest-lot": (39.9950, 116.3960, "beijing"),
     "shstadium-meet": (31.1828, 121.4402, "shanghai"), "shstadium-lot": (31.1803, 121.4370, "shanghai"),
+    # The second venues (dist/trip-venues-more.js): Wukesong Arena and Mercedes-Benz Arena.
+    "wukesong-meet": (39.9105, 116.2780, "beijing"), "wukesong-lot": (39.9118, 116.2725, "beijing"),
+    "mbarena-meet": (31.1898, 121.4880, "shanghai"), "mbarena-lot": (31.1925, 121.4915, "shanghai"),
 }
 CACHE_SECONDS = 15 * 60
 PER_CLIENT = 120

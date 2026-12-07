@@ -198,7 +198,9 @@ const CityTrip=(()=>{
     const horizon=Math.max(90,windowEnd-end);
     const weatherSource=window?.weather;
     const weather=['ok','partial'].includes(weatherSource?.status)&&engine.weatherFactors[weatherSource.kind]?weatherSource.kind:'dry';
-    const rail=withEventTrains(railFor(window?.rail,end,end+horizon,route),end,route);
+    // A city's second venue shares the city's data window for the weather only: its timetable is
+    // another station's (windowRail:false), so these trains run on the usual pattern.
+    const rail=withEventTrains(railFor(route.windowRail===false?null:window?.rail,end,end+horizon,route),end,route);
     const notices=activeNotices(date,route,live);
     const train=route.train;
     const off=new Map();

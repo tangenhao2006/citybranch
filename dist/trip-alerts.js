@@ -91,10 +91,12 @@ const CityTripAlerts=(()=>{
       if(!active&&alert.active_period?.length)continue;
       const type=alert['transit_realtime.mercury_alert']?.alert_type||'';
       const stops=informed.map(item=>String(item.stop_id||'').replace(/[NS]$/,'')).filter(Boolean);
-      const here=!stops.length||stops.includes(config.stop);
+      // The stadium's own stop ids (Yankee Stadium has two: the 4 and the B/D platforms).
+      const ours=stops.some(stop=>(config.stops||[config.stop]).includes(stop));
+      const here=!stops.length||ours;
       // Platform changes and skipped stops elsewhere on the line do not change the trip.
-      if(!/suspend|delay|reroute|slow|reduced|severe|no .*service/i.test(type)&&!stops.includes(config.stop))continue;
-      const shut=/suspend/i.test(type)&&!/part/i.test(type)?here:(/part suspend/i.test(type)&&stops.includes(config.stop));
+      if(!/suspend|delay|reroute|slow|reduced|severe|no .*service/i.test(type)&&!ours)continue;
+      const shut=/suspend/i.test(type)&&!/part/i.test(type)?here:(/part suspend/i.test(type)&&ours);
       const translation=alert.header_text?.translation||[];
       const text=(translation.find(item=>item.language==='en')||translation[0])?.text;
       if(!text)continue;

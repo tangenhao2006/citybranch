@@ -47,6 +47,14 @@ PLACES = {
     "coliseum-meet": (34.0183, -118.2915, "losangeles"), "coliseum-lot": (34.0120, -118.2850, "losangeles"),
     "kaitak-meet": (22.3238, 114.1935, "hongkong"), "kaitak-lot": (22.3215, 114.1990, "hongkong"),  # Kai Tak
     "kokuritsu-meet": (35.6760, 139.7135, "tokyo"), "kokuritsu-lot": (35.6765, 139.7180, "tokyo"),  # National Stadium
+    # Each city's second venue (dist/trip-venues-more.js)
+    "scotiabank-meet": (43.6427, -79.3822, "toronto"), "scotiabank-lot": (43.6428, -79.3768, "toronto"),  # Scotiabank Arena
+    "o2-meet": (51.5000, 0.0018, "london"), "o2-lot": (51.5035, 0.0060, "london"),  # The O2
+    "yankee-meet": (40.8300, -73.9290, "newyork"), "yankee-lot": (40.8268, -73.9282, "newyork"),  # Yankee Stadium
+    "princes-meet": (48.8395, 2.2598, "paris"), "princes-lot": (48.8432, 2.2515, "paris"),  # Parc des Princes
+    "cryptoarena-meet": (34.0452, -118.2688, "losangeles"), "cryptoarena-lot": (34.0425, -118.2650, "losangeles"),  # Crypto.com Arena
+    "hkcoliseum-meet": (22.3036, 114.1810, "hongkong"), "hkcoliseum-lot": (22.3022, 114.1832, "hongkong"),  # Hong Kong Coliseum
+    "tokyodome-meet": (35.7046, 139.7548, "tokyo"), "tokyodome-lot": (35.7068, 139.7538, "tokyo"),  # Tokyo Dome
 }
 CACHE_SECONDS = 15 * 60
 PER_CLIENT = 20

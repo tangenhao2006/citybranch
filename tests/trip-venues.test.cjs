@@ -24,8 +24,10 @@ const windowOf=departures=>({start:END,horizon:240,roads:{status:'ok',items:[]},
   rail:{status:'ok',departures}});
 const plan=(route,departures,extra={})=>T.plan({date:DATE,end:END,window:windowOf(departures),route,...extra});
 
-test('nine stadiums, Toronto by default and for unknown names',()=>{
-  assert.deepEqual(V.ids,['toronto','london','newyork','paris','losangeles','hongkong','tokyo','beijing','shanghai']);
+test('nine cities, two venues each; Toronto by default and for unknown names',()=>{
+  assert.deepEqual(V.ids.slice(0,9),['toronto','london','newyork','paris','losangeles','hongkong','tokyo','beijing','shanghai']);
+  assert.deepEqual(V.cities,V.ids.slice(0,9));
+  for(const city of V.cities)assert.equal(V.venuesIn(city).length,2,city);
   assert.equal(V.get(null),TORONTO);
   assert.equal(V.get('osaka'),TORONTO);
   assert.equal(V.get('beijing').venueName,'National Stadium (Bird’s Nest)');

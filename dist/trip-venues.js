@@ -224,10 +224,29 @@ const CityTripVenues=(()=>{
   const world=node?require('./trip-venues-world.js'):CityTripWorldVenues;
   // The Bird's Nest and Shanghai Stadium (trip-venues-china.js): routes and traffic from AMap.
   const china=node?require('./trip-venues-china.js'):CityTripChinaVenues;
-  const routes={toronto,london:wembley,newyork:citi,paris:world.paris,losangeles:world.losangeles,hongkong:world.hongkong,tokyo:world.tokyo,
+  // A second venue in each city (trip-venues-more.js), ?venue=<city>-<name>.
+  const more=node?require('./trip-venues-more.js'):CityTripMoreVenues;
+  const first={toronto,london:wembley,newyork:citi,paris:world.paris,losangeles:world.losangeles,hongkong:world.hongkong,tokyo:world.tokyo,
     beijing:china.beijing,shanghai:china.shanghai};
+  const routes={...first};
+  for(const route of Object.values(more))routes[route.venue]=route;
   const ids=Object.keys(routes);
+  // The cities in order, each with its venues (the first one first), for the page's grouped list.
+  const cities=Object.keys(first);
+  const venuesIn=city=>ids.filter(id=>routes[id].city===city);
+  const cityNames={
+    toronto:['Toronto','多伦多','Toronto','Toronto','Торонто','تورونتو'],
+    london:['London','伦敦','Londres','Londres','Лондон','لندن'],
+    newyork:['New York','纽约','New York','Nueva York','Нью-Йорк','نيويورك'],
+    paris:['Paris','巴黎','Paris','París','Париж','باريس'],
+    losangeles:['Los Angeles','洛杉矶','Los Angeles','Los Ángeles','Лос-Анджелес','لوس أنجلوس'],
+    hongkong:['Hong Kong','香港','Hong Kong','Hong Kong','Гонконг','هونغ كونغ'],
+    tokyo:['Tokyo','东京','Tokyo','Tokio','Токио','طوكيو'],
+    beijing:['Beijing','北京','Pékin','Pekín','Пекин','بكين'],
+    shanghai:['Shanghai','上海','Shanghai','Shanghái','Шанхай','شنغهاي'],
+  };
+  const cityName=(city,language)=>cityNames[city]?.[Math.max(0,['en','zh','fr','es','ru','ar'].indexOf(language))]??city;
   const get=id=>routes[id]||toronto;
-  return {routes,ids,get};
+  return {routes,ids,cities,venuesIn,cityName,get};
 })();
 if(typeof module!=='undefined')module.exports=CityTripVenues;

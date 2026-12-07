@@ -50,9 +50,9 @@ class VenueMapTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path, size = M.write("london", [["major", "Empire Way", [[-0.285, 51.5588], [-0.2816, 51.562]]]], BOX, Path(folder))
             text = path.read_text()
-            self.assertIn("CityTripMaps.london=", text)
+            self.assertIn('CityTripMaps["london"]=', text)
             self.assertIn("OpenStreetMap contributors", text)
-            body = text.split("CityTripMaps.london=", 1)[1].split(";\n", 1)[0]
+            body = text.split('CityTripMaps["london"]=', 1)[1].split(";\n", 1)[0]
             self.assertEqual(json.loads(body)["box"], list(BOX))
             self.assertEqual(path.name, "trip-map-london.js")
 

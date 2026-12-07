@@ -52,7 +52,7 @@
     if(/RAIL|SUBWAY|METRO|TRAM/.test(leg.mode)&&R.venue!=='toronto')
       for(const [pattern,key] of R.railNames||[])if(new RegExp(pattern,'i').test(leg.agency+' '+leg.route))return say(key);
     if(/RAIL/.test(leg.mode)){
-      if(R.venue==='toronto')return /UP/i.test(leg.agency+leg.route)?'UP Express':'GO '+leg.route;
+      if(R.city==='toronto')return /UP/i.test(leg.agency+leg.route)?'UP Express':'GO '+leg.route;
       // Some feeds put the train number where the line name goes (LIRR "6397", Chiltern "CH383000"): use the operator.
       return (/^[A-Z]{0,3}\d{3,}$/.test(leg.route)?leg.agency:leg.route)||leg.agency||leg.mode;
     }
@@ -72,7 +72,13 @@
     for(const element of document.querySelectorAll('[data-word]'))element.textContent=W.say(element.dataset.word,language,{n:T.WAIT},R.words);
     $('trip-to').placeholder=say('fieldToPlaceholder');
     const venue=$('venue');
-    venue.replaceChildren(...V.ids.map(id=>new Option(W.say('placeField',language,{},V.routes[id].words),id)));
+    // Grouped by city: each city's venues under its name.
+    venue.replaceChildren(...V.cities.map(city=>{
+      const group=document.createElement('optgroup');
+      group.label=V.cityName(city,language);
+      group.append(...V.venuesIn(city).map(id=>new Option(W.say('placeField',language,{},V.routes[id].words),id)));
+      return group;
+    }));
     venue.value=R.venue;
     const links=Object.entries(R.linkWords).map(([key,word])=>el('a',{href:R.links[key],target:'_blank',rel:'noopener'},say(word)));
     links.push(el('a',{href:CONTACT,target:'_blank',rel:'noopener'},say('contact')));
