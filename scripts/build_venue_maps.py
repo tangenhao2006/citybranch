@@ -77,15 +77,17 @@ def query(box):
 
 def fetch(box):
     body = urlencode({"data": query(box)}).encode()
-    for attempt in range(4):
+    for attempt in range(6):
+        url = MIRRORS[attempt % len(MIRRORS)]
         try:
-            request = Request(MIRRORS[attempt % len(MIRRORS)], data=body, headers={"User-Agent": "citybranch-venue-maps"})
+            request = Request(url, data=body, headers={"User-Agent": "citybranch-venue-maps"})
             with urlopen(request, timeout=120) as response:
                 return json.loads(response.read())
-        except OSError:
-            if attempt == 3:
+        except (OSError, ValueError) as error:  # unreachable, busy (an HTML "rate limited" page), cut off
+            print("Overpass", url, "failed:", type(error).__name__, error, flush=True)
+            if attempt == 5:
                 raise
-            time.sleep(20 * (attempt + 1))
+            time.sleep(15 * (attempt + 1))
 
 
 def simplify(path, metres_per_lon):
@@ -187,7 +189,7 @@ def main(argv):
         saved = json.loads(Path(argv[1]).read_text())
     for number, (venue, box) in enumerate(BOXES.items()):
         if number and not saved:
-            time.sleep(5)  # Overpass asks clients not to send queries back to back
+            time.sleep(10)  # Overpass asks clients not to send queries back to back
         data = saved[venue] if saved else fetch(box)
         lines = lines_for(data, box)
         if len(lines) < 50:
