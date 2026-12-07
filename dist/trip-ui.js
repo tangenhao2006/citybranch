@@ -493,8 +493,8 @@
       if(Object.values(R.modes).some(mode=>mode.kind==='streetcar'||mode.kind==='rail'))lines.push([say('streetcarTimes')]);
     }
     if(base.rail.eventTrains)lines.push([say('eventTrains',{mode:modeName(R.train)})]);
-    if(R.liveAlerts&&alertInfo?.status==='ok')lines.push([say('alertsChecked',{source:R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
-    else if(R.liveAlerts&&alertInfo?.status==='failed')lines.push([say('alertsUnavailable',{source:R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
+    if(R.liveAlerts&&alertInfo?.status==='ok')lines.push([say('alertsChecked',{source:alertInfo.source||R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
+    else if(R.liveAlerts&&alertInfo?.status==='failed')lines.push([say('alertsUnavailable',{source:alertInfo.source||R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
     else if(R.noAlertFeed)lines.push([say('noLiveAlerts'),R.links[R.modes[R.train].link]]); // Beijing, Shanghai: no open feed
     const kind={dry:'weatherDry',light:'weatherLight',rain:'weatherRain',flurries:'weatherFlurries',snow:'weatherSnow'}[base.weather];
     lines.push([say('weatherIs',{kind:say(kind)})+' · '+W.sourceLine('weather',windowInfo?.weather,language)]);

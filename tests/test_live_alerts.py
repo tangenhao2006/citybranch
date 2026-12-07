@@ -72,6 +72,42 @@ class LiveAlertTests(unittest.TestCase):
         self.assertEqual(answer["disruptions"][0]["periods"][0][0], start, "Paris time, in milliseconds")
         self.assertNotIn("test-key", json.dumps(answer))
 
+    def test_odpt_needs_the_key_and_keeps_only_the_stadium_lines(self):
+        jr = [{"odpt:railway": "odpt.Railway:JR-East.ChuoSobuLocal", "odpt:operator": "odpt.Operator:JR-East",
+               "odpt:trainInformationStatus": {"ja": "運転見合わせ"}, "odpt:trainInformationText": {"ja": "全線で運転見合わせ"}, "extra": 1},
+              {"odpt:railway": "odpt.Railway:JR-East.ChuoRapid", "odpt:operator": "odpt.Operator:JR-East"},
+              {"odpt:railway": "odpt.Railway:JR-East.Yamanote", "odpt:operator": "odpt.Operator:JR-East"}]
+        metro = [{"odpt:railway": "odpt.Railway:TokyoMetro.Ginza", "odpt:operator": "odpt.Operator:TokyoMetro"},
+                 {"odpt:railway": "odpt.Railway:TokyoMetro.Marunouchi", "odpt:operator": "odpt.Operator:TokyoMetro"}]
+        with mock.patch.dict(os.environ, {"ODPT_KEY": ""}):
+            self.assertEqual(L.get_alerts("odpt", opener=self.opener(jr)), {"status": "off", "reason": "no key"})
+        self.assertEqual(self.requests, [])
+
+        def opener(request, timeout):
+            self.requests.append(request)
+            return Answer(json.dumps(jr if "JR-East" in request.full_url else metro).encode())
+        with mock.patch.dict(os.environ, {"ODPT_KEY": "test-key"}):
+            answer = L.get_alerts("odpt", opener=opener, now=1000)
+        self.assertEqual(len(self.requests), 2, "one call per operator")
+        self.assertTrue(all(r.full_url.startswith(L.ODPT_URL + "?") and "acl%3AconsumerKey=test-key" in r.full_url for r in self.requests))
+        self.assertEqual([item["odpt:railway"] for item in answer["items"]],
+                         ["odpt.Railway:JR-East.ChuoSobuLocal", "odpt.Railway:TokyoMetro.Ginza"])
+        self.assertNotIn("extra", answer["items"][0])
+        self.assertNotIn("test-key", json.dumps(answer))
+
+    def test_odpt_one_operator_down_still_answers_both_down_is_unavailable(self):
+        def half(request, timeout):
+            if "TokyoMetro" in request.full_url:
+                raise OSError("down")
+            return Answer(b"[]")
+        with mock.patch.dict(os.environ, {"ODPT_KEY": "test-key"}):
+            self.assertEqual(L.get_alerts("odpt", opener=half, now=1000), {"status": "ok", "items": []})
+            L._cache.clear()
+
+            def broken(request, timeout):
+                raise OSError("down")
+            self.assertEqual(L.get_alerts("odpt", opener=broken, now=2000), {"status": "unavailable"})
+
     def test_a_failed_source_is_unavailable_and_unknown_kinds_are_refused(self):
         def broken(request, timeout):
             raise OSError("down")

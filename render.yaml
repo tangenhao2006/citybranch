@@ -30,3 +30,7 @@ services:
         value: "300"
       - key: AMAP_MONTHLY
         value: "4500"
+      # Free ODPT developer key (developer.odpt.org) for JR East and Tokyo Metro train information
+      # on the National Stadium attendee page. Set it in the Render dashboard; never in the repository.
+      - key: ODPT_KEY
+        sync: false

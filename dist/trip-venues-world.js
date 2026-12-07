@@ -372,10 +372,20 @@ const CityTripWorldVenues=(()=>{
       drive:{kind:'drive',name:'modeDrive',board:'lot',walk:8,ride:[12,25],roads:[]},
     },
     notices:[],
-    // Toei train information (ODPT public API, free, no key, any web page): the Ōedo Line now.
-    // JR East and Tokyo Metro need a key for theirs.
+    // Train information now (ODPT): Toei from the public API (free, no key, any web page); JR East
+    // (Chūō-Sōbu local at Sendagaya) and Tokyo Metro (Ginza Line at Gaiemmae) from the developer API
+    // through the Render API, which keeps the key (ODPT_KEY). stations: the stadium's own stop per way.
     liveAlerts:{kind:'odpt',source:'Toei',railways:{'odpt.Railway:Toei.Oedo':'oedo'},
-      url:'https://api-public.odpt.org/api/v4/odpt:TrainInformation?odpt:operator=odpt.Operator:Toei'},
+      url:'https://api-public.odpt.org/api/v4/odpt:TrainInformation?odpt:operator=odpt.Operator:Toei',
+      stations:{oedo:'国立競技場',jr:'千駄ケ谷',ginza:'外苑前'},
+      // Stations in order, to tell whether "A～B駅間" takes in the stadium's own (the Ōedo Line is a
+      // loop, so there only a message naming Kokuritsu-Kyōgijō or no section closes it).
+      lineStations:{
+        jr:'三鷹 吉祥寺 西荻窪 荻窪 阿佐ケ谷 高円寺 中野 東中野 大久保 新宿 代々木 千駄ケ谷 信濃町 四ツ谷 市ケ谷 飯田橋 水道橋 御茶ノ水 秋葉原 浅草橋 両国 錦糸町 亀戸 平井 新小岩 小岩 市川 本八幡 下総中山 西船橋 船橋 東船橋 津田沼 幕張本郷 幕張 新検見川 稲毛 西千葉 千葉'.split(' '),
+        ginza:'渋谷 表参道 外苑前 青山一丁目 赤坂見附 溜池山王 虎ノ門 新橋 銀座 京橋 日本橋 三越前 神田 末広町 上野広小路 上野 稲荷町 田原町 浅草'.split(' '),
+      },
+      keyed:{url:API+'alerts/odpt',source:'Toei, JR East, Tokyo Metro',
+        railways:[['^odpt\\.Railway:JR-East\\.Chuo.?Sobu','jr'],['^odpt\\.Railway:TokyoMetro\\.Ginza$','ginza']]}},
     links:{
       toei:'https://www.kotsu.metro.tokyo.jp/subway/',
       jr:'https://traininfo.jreast.co.jp/train_info/kanto.aspx',

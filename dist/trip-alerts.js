@@ -174,23 +174,36 @@ const CityTripAlerts=(()=>{
   const NOW_HOURS=3;
   const happeningNow=(from,to,now)=>from-now<NOW_HOURS*3600000&&to>now;
 
-  // Toei train information (ODPT): a line with no trouble has no status. 運転見合わせ (service
-  // suspended) closes the way when it covers the stadium's station or the whole line.
+  // Train information (ODPT): Toei from the public API; JR East and Tokyo Metro from the developer
+  // API through the Render server (key kept there). A line with no trouble has no status, or a
+  // 平常 (normal service) one. 運転見合わせ (service suspended) closes the way when it covers the
+  // stadium's own station (config.stations) or names no section.
+  const ODPT_SOURCES=[[/^odpt\.Operator:JR-East$/,'JR East'],[/^odpt\.Operator:TokyoMetro$/,'Tokyo Metro'],[/^odpt\.Operator:Toei$/,'Toei']];
+  // "A～B駅間" on a line whose stations are listed in order: does it take in the stadium's station?
+  function spans(text,stations,station){
+    const match=/([^\s、。～〜]+?)駅?[～〜]([^\s、。～〜]+?)駅?間/.exec(text);
+    if(!match||!stations)return false;
+    const [a,b,at]=[match[1],match[2],station].map(name=>stations.indexOf(name));
+    return a>=0&&b>=0&&at>=0&&Math.min(a,b)<=at&&at<=Math.max(a,b);
+  }
   function readOdpt(data,config,link){
     const notices=[];
+    const modeOf=railway=>config.railways?.[railway]||(config.railwayPatterns||[]).find(([pattern])=>new RegExp(pattern).test(railway))?.[1];
     for(const item of Array.isArray(data)?data:[]){
-      const mode=config.railways[item['odpt:railway']];
+      const mode=modeOf(String(item['odpt:railway']||''));
       const status=item['odpt:trainInformationStatus'];
       if(!mode||!status)continue;
       const statusText=status.ja||status.en||'';
       const text=String(item['odpt:trainInformationText']?.ja||item['odpt:trainInformationText']?.en||statusText).replace(/\s+/g,' ').trim();
-      if(!text||/平常|通常/.test(statusText))continue;
+      if(!text||/平常|通常/.test(statusText)||(/平常|通常どおり/.test(text)&&!/見合わせ|運休|遅れ|遅延/.test(text)))continue;
       const stopped=/運転見合わせ|運休/.test(statusText+text);
       const section=/[～〜].*間/.test(text);
-      const shut=stopped&&(!section||text.includes(config.station||'国立競技場'));
-      notices.push({modes:[mode],warn:!shut,text:Array(6).fill(text),link,source:config.source,type:statusText});
+      const station=config.stations?.[mode]||config.station||'国立競技場';
+      const shut=stopped&&(!section||text.includes(station)||spans(text,config.lineStations?.[mode],station));
+      const source=ODPT_SOURCES.find(([pattern])=>pattern.test(item['odpt:operator']||''))?.[1]||config.source;
+      notices.push({modes:[mode],warn:!shut,text:Array(6).fill(text),link,source,type:statusText});
     }
-    return notices.slice(0,3);
+    return notices.sort((a,b)=>Number(a.warn)-Number(b.warn)).slice(0,3);
   }
 
   // Transport Department special traffic news (XML): messages about the roads round the park,
@@ -233,7 +246,13 @@ const CityTripAlerts=(()=>{
       }
       if(config.kind==='odpt'){
         if(!happeningNow(from,to,now))return {status:'none',notices:[]};
-        return {status:'ok',notices:withLinks(readOdpt(await json(config.url,'ODPT'),config,link),route)};
+        // The keyed lines (JR East, Tokyo Metro) come from the server; without its key, or if it
+        // does not answer, only the public Toei answer counts and the page names only Toei.
+        const keyed=config.keyed?json(config.keyed.url,'ODPT key').catch(()=>null):Promise.resolve(null);
+        const [open,extra]=await Promise.all([json(config.url,'ODPT'),keyed]);
+        const more=extra?.status==='ok'?extra.items:[];
+        const notices=readOdpt([...open,...more],{...config,railwayPatterns:config.keyed?.railways},link);
+        return {status:'ok',source:extra?.status==='ok'?config.keyed.source:config.source,notices:withLinks(notices,route)};
       }
       if(config.kind==='hktd'){
         if(!happeningNow(from,to,now))return {status:'none',notices:[]};

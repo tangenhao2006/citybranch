@@ -4,17 +4,22 @@
 - Île-de-France Mobilités (PRIM "disruptions_bulk"): needs a free key (environment variable
   IDFM_PRIM_KEY, set in the Render dashboard, never in the repository or the page). Without it
   the answer is {"status": "off"} and the page says the alerts could not be read.
+- ODPT developer API (train information for JR East and Tokyo Metro, the National Stadium's
+  other two lines): needs a free developer key in ODPT_KEY. Without it the answer is
+  {"status": "off"} and the page uses only the public Toei answer.
 
-Only these two fixed sources, only the stadium lines below, each cached for five minutes, so the
+Only these fixed sources, only the stadium lines below, each cached for five minutes, so the
 endpoint is not a general proxy and the operators see at most one call per five minutes.
 """
 
 import json
 import os
+import re
 import threading
 import time
 from datetime import datetime
 from urllib.error import URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -26,7 +31,12 @@ LAMETRO_ROUTES = {"804", "910", "950"}
 IDFM_LINES = {"line:IDFM:C01383", "line:IDFM:C01743", "line:IDFM:C01728"}
 PARIS = ZoneInfo("Europe/Paris")
 CACHE_SECONDS = 5 * 60
-KINDS = ("lametro", "idfm")
+ODPT_URL = "https://api.odpt.org/api/v4/odpt:TrainInformation"
+# Operators and railways the Tokyo page uses: JR East's Chūō-Sōbu local (Sendagaya), Tokyo
+# Metro's Ginza Line (Gaiemmae). Matched loosely, as ODPT spells some JR East lines differently.
+ODPT_OPERATORS = ("odpt.Operator:JR-East", "odpt.Operator:TokyoMetro")
+ODPT_RAILWAYS = re.compile(r"^odpt\.Railway:(JR-East\.Chuo.?Sobu|TokyoMetro\.Ginza$)")
+KINDS = ("lametro", "idfm", "odpt")
 
 _lock = threading.Lock()
 _cache = {}
@@ -76,6 +86,28 @@ def idfm(data):
             "disruptions": disruptions}
 
 
+def odpt(answers):
+    """Only the stadium's JR East and Tokyo Metro lines, with the fields the page reads."""
+    keep = ("odpt:railway", "odpt:operator", "odpt:trainInformationStatus", "odpt:trainInformationText", "dc:date")
+    items = [{key: item.get(key) for key in keep if key in item}
+             for answer in answers for item in (answer if isinstance(answer, list) else [])
+             if ODPT_RAILWAYS.match(str(item.get("odpt:railway") or ""))]
+    return {"status": "ok", "items": items}
+
+
+def _odpt(key, opener):
+    answers, failures = [], 0
+    for operator in ODPT_OPERATORS:  # one call per operator: an operator that fails does not hide the other
+        try:
+            answers.append(_get(ODPT_URL + "?" + urlencode({"odpt:operator": operator, "acl:consumerKey": key}), opener=opener))
+        except (URLError, OSError, ValueError) as error:
+            failures += 1
+            print("alerts odpt", operator, type(error).__name__, flush=True)
+    if failures == len(ODPT_OPERATORS):
+        raise OSError("ODPT")
+    return odpt(answers)
+
+
 def get_alerts(kind, opener=urlopen, now=None):
     if kind not in KINDS:
         raise ValueError("kind")
@@ -87,6 +119,11 @@ def get_alerts(kind, opener=urlopen, now=None):
     try:
         if kind == "lametro":
             answer = lametro(_get(LAMETRO_URL, opener=opener))
+        elif kind == "odpt":
+            key = os.environ.get("ODPT_KEY")
+            if not key:
+                return {"status": "off", "reason": "no key"}
+            answer = _odpt(key, opener)
         else:
             key = os.environ.get("IDFM_PRIM_KEY")
             if not key:

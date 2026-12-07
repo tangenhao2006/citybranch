@@ -156,7 +156,7 @@ test('ODPT: only the Ōedo Line, only when the evening is close; a suspension cl
   const far=await A.load(TOKYO,{date:DATE,end:END,isoAt:(d,m)=>O.isoAt(d,m,TOKYO.zone),fetcher,now:from-2*86400000});
   assert.equal(far.status,'none');assert.equal(calls,0,'status now says nothing about an evening two days away');
   const near=await A.load(TOKYO,{date:DATE,end:END,isoAt:(d,m)=>O.isoAt(d,m,TOKYO.zone),fetcher,now:from-3600000});
-  assert.equal(near.status,'ok');assert.equal(calls,1);
+  assert.equal(near.status,'ok');assert.equal(calls,2,'the public Toei answer and the server’s keyed one');
 });
 
 const TD=`<?xml version='1.0' encoding='utf-8'?><body xmlns='http://data.one.gov.hk/td'>
@@ -201,4 +201,37 @@ test('Stade de France and the Coliseum leave out trips starting on a bus by the 
   // The J Line stop is far enough away to stay a way of its own.
   const [x,y]=LA.places.jline.at, [fx,fy]=LA.places.field.at;
   assert.ok(Math.hypot((x-fx)*92000,(y-fy)*111000)>900);
+});
+
+test('ODPT with the server key: JR East and Tokyo Metro trouble at the stadium stations, named by operator',async()=>{
+  const item=(operator,railway,status,text)=>({'odpt:operator':'odpt.Operator:'+operator,'odpt:railway':'odpt.Railway:'+railway,
+    ...(status?{'odpt:trainInformationStatus':{ja:status}}:{}),'odpt:trainInformationText':{ja:text}});
+  const keyed={status:'ok',items:[
+    item('JR-East','JR-East.ChuoSobuLocal','運転見合わせ','人身事故の影響で、三鷹～千葉駅間の上下線で運転を見合わせています。'),
+    item('TokyoMetro','TokyoMetro.Ginza','遅延','信号確認の影響で、銀座線に遅れが出ています。'),
+    item('TokyoMetro','TokyoMetro.Marunouchi','運転見合わせ','丸ノ内線は運転を見合わせています。'),
+    item('JR-East','JR-East.ChuoSobuLocal','平常運転','平常どおり運転しています。'),
+  ]};
+  const from=evening(TOKYO);
+  const urls=[];
+  const fetcher=answer=>async url=>{urls.push(url);return {ok:true,json:async()=>url.includes('api-public')?ODPT:answer};};
+  const live=await A.load(TOKYO,{date:DATE,end:END,isoAt:(d,m)=>O.isoAt(d,m,TOKYO.zone),fetcher:fetcher(keyed),now:from-3600000});
+  assert.deepEqual(urls.sort(),[TOKYO.liveAlerts.url,'https://citybranch.onrender.com/api/alerts/odpt'].sort());
+  assert.equal(live.source,'Toei, JR East, Tokyo Metro');
+  assert.equal(live.notices.length,2,'the Marunouchi Line and normal service say nothing');
+  const jr=live.notices.find(notice=>notice.modes[0]==='jr');
+  assert.equal(jr.warn,false,'Mitaka to Chiba takes in Sendagaya');
+  assert.equal(jr.source,'JR East');
+  assert.equal(jr.link,TOKYO.links.jr);
+  const ginza=live.notices.find(notice=>notice.modes[0]==='ginza');
+  assert.equal(ginza.warn,true);assert.equal(ginza.source,'Tokyo Metro');assert.equal(ginza.link,TOKYO.links.metro);
+  const read=(railway,text)=>A.readOdpt([item(railway.startsWith('JR')?'JR-East':'TokyoMetro',railway,'運転見合わせ',text)],
+    {...TOKYO.liveAlerts,railwayPatterns:TOKYO.liveAlerts.keyed.railways},'x')[0].warn;
+  assert.equal(read('JR-East.ChuoSobuLocal','御茶ノ水～千駄ケ谷駅間で運転を見合わせています。'),false,'names Sendagaya');
+  assert.equal(read('JR-East.ChuoSobuLocal','錦糸町～千葉駅間で運転を見合わせています。'),true,'east of Sendagaya only');
+  assert.equal(read('TokyoMetro.Ginza','渋谷～青山一丁目駅間で運転を見合わせています。'),false,'takes in Gaiemmae');
+  assert.equal(read('TokyoMetro.Ginza','上野～浅草駅間で運転を見合わせています。'),true);
+  // No key on the server: Toei only, and the page names only Toei.
+  const off=await A.load(TOKYO,{date:DATE,end:END,isoAt:(d,m)=>O.isoAt(d,m,TOKYO.zone),fetcher:fetcher({status:'off'}),now:from-3600000});
+  assert.equal(off.status,'ok');assert.equal(off.source,'Toei');assert.equal(off.notices.length,0);
 });

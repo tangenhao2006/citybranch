@@ -150,7 +150,7 @@ class ServerTests(unittest.TestCase):
         self.assertIn("amap", data)
 
     def test_alerts_only_for_the_two_known_sources(self):
-        self.patch("live_alerts", mock.Mock(KINDS=("lametro", "idfm"), get_alerts=lambda kind: {"status": "ok", "kind": kind}))
+        self.patch("live_alerts", mock.Mock(KINDS=("lametro", "idfm", "odpt"), get_alerts=lambda kind: {"status": "ok", "kind": kind}))
         status, data, response = self.call("GET", "/api/alerts/lametro")
         self.assertEqual((status, data), (200, {"status": "ok", "kind": "lametro"}))
         self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
