@@ -115,3 +115,5 @@ text.map-street{fill:#8fa1b5;stroke:none;font:7.5px system-ui,sans-serif}
 .google{margin:8px 0 0;font-size:13px}
 .google[hidden],#answer-google[hidden]{display:none}
 .sources li a{color:var(--muted)}
+/* Phones: the title gets its own line, so the stadium and language menus never squeeze it to a letter or two. */
+@media(max-width:560px){.bar{flex-wrap:wrap;row-gap:6px}.title{flex:1 1 100%;font-size:15px;-webkit-line-clamp:1}.bar-actions{flex:1 1 100%;min-width:0}.bar-actions>label:first-child{flex:1 1 0;min-width:0}.bar #venue{width:100%;max-width:none}.bar select{max-width:110px}.planner{flex:0 0 auto;max-width:40%;overflow:hidden;text-overflow:ellipsis}}
