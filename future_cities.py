@@ -257,7 +257,8 @@ def get_london(day, start, end):
                         # TfL sends stationIntervals ids as strings and intervalId as a number.
                         interval = str(item["intervalId"])
                         seen[(minute, interval)] = {"minute": minute, "direction": "east" if direction == "outbound" else "west",
-                                                    "headsign": destinations.get(interval, line.title())}
+                                                    "headsign": destinations.get(interval, line.title()),
+                                                    "line": line}
         # A timetable without a schedule for the event day (TfL sometimes
         # publishes only the weekend one) does not count as a loaded line.
         complete = all(offset in covered for offset in range(start // 1440, (end - 1) // 1440 + 1))

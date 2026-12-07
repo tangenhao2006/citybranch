@@ -220,8 +220,10 @@
     replay.reset();
     reportStatus('');
     $id('future-results').hidden=true;
-    const result=await get(CityDataSource.windowPath(input.cityId,base.date,base.start),
-      'future/window?'+new URLSearchParams({city:input.cityId,date:base.date,start:String(base.start)}));
+    // Planned works for the event window are read beside the window (operators' own feeds).
+    const [result,works]=await Promise.all([get(CityDataSource.windowPath(input.cityId,base.date,base.start),
+      'future/window?'+new URLSearchParams({city:input.cityId,date:base.date,start:String(base.start)})),
+      CityFutureWorks.load(input.cityId,{date:base.date,start:base.start,horizon:base.horizon,zone:site.zone}).catch(()=>null)]);
     if(revision!==requestId)return;
     button.disabled=false;
     if(result?.clockChange){current=null;setStatus('clockChange');return;}
@@ -234,6 +236,7 @@
       data.rail={...CityFutureVenues.assumedRail(base.start,base.horizon,input.headway,last),sourceStatus:railStatus};
     }
     if(isToronto())data.rail=CityFutureVenues.torontoRail(data.rail,base.start,base.horizon);
+    else data.rail=CityFutureWorks.apply(data.rail,works);
     data.seasonal=CityFutureVenues.seasonalRain(cityId,base.date,base.start,base.horizon);
     route=CityFutureVenues.roadRoute(cityId,data.roads,input.roadMinutes);
     const weatherChanges=[];
@@ -283,7 +286,8 @@
     if(rail.kind==='regular')trains.unshift(t('regularNote'));
     if(rail.sourceStatus==='updating')trains.unshift(t('updating'));
     if(rail.kind==='headway')trains.unshift(t('headwayDataNote'));
-    for(const note of railNotes(rail))trains.unshift(t(note));
+    for(const note of railNotes(rail))trains.unshift(t(note).replace('{source}',rail.works?.source||''));
+    trains.unshift(...worksLines(rail.works));
     if(rail.live?.length)trains.unshift(t('liveArrivals')+' · '+rail.live.map(train=>
       departureClock(data.date,train.minute)+' '+CityPlaceNames.local(train.headsign,locale())).join(' / '));
     if(rail.kind==='live')trains.unshift(t('liveNote'));
@@ -315,10 +319,26 @@
   // Notes that explain a GO closure or a timetable gap. Shown with the sources and under the result.
   function railNotes(rail){
     const notes=[];
-    if(rail.suspended)notes.push('railSuspended');
+    if(rail.worksClosed)notes.push('worksClosed');
+    else if(rail.suspended)notes.push('railSuspended');
+    if(rail.worksLineClosed)notes.push('worksLineClosed');
+    if(rail.worksLineUnknown)notes.push('worksLineUnknown');
+    const works=rail.works;
+    if(works?.status==='ok'&&!works.closed.length&&works.items.length)notes.push('worksWarn');
+    if(works?.status==='failed')notes.push('worksFailed');
     if(rail.kind==='estimate')notes.push('railEstimated');
     if(rail.stale)notes.push('railStale');
     return notes;
+  }
+
+  // The operator's own words for each planned work on the station's lines (in English), or one line
+  // saying none were found, could not be read, or that this city has no planned works feed.
+  function worksLines(works){
+    if(!works||works.status==='none')return [];
+    if(works.status==='nofeed')return [t('worksNoFeed')];
+    if(works.status==='failed')return [];
+    if(!works.items.length)return [t('worksNone').replace('{source}',works.source)];
+    return works.items.map(item=>t(item.shut?'worksTagClosed':'worksTag')+' · '+item.source+' · '+item.text);
   }
 
   function showResults(){
@@ -361,10 +381,20 @@
         for(const count of [...counts,walking])modeRow.insertCell().textContent=n(count);
       }
     }
+    const works=data.rail.works?.status==='ok'?data.rail.works:null;
+    let quoted=false;
     const notes=railNotes(data.rail).filter(note=>note!=='railStale').map(note=>{
       const line=document.createElement('p');
       line.className='future-insight-warning';
-      line.textContent=t(note);
+      line.textContent=t(note).replace('{source}',works?.source||data.rail.works?.source||'');
+      if(note.startsWith('works')&&works?.items.length&&!quoted){
+        quoted=true;
+        const item=works.items.find(entry=>entry.shut)||works.items[0];
+        line.append(' ',item.source+': '+item.text+' ');
+        const more=document.createElement('a');
+        more.href=item.link;more.target='_blank';more.rel='noopener';more.textContent=item.source;
+        line.append(more);
+      }
       return line;
     });
     $id('future-insight').replaceChildren(...current.results.map((results,caseIndex)=>{
