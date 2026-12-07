@@ -6,10 +6,12 @@ The Pages build currently points at Render. Once you are ready to switch it, use
 
 ## One-time setup
 
+These commands and CI default to `us-east-2`. Use a region your AWS account allows. Some AWS Free plan accounts are restricted to a single region. Deploy the bootstrap and API stacks in the same region. If you use a different region, replace `us-east-2` throughout the commands and set `AWS_REGION` to that same value in GitHub.
+
 Run the bootstrap once from the repository root with AWS administrator credentials. It creates a private S3 bucket, a GitHub OIDC deploy role, and the OIDC provider when needed. Lambda packages under `citybranch-api/` expire after 30 days.
 
 ```sh
-aws cloudformation deploy --region ca-central-1 --stack-name citybranch-bootstrap \
+aws cloudformation deploy --region us-east-2 --stack-name citybranch-bootstrap \
   --template-file infra/bootstrap.yaml --capabilities CAPABILITY_IAM
 ```
 
@@ -18,7 +20,7 @@ The deploy role trusts the `main` branch of `tangenhao2006/citybranch` by defaul
 If your AWS account already has the GitHub OIDC provider, use the following command with its ARN. The existing provider must allow the `sts.amazonaws.com` audience. [GitHub OIDC setup](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
 
 ```sh
-aws cloudformation deploy --region ca-central-1 --stack-name citybranch-bootstrap \
+aws cloudformation deploy --region us-east-2 --stack-name citybranch-bootstrap \
   --template-file infra/bootstrap.yaml --capabilities CAPABILITY_IAM \
   --parameter-overrides CreateOidcProvider=false \
     ExistingOidcProviderArn=arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com
@@ -27,22 +29,23 @@ aws cloudformation deploy --region ca-central-1 --stack-name citybranch-bootstra
 From your repository checkout, read the bootstrap outputs and set the GitHub Actions repository variables. Replace the example addresses with your own. Set the optional alarm email if you want SNS notifications, then confirm the SNS subscription from your inbox after deploy.
 
 ```sh
-AWS_ARTIFACT_BUCKET=$(aws cloudformation describe-stacks --region ca-central-1 \
+AWS_ARTIFACT_BUCKET=$(aws cloudformation describe-stacks --region us-east-2 \
   --stack-name citybranch-bootstrap \
   --query "Stacks[0].Outputs[?OutputKey=='ArtifactBucketName'].OutputValue | [0]" --output text)
-AWS_DEPLOY_ROLE_ARN=$(aws cloudformation describe-stacks --region ca-central-1 \
+AWS_DEPLOY_ROLE_ARN=$(aws cloudformation describe-stacks --region us-east-2 \
   --stack-name citybranch-bootstrap \
   --query "Stacks[0].Outputs[?OutputKey=='DeployRoleArn'].OutputValue | [0]" --output text)
 AWS_BUDGET_EMAIL=you@example.com
 AWS_ALARM_EMAIL=you@example.com
 
 gh variable set AWS_ARTIFACT_BUCKET --body "$AWS_ARTIFACT_BUCKET"
+gh variable set AWS_REGION --body us-east-2
 gh variable set AWS_BUDGET_EMAIL --body "$AWS_BUDGET_EMAIL"
 gh variable set AWS_ALARM_EMAIL --body "$AWS_ALARM_EMAIL" # Optional
 gh variable set AWS_DEPLOY_ROLE_ARN --body "$AWS_DEPLOY_ROLE_ARN"
 ```
 
-The deploy role can provision the resources in [the API template](../infra/template.yaml). API Gateway generates API IDs, so management permissions cover the regional HTTP API collection, its APIs, and their tag endpoints. CloudWatch Logs delivery, resource-policy, and log-group discovery actions use a wildcard resource limited to `ca-central-1`.
+The deploy role can provision the resources in [the API template](../infra/template.yaml). API Gateway generates API IDs, so management permissions cover the regional HTTP API collection, its APIs, and their tag endpoints. CloudWatch Logs delivery, resource-policy, and log-group discovery actions use a wildcard resource limited to the bootstrap stack's region.
 
 ## Deploy and smoke test
 
@@ -52,10 +55,10 @@ Rolling back to a build whose S3 artifact has expired may require rebuilding and
 
 ```sh
 python3 scripts/build_lambda.py
-aws cloudformation package --region ca-central-1 \
+aws cloudformation package --region us-east-2 \
   --template-file infra/template.yaml --s3-bucket "$AWS_ARTIFACT_BUCKET" \
   --s3-prefix citybranch-api --output-template-file infra/.packaged.yaml
-aws cloudformation deploy --region ca-central-1 --stack-name citybranch-api \
+aws cloudformation deploy --region us-east-2 --stack-name citybranch-api \
   --template-file infra/.packaged.yaml --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
   --no-fail-on-empty-changeset --parameter-overrides "DeployedCommit=$(git rev-parse HEAD)" \
   "BudgetEmail=$AWS_BUDGET_EMAIL" "AlarmEmail=${AWS_ALARM_EMAIL:-}"
@@ -64,7 +67,7 @@ aws cloudformation deploy --region ca-central-1 --stack-name citybranch-api \
 Set `MonthlyBudgetUsd` in the deployment overrides to change the default USD 10 monthly account budget. Read the API and dashboard links from the stack outputs. The status endpoint returns the first 12 characters of the deployed SHA.
 
 ```sh
-api_url=$(aws cloudformation describe-stacks --region ca-central-1 --stack-name citybranch-api \
+api_url=$(aws cloudformation describe-stacks --region us-east-2 --stack-name citybranch-api \
   --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue | [0]" --output text)
 curl -fsS -i -H 'Origin: https://tangenhao2006.github.io' "$api_url/api/status"
 ```
@@ -83,9 +86,9 @@ Remove `AWS_DEPLOY_ROLE_ARN` and wait for any in-progress deployment to finish. 
 
 ```sh
 gh variable delete AWS_DEPLOY_ROLE_ARN
-aws cloudformation delete-stack --region ca-central-1 --stack-name citybranch-api
-aws cloudformation wait stack-delete-complete --region ca-central-1 --stack-name citybranch-api
-aws s3 rm "s3://$AWS_ARTIFACT_BUCKET" --recursive --region ca-central-1
-aws cloudformation delete-stack --region ca-central-1 --stack-name citybranch-bootstrap
-aws cloudformation wait stack-delete-complete --region ca-central-1 --stack-name citybranch-bootstrap
+aws cloudformation delete-stack --region us-east-2 --stack-name citybranch-api
+aws cloudformation wait stack-delete-complete --region us-east-2 --stack-name citybranch-api
+aws s3 rm "s3://$AWS_ARTIFACT_BUCKET" --recursive --region us-east-2
+aws cloudformation delete-stack --region us-east-2 --stack-name citybranch-bootstrap
+aws cloudformation wait stack-delete-complete --region us-east-2 --stack-name citybranch-bootstrap
 ```

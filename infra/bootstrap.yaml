@@ -115,11 +115,11 @@ Resources:
                   - cloudformation:DescribeStacks
                   - cloudformation:DescribeStackEvents
                   - cloudformation:DeleteStack
-                Resource: !Sub 'arn:${AWS::Partition}:cloudformation:ca-central-1:${AWS::AccountId}:stack/citybranch-api/*'
+                Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/citybranch-api/*'
               - Sid: SamTransform
                 Effect: Allow
                 Action: cloudformation:CreateChangeSet
-                Resource: !Sub 'arn:${AWS::Partition}:cloudformation:ca-central-1:aws:transform/Serverless-2016-10-31'
+                Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31'
               - Sid: PackageArtifacts
                 Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:AbortMultipartUpload]
@@ -146,15 +146,15 @@ Resources:
                   - lambda:ListTags
                   - lambda:TagResource
                   - lambda:UntagResource
-                Resource: !Sub 'arn:${AWS::Partition}:lambda:ca-central-1:${AWS::AccountId}:function:citybranch-api-*'
+                Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:citybranch-api-*'
               - Sid: HttpApis
                 Effect: Allow
                 Action: apigateway:*
                 Resource:
-                  - !Sub 'arn:${AWS::Partition}:apigateway:ca-central-1::/apis'
-                  - !Sub 'arn:${AWS::Partition}:apigateway:ca-central-1::/apis/*'
+                  - !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis'
+                  - !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*'
                   # API Gateway uses the URL-encoded API or stage ARN in its tag endpoint.
-                  - !Sub 'arn:${AWS::Partition}:apigateway:ca-central-1::/tags/arn%3?${AWS::Partition}%3?apigateway%3?ca-central-1%3?%3?%2?apis%2?*'
+                  - !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}::/tags/arn%3?${AWS::Partition}%3?apigateway%3?${AWS::Region}%3?%3?%2?apis%2?*'
               - Sid: QuotaTables
                 Effect: Allow
                 Action:
@@ -171,7 +171,7 @@ Resources:
                   - dynamodb:ListTagsOfResource
                   - dynamodb:TagResource
                   - dynamodb:UntagResource
-                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:ca-central-1:${AWS::AccountId}:table/citybranch-api-*'
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/citybranch-api-*'
               - Sid: ManageApiExecutionRole
                 Effect: Allow
                 Action:
@@ -224,10 +224,10 @@ Resources:
                   - logs:TagLogGroup
                   - logs:UntagLogGroup
                 Resource:
-                  - !Sub 'arn:${AWS::Partition}:logs:ca-central-1:${AWS::AccountId}:log-group:/aws/lambda/citybranch-api-api'
-                  - !Sub 'arn:${AWS::Partition}:logs:ca-central-1:${AWS::AccountId}:log-group:/aws/lambda/citybranch-api-api:*'
-                  - !Sub 'arn:${AWS::Partition}:logs:ca-central-1:${AWS::AccountId}:log-group:/aws/apigateway/citybranch-api'
-                  - !Sub 'arn:${AWS::Partition}:logs:ca-central-1:${AWS::AccountId}:log-group:/aws/apigateway/citybranch-api:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/citybranch-api-api'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/citybranch-api-api:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/apigateway/citybranch-api'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/apigateway/citybranch-api:*'
               - Sid: HttpApiLogDelivery
                 Effect: Allow
                 Action:
@@ -242,7 +242,7 @@ Resources:
                 Resource: '*'
                 Condition:
                   StringEquals:
-                    aws:RequestedRegion: ca-central-1
+                    aws:RequestedRegion: !Ref AWS::Region
               - Sid: ApiAlarms
                 Effect: Allow
                 Action:
@@ -252,7 +252,7 @@ Resources:
                   - cloudwatch:ListTagsForResource
                   - cloudwatch:TagResource
                   - cloudwatch:UntagResource
-                Resource: !Sub 'arn:${AWS::Partition}:cloudwatch:ca-central-1:${AWS::AccountId}:alarm:citybranch-api-*'
+                Resource: !Sub 'arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:citybranch-api-*'
               - Sid: ApiDashboard
                 Effect: Allow
                 Action:
@@ -262,7 +262,7 @@ Resources:
                   - cloudwatch:ListTagsForResource
                   - cloudwatch:TagResource
                   - cloudwatch:UntagResource
-                Resource: !Sub 'arn:${AWS::Partition}:cloudwatch::${AWS::AccountId}:dashboard/citybranch-api-ca-central-1'
+                Resource: !Sub 'arn:${AWS::Partition}:cloudwatch::${AWS::AccountId}:dashboard/citybranch-api-${AWS::Region}'
               - Sid: ApiAlarmTopics
                 Effect: Allow
                 Action:
@@ -279,11 +279,11 @@ Resources:
                   - sns:ListTagsForResource
                   - sns:TagResource
                   - sns:UntagResource
-                Resource: !Sub 'arn:${AWS::Partition}:sns:ca-central-1:${AWS::AccountId}:citybranch-api-*'
+                Resource: !Sub 'arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:citybranch-api-*'
               - Sid: ApiBudget
                 Effect: Allow
                 Action: budgets:*
-                Resource: !Sub 'arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/citybranch-api-ca-central-1-monthly'
+                Resource: !Sub 'arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/citybranch-api-${AWS::Region}-monthly'
 
 Outputs:
   ArtifactBucketName:
