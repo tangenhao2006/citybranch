@@ -24,10 +24,12 @@ const windowOf=departures=>({start:END,horizon:240,roads:{status:'ok',items:[]},
   rail:{status:'ok',departures}});
 const plan=(route,departures,extra={})=>T.plan({date:DATE,end:END,window:windowOf(departures),route,...extra});
 
-test('three stadiums, Toronto by default and for unknown names',()=>{
-  assert.deepEqual(V.ids,['toronto','london','newyork']);
+test('seven stadiums, Toronto by default and for unknown names',()=>{
+  assert.deepEqual(V.ids,['toronto','london','newyork','paris','losangeles','hongkong','tokyo']);
   assert.equal(V.get(null),TORONTO);
-  assert.equal(V.get('paris'),TORONTO);
+  assert.equal(V.get('beijing'),TORONTO);
+  assert.equal(V.get('paris').venueName,'Stade de France');
+  assert.equal(V.get('hongkong').venueName,'Kai Tak Stadium');
   assert.equal(V.get('london').venueName,'Wembley Stadium');
   assert.equal(V.get('newyork').venueName,'Citi Field');
 });
@@ -377,7 +379,7 @@ test('Citi Field: LIRR riders queue for their own trains, and a busier crowd wai
 });
 
 test('venue street maps: OpenStreetMap files, when built, cover the stadium and its boarding places',()=>{
-  for(const route of [LONDON,NEWYORK]){
+  for(const route of Object.values(V.routes).filter(route=>route.mapFile)){
     const file=path.join(__dirname,'../dist',route.mapFile.split('?')[0]);
     if(!fs.existsSync(file))continue; // built by .github/workflows/venue-maps.yml
     const map=require(file);

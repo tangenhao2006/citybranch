@@ -1,7 +1,8 @@
-"""Street maps around Wembley Stadium and Citi Field for the attendee page, from OpenStreetMap.
+"""Street maps around the attendee page's stadiums (Wembley, Citi Field, Stade de France, the LA
+Coliseum, Kai Tak, the Japan National Stadium), from OpenStreetMap.
 
 The Toronto map (dist/trip-map-data.js) is cut from the City of Toronto centrelines by
-scripts/build_trip_map.py. London and New York have no such city file here, so this script asks
+scripts/build_trip_map.py. The other cities have no such city file here, so this script asks
 the Overpass API for the roads, footpaths, railways, water and stadium outlines in a small box
 around each stadium, keeps what a rider needs to find their way, simplifies the lines to a few
 metres and writes dist/trip-map-<venue>.js. The page loads only the chosen venue's file.
@@ -26,6 +27,10 @@ OVERPASS = "https://overpass-api.de/api/interpreter"
 BOXES = {
     "london": (-0.3005, 51.5485, -0.2715, 51.5665),
     "newyork": (-73.8535, 40.7480, -73.8375, 40.7635),
+    "paris": (2.3460, 48.9130, 2.3670, 48.9330),          # Stade de France
+    "losangeles": (-118.2960, 34.0090, -118.2700, 34.0250),  # LA Memorial Coliseum
+    "hongkong": (114.1875, 22.3185, 114.2030, 22.3330),   # Kai Tak Stadium
+    "tokyo": (139.7080, 35.6680, 139.7210, 35.6840),      # Japan National Stadium
 }
 KINDS = {
     "motorway": "highway", "trunk": "highway", "motorway_link": "highway", "trunk_link": "highway",
@@ -36,7 +41,8 @@ KINDS = {
 ORDER = ["water", "venue", "highway", "major", "street", "path", "rail"]  # drawn bottom to top
 TOLERANCE = 4  # metres
 SHORTEST = 25  # metres: shorter bits are noise at this scale
-VENUE_NAMES = ("Wembley Stadium", "OVO Arena", "Wembley Arena", "Citi Field", "Arthur Ashe Stadium", "Louis Armstrong Stadium")
+VENUE_NAMES = ("Wembley Stadium", "OVO Arena", "Wembley Arena", "Citi Field", "Arthur Ashe Stadium", "Louis Armstrong Stadium",
+               "Stade de France", "Los Angeles Memorial Coliseum", "BMO Stadium", "啟德主場館", "国立競技場")
 
 
 def query(box):
@@ -162,7 +168,9 @@ def main(argv):
     saved = None
     if len(argv) >= 2 and argv[0] == "--from":
         saved = json.loads(Path(argv[1]).read_text())
-    for venue, box in BOXES.items():
+    for number, (venue, box) in enumerate(BOXES.items()):
+        if number and not saved:
+            time.sleep(5)  # Overpass asks clients not to send queries back to back
         data = saved[venue] if saved else fetch(box)
         lines = lines_for(data, box)
         if len(lines) < 50:

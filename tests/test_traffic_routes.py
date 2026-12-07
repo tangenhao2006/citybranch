@@ -108,6 +108,19 @@ class TrafficTests(unittest.TestCase):
             self.ask(place="citi-meet", lat=43.7804, lon=-79.4153)  # a New York pickup to Toronto
         self.assertEqual(len(self.requests), 2)
 
+    def test_the_four_new_stadiums_reach_their_own_city_only(self):
+        trips = {"sdf-meet": (48.8586, 2.3470), "coliseum-lot": (34.0487, -118.2587),  # Châtelet, 7th St/Metro
+                 "kaitak-meet": (22.2819, 114.1580), "kokuritsu-lot": (35.6896, 139.7006)}  # Central, Shinjuku
+        with mock.patch.dict(os.environ, {"GOOGLE_ROUTES_DAILY": "10"}):
+            for place, (lat, lon) in trips.items():
+                self.assertEqual(self.ask(place=place, lat=lat, lon=lon)["status"], "ok", place)
+            with self.assertRaises(ValueError):
+                self.ask(place="kaitak-lot", lat=35.6896, lon=139.7006)  # a Hong Kong pickup to Tokyo
+            with self.assertRaises(ValueError):
+                self.ask(place="sdf-lot", lat=51.5226, lon=-0.1571)  # a Paris pickup to London
+        self.assertEqual(len(self.requests), 4)
+        self.assertEqual(T.usage(NOW)["today"], 4, "one shared count for every city")
+
     def test_all_cities_share_one_daily_limit(self):
         self.ask()
         self.ask(place="wembley-meet", lat=51.5226, lon=-0.1571)

@@ -142,11 +142,11 @@ test('clock and window helpers',()=>{
 test('the attendee page loads only its own small scripts, and every word it names exists',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../dist/trip.html'),'utf8');
   const scripts=[...html.matchAll(/src="\.\/([\w.-]+\.js)/g)].map(match=>match[1]);
-  assert.deepEqual(scripts,['data-source.js','audience-words.js','future-toronto.js','trip-route.js','trip-venues.js','trip-map-data.js','trip.js','trip-online.js','trip-alerts.js','trip-ui.js']);
+  assert.deepEqual(scripts,['data-source.js','audience-words.js','future-toronto.js','trip-route.js','trip-venues-world.js','trip-venues.js','trip-map-data.js','trip.js','trip-online.js','trip-alerts.js','trip-ui.js']);
   const bytes=scripts.reduce((sum,file)=>sum+fs.statSync(path.join(__dirname,'../dist',file)).size,0);
-  // Three stadiums (trip-venues.js, mostly their words in six languages) and live alerts.
-  // Wembley's and Citi Field's street maps load separately, only for that venue.
-  assert.ok(bytes<185000,'scripts stay small: '+bytes);
+  // Seven stadiums (trip-venues.js and trip-venues-world.js, mostly their words in six
+  // languages) and live alerts. Street maps other than Toronto's load separately, only for that venue.
+  assert.ok(bytes<250000,'scripts stay small: '+bytes);
   for(const [,key] of html.matchAll(/data-word="(\w+)"/g))assert.ok(W.words[key],key);
   const ui=fs.readFileSync(path.join(__dirname,'../dist/trip-ui.js'),'utf8');
   for(const [,key] of ui.matchAll(/say\('(\w+)'/g))assert.ok(W.words[key],key);

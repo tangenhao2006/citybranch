@@ -1,7 +1,10 @@
 'use strict';
 
-// Live service alerts for the attendee page, read straight from the operators (both answer
-// any web page, no key): TfL line status for Wembley, MTA subway alerts for Citi Field.
+// Live service alerts for the attendee page: TfL line status for Wembley, MTA subway alerts for
+// Citi Field, Toei train information (ODPT, the Ōedo Line) for the National Stadium and the
+// Transport Department's special traffic news for Kai Tak, all read straight from the operators
+// (they answer any web page, no key); LA Metro (no CORS) and Île-de-France Mobilités (PRIM,
+// key kept on the server) through the Render API (server.py /api/alerts/<kind>).
 // Each alert becomes a notice for trip.js: {modes, text:[en], link, source, warn}. warn:false
 // closes those ways for the evening (no service at the stadium's own station); warn:true only
 // shows the text (delays, a closure further along the line). The texts are the operators' own,
@@ -102,13 +105,146 @@ const CityTripAlerts=(()=>{
     return notices.sort((a,b)=>Number(a.warn)-Number(b.warn)).slice(0,3);
   }
 
+  // LA Metro alerts (go.metro.net/api/alerts, through the Render API) → notices for the E Line and
+  // the J Line. Station accessibility and bus detours count only at the stadium's own stop.
+  const LA_LINE=/NO_SERVICE|REDUCED_SERVICE|SIGNIFICANT_DELAYS|MODIFIED_SERVICE/;
+  function readLaMetro(data,config,from,to,link){
+    const notices=[];
+    for(const alert of data?.alerts||data||[]){
+      const informed=(alert.informedEntities||[]).filter(item=>config.routes[item.routeId]);
+      if(!informed.length)continue;
+      const period=alert.activePeriod||{};
+      const start=(period.start??0)*1000, end=period.end?period.end*1000:Infinity;
+      if(end<=from||start>=to)continue;
+      const stops=informed.map(item=>String(item.stopId||'')).filter(Boolean);
+      const here=stops.includes(config.stop);
+      const effect=String(alert.effect||'');
+      if(!here&&(stops.length||!LA_LINE.test(effect)))continue;
+      const shut=effect==='NO_SERVICE'&&(!stops.length||here);
+      const text=[alert.headerText,alert.descriptionText].filter(Boolean).map(part=>String(part).replace(/\s+/g,' ').trim()).join(': ');
+      if(!text)continue;
+      const modes=[...new Set(informed.map(item=>config.routes[item.routeId]))];
+      notices.push({modes,warn:!shut,text:[text],link,source:config.source,type:effect});
+    }
+    return notices.sort((a,b)=>Number(a.warn)-Number(b.warn)).slice(0,3);
+  }
+
+  // Île-de-France Mobilités traffic messages (PRIM "disruptions_bulk", through the Render API,
+  // which turns the Paris-time periods into milliseconds). A blocking message on a line closes
+  // that way when it names the stadium's station or names no station; anything else warns.
+  const plainHtml=text=>String(text||'').replace(/<br\s*\/?>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ')
+    .replace(/&#39;|&rsquo;/g,'’').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();
+  function readIdfm(data,config,from,to,link){
+    const byId=new Map((Array.isArray(data?.disruptions)?data.disruptions:Object.values(data?.disruptions||{})).map(item=>[item.id,item]));
+    const found=new Map();
+    for(const line of data?.lines||[]){
+      const mode=config.lines[line.id];
+      if(!mode)continue;
+      for(const object of line.impactedObjects||[])for(const id of object.disruptionIds||[]){
+        const entry=found.get(id)||{modes:new Set(),stops:[]};
+        entry.modes.add(mode);
+        if(object.type&&object.type!=='line')entry.stops.push(object.name||'');
+        found.set(id,entry);
+      }
+    }
+    const notices=[];
+    for(const [id,{modes,stops}] of found){
+      const item=byId.get(id);
+      if(!item)continue;
+      const periods=item.periods||[];
+      if(periods.length&&!periods.some(([start,end])=>!(end<=from||start>=to)))continue;
+      if(/^info/i.test(item.severity||''))continue;
+      const text=plainHtml(item.message||item.title);
+      if(!text)continue;
+      const words=[item.title,text,...stops].join(' ');
+      for(const mode of modes){
+        const at=config.at?.[mode];
+        const here=at?at.test(words):true;
+        const named=stops.length>0||/\bentre\b|\bà\b.*\bstation\b/i.test(text);
+        const shut=/bloq|block/i.test(item.severity||'')&&(here||!named);
+        if(!here&&named&&/travaux|works/i.test(item.cause||''))continue;
+        notices.push({modes:[mode],warn:!shut,text:[text],link,source:config.source,type:item.severity});
+      }
+    }
+    return notices.sort((a,b)=>Number(a.warn)-Number(b.warn)).slice(0,3);
+  }
+
+  // Feeds that only say how things are now (ODPT, the Transport Department): read them only when
+  // the evening is under way or starts within a few hours.
+  const NOW_HOURS=3;
+  const happeningNow=(from,to,now)=>from-now<NOW_HOURS*3600000&&to>now;
+
+  // Toei train information (ODPT): a line with no trouble has no status. 運転見合わせ (service
+  // suspended) closes the way when it covers the stadium's station or the whole line.
+  function readOdpt(data,config,link){
+    const notices=[];
+    for(const item of Array.isArray(data)?data:[]){
+      const mode=config.railways[item['odpt:railway']];
+      const status=item['odpt:trainInformationStatus'];
+      if(!mode||!status)continue;
+      const statusText=status.ja||status.en||'';
+      const text=String(item['odpt:trainInformationText']?.ja||item['odpt:trainInformationText']?.en||statusText).replace(/\s+/g,' ').trim();
+      if(!text||/平常|通常/.test(statusText))continue;
+      const stopped=/運転見合わせ|運休/.test(statusText+text);
+      const section=/[～〜].*間/.test(text);
+      const shut=stopped&&(!section||text.includes(config.station||'国立競技場'));
+      notices.push({modes:[mode],warn:!shut,text:Array(6).fill(text),link,source:config.source,type:statusText});
+    }
+    return notices.slice(0,3);
+  }
+
+  // Transport Department special traffic news (XML): messages about the roads round the park,
+  // shown (never closing a way) on the road ways. Status 3 means the closure is over.
+  function readHktd(en,zh,config,link){
+    const messages=text=>[...String(text||'').matchAll(/<message>([\s\S]*?)<\/message>/g)].map(([,body])=>{
+      const field=name=>(new RegExp('<'+name+'>([\\s\\S]*?)</'+name+'>').exec(body)?.[1]||'').replace(/\s+/g,' ').trim();
+      return {id:field('msgID'),status:field('CurrentStatus'),eng:field('EngText'),chin:field('ChinText')};
+    });
+    const chinese=new Map(messages(zh).map(item=>[item.id,item.chin]));
+    const notices=[];
+    for(const item of messages(en)){
+      const chin=item.chin||chinese.get(item.id)||'';
+      if(item.status==='3'||!config.near.test(item.eng+' '+chin))continue;
+      const english=item.eng||chin;
+      notices.push({modes:config.modes,warn:true,text:[english,chin||english,english,english,english,english],link,source:config.source});
+    }
+    return notices.slice(0,3);
+  }
+
   // isoAt(date, minute) is CityTripOnline.isoAt for the venue's time zone.
-  async function load(route,{date,end,isoAt,fetcher=globalThis.fetch,ms=8000}){
+  async function load(route,{date,end,isoAt,fetcher=globalThis.fetch,ms=8000,now=Date.now()}){
     const config=route.liveAlerts;
     if(!config)return {status:'none',notices:[]};
     const from=Date.parse(isoAt(date,end)), to=from+HOURS*3600000;
-    const link=route.links[route.modes[config.kind==='tfl'?route.train:Object.values(config.routes)[0]]?.link]||route.links.venue;
+    const firstMode=config.kind==='tfl'?route.train:config.routes?Object.values(config.routes)[0]:config.lines?Object.values(config.lines)[0]
+      :config.railways?Object.values(config.railways)[0]:null;
+    const link=(config.kind==='hktd'?route.links.td:null)||route.links[route.modes[firstMode]?.link]||route.links.venue;
+    const json=async(url,name)=>{
+      const response=await fetcher(url,{signal:AbortSignal.timeout(ms)});
+      if(!response.ok)throw new Error(name+' '+response.status);
+      return response.json();
+    };
     try{
+      if(config.kind==='lametro')return {status:'ok',notices:withLinks(readLaMetro(await json(config.url,'LA Metro'),config,from,to,link),route)};
+      if(config.kind==='idfm'){
+        const data=await json(config.url,'IDFM');
+        if(data?.status==='off')return {status:'failed',notices:[]}; // no PRIM key on the server yet
+        return {status:'ok',notices:withLinks(readIdfm(data,config,from,to,link),route)};
+      }
+      if(config.kind==='odpt'){
+        if(!happeningNow(from,to,now))return {status:'none',notices:[]};
+        return {status:'ok',notices:withLinks(readOdpt(await json(config.url,'ODPT'),config,link),route)};
+      }
+      if(config.kind==='hktd'){
+        if(!happeningNow(from,to,now))return {status:'none',notices:[]};
+        const read=async url=>{
+          const response=await fetcher(url,{signal:AbortSignal.timeout(ms)});
+          if(!response.ok)throw new Error('TD '+response.status);
+          return response.text();
+        };
+        const [en,zh]=await Promise.all([read(config.url.en),read(config.url.zh).catch(()=>'')]);
+        return {status:'ok',notices:readHktd(en,zh,config,link)};
+      }
       if(config.kind==='tfl'){
         const range=new Date(from).toISOString().slice(0,19)+'Z/to/'+new Date(to).toISOString().slice(0,19)+'Z';
         const response=await fetcher(TFL+Object.keys(config.lines).join(',')+'/Status/'+range,{signal:AbortSignal.timeout(ms)});
@@ -126,13 +262,13 @@ const CityTripAlerts=(()=>{
   // Each notice links to its own mode's status page; a two-line mode stays open while one runs.
   function withLinks(notices,route){
     return notices.map(notice=>{
-      const lines=Object.entries(route.liveAlerts.lines||{}).filter(([,line])=>line.mode===notice.modes[0]).length;
+      const lines=Object.entries(route.liveAlerts.lines||{}).filter(([,line])=>(line.mode||line)===notice.modes[0]).length;
       const warn=notice.warn||(notice.lineCount!=null&&notice.lineCount<lines);
       const {lineCount,...rest}=notice;
       return {...rest,warn,link:route.links[route.modes[notice.modes[0]]?.link]||notice.link};
     });
   }
 
-  return {readTfl,readMta,load,span,plain};
+  return {readTfl,readMta,readLaMetro,readIdfm,readOdpt,readHktd,happeningNow,load,span,plain};
 })();
 if(typeof module!=='undefined')module.exports=CityTripAlerts;

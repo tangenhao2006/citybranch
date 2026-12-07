@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from future_toronto import get_events, get_window, protect
 from future_cities import CITIES, get_city_window
+import live_alerts
 import traffic_routes
 
 STATIC = Path(__file__).resolve().parent / "dist"
@@ -76,6 +77,12 @@ class Handler(SimpleHTTPRequestHandler):
             except (ValueError, TypeError, OverflowError):
                 return self.send_json({"error": "Invalid place, destination or time."}, 400)
             self.send_json(answer)
+        elif url.path.startswith("/api/alerts/"):
+            # LA Metro and Île-de-France Mobilités alerts for the attendee page (no CORS / key kept here).
+            kind = url.path.rsplit("/", 1)[1]
+            if kind not in live_alerts.KINDS:
+                return self.send_json({"error": "Unknown alerts source."}, 404)
+            self.send_json(live_alerts.get_alerts(kind))
         elif url.path == "/api/drive/usage":
             self.send_json(traffic_routes.usage())
         else:

@@ -136,5 +136,14 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn("key", json.dumps(data).replace('"on"', ""))
 
 
+    def test_alerts_only_for_the_two_known_sources(self):
+        self.patch("live_alerts", mock.Mock(KINDS=("lametro", "idfm"), get_alerts=lambda kind: {"status": "ok", "kind": kind}))
+        status, data, response = self.call("GET", "/api/alerts/lametro")
+        self.assertEqual((status, data), (200, {"status": "ok", "kind": "lametro"}))
+        self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
+        status, _, _ = self.call("GET", "/api/alerts/example.com")
+        self.assertEqual(status, 404)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,7 @@ it. Requests are kept inside Google's free monthly allowance for "Compute Routes
 (5,000 calls, Dec 2026) by several limits, any of which turns the answer into
 {"status": "off"} so the page falls back to OSRM:
   - only from a stadium's own pickup places (meeting point, car park) to a point in that
-    stadium's city (Toronto, London, New York), so the endpoint is not a general routing proxy;
+    stadium's city (Toronto, London, New York, Paris, Los Angeles, Hong Kong, Tokyo), so the endpoint is not a general routing proxy;
   - answers cached for 15 minutes per place, destination (about 100 m) and quarter hour;
   - at most GOOGLE_ROUTES_DAILY calls a day (default 150) and GOOGLE_ROUTES_MONTHLY a month
     (default 4,500) for all cities together, counted in a small file so a restart does not
@@ -31,6 +31,10 @@ AREAS = {
     "toronto": (43.40, -79.95, 44.10, -78.90),   # Greater Toronto
     "london": (51.25, -0.56, 51.72, 0.32),        # Greater London
     "newyork": (40.45, -74.30, 41.00, -73.65),    # New York City and the near New Jersey side
+    "paris": (48.12, 1.45, 49.24, 3.56),          # Île-de-France
+    "losangeles": (33.70, -118.95, 34.35, -117.65),  # Los Angeles County's built-up area
+    "hongkong": (22.15, 113.82, 22.57, 114.45),   # Hong Kong
+    "tokyo": (35.40, 138.90, 35.95, 140.10),      # Tokyo and the near parts of its neighbours
 }
 # The places a rider gets into a car, per stadium (dist/trip-route.js and dist/trip-venues.js
 # places.meet / places.lot, sent as traffic.meet / traffic.lot): latitude, longitude, city.
@@ -38,6 +42,11 @@ PLACES = {
     "meet": (43.6350, -79.40915, "toronto"), "lot": (43.6312, -79.4180, "toronto"),  # BMO Field
     "wembley-meet": (51.5582, -0.2812, "london"), "wembley-lot": (51.5590, -0.2768, "london"),
     "citi-meet": (40.7602, -73.8441, "newyork"), "citi-lot": (40.7584, -73.8492, "newyork"),
+    # dist/trip-venues-world.js
+    "sdf-meet": (48.9160, 2.3600, "paris"), "sdf-lot": (48.9233, 2.3627, "paris"),  # Stade de France
+    "coliseum-meet": (34.0183, -118.2915, "losangeles"), "coliseum-lot": (34.0120, -118.2850, "losangeles"),
+    "kaitak-meet": (22.3238, 114.1935, "hongkong"), "kaitak-lot": (22.3215, 114.1990, "hongkong"),  # Kai Tak
+    "kokuritsu-meet": (35.6760, 139.7135, "tokyo"), "kokuritsu-lot": (35.6765, 139.7180, "tokyo"),  # National Stadium
 }
 CACHE_SECONDS = 15 * 60
 PER_CLIENT = 20

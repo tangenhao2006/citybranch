@@ -31,7 +31,7 @@ VENUES = {
     "tokyo": (35.6779, 139.7149, "Asia/Tokyo"),
     "paris": (48.9245, 2.3600, "Europe/Paris"),
     "london": (51.5560, -0.2795, "Europe/London"),
-    "hongkong": (22.3254, 114.1926, "Asia/Hong_Kong"),
+    "hongkong": (22.3222, 114.1974, "Asia/Hong_Kong"),
     "losangeles": (34.0131, -118.2849, "America/Los_Angeles"),
 }
 SOURCE = {

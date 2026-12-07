@@ -220,7 +220,9 @@ const CityTripVenues=(()=>{
     },
   };
 
-  const routes={toronto,london:wembley,newyork:citi};
+  // Stade de France, the Coliseum, Kai Tak and the National Stadium (trip-venues-world.js).
+  const world=node?require('./trip-venues-world.js'):CityTripWorldVenues;
+  const routes={toronto,london:wembley,newyork:citi,paris:world.paris,losangeles:world.losangeles,hongkong:world.hongkong,tokyo:world.tokyo};
   const ids=Object.keys(routes);
   const get=id=>routes[id]||toronto;
   return {routes,ids,get};

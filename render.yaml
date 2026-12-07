@@ -17,3 +17,7 @@ services:
         value: "150"
       - key: GOOGLE_ROUTES_MONTHLY
         value: "4500"
+      # Free Île-de-France Mobilités PRIM key (prim.iledefrance-mobilites.fr) for the Stade de France
+      # service alerts on the attendee page. Set it in the Render dashboard; never in the repository.
+      - key: IDFM_PRIM_KEY
+        sync: false
