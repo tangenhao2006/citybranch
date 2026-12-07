@@ -447,3 +447,8 @@ p#advisor-status.advisor-infeasible{color:#ffc9aa}
 .attendee-link{text-decoration:none;white-space:nowrap;color:var(--accent)!important;border-color:#536047!important}
 @media(max-width:570px){.top{padding-inline:10px}.brand{gap:7px;font-size:17px}.brand .logo{width:30px;height:30px;font-size:21px}.attendee-link{font-size:12px!important;padding:6px 7px!important}.top #model .button-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.top #model span{margin:0}}
 .future-attendee{display:flex;gap:14px;align-items:flex-start;margin:4px 0 12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#111923}.future-attendee[hidden]{display:none}.future-attendee img{flex:none;width:132px;height:132px;border-radius:6px;background:#fff;image-rendering:pixelated}.future-attendee p{margin:4px 0;font-size:13px;color:var(--muted);line-height:1.5}.future-attendee-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.future-attendee a.secondary{display:inline-flex;align-items:center;text-decoration:none}@media (max-width:560px){.future-attendee{flex-direction:column}}
+/* Phones: keep the top bar inside the screen in every language (the attendee link may take two lines), let long
+   scenario-type names shrink, and show the whole scenario sentence instead of cutting it after two lines. */
+@media(max-width:570px){.top{gap:8px}.top-actions{min-width:0}.language select{max-width:88px}.attendee-link{white-space:normal!important;line-height:1.15;text-align:center;max-width:132px}.command textarea{min-height:88px}}
+.profile-main select{max-width:100%}
+textarea{field-sizing:content}
