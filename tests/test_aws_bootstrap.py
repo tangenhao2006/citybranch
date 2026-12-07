@@ -1,6 +1,8 @@
 from pathlib import Path
 
-import yaml
+import pytest
+
+yaml = pytest.importorskip("yaml")
 
 
 INFRA = Path(__file__).resolve().parents[1] / "infra"

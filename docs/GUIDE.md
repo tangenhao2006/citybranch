@@ -129,7 +129,6 @@ The app supports Arabic, Simplified Chinese, English, French, Russian and Spanis
 
 ```sh
 node --test tests/*.test.cjs
-python3 -m pip install pytest PyYAML
 python3 -m pytest tests/
 python3 scripts/build_offline.py   # writes CityBranch.html and CityBranch-trip.html (not committed)
 ```
