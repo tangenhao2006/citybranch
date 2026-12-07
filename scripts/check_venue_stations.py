@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_future_maps import MORE  # noqa: E402
 
-OVERPASS = "https://overpass-api.de/api/interpreter"
+OVERPASS = "https://overpass.private.coffee/api/interpreter"  # a public mirror: the main instance is often busy
 
 
 def main():

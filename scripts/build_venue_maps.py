@@ -23,6 +23,8 @@ from urllib.request import Request, urlopen
 
 root = Path(__file__).resolve().parent.parent
 OVERPASS = "https://overpass-api.de/api/interpreter"
+# Public mirrors, tried in turn when the main instance cannot be reached (GitHub runners sometimes cannot).
+MIRRORS = (OVERPASS, "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter")
 # west, south, east, north: the stadium, its stations, pickup places and car parks, with a margin.
 BOXES = {
     "london": (-0.3005, 51.5485, -0.2715, 51.5665),
@@ -77,7 +79,7 @@ def fetch(box):
     body = urlencode({"data": query(box)}).encode()
     for attempt in range(4):
         try:
-            request = Request(OVERPASS, data=body, headers={"User-Agent": "citybranch-venue-maps"})
+            request = Request(MIRRORS[attempt % len(MIRRORS)], data=body, headers={"User-Agent": "citybranch-venue-maps"})
             with urlopen(request, timeout=120) as response:
                 return json.loads(response.read())
         except OSError:
