@@ -26,6 +26,7 @@ All crowd figures are illustrative model output, not forecasts or operating advi
 python3 server.py                  # http://127.0.0.1:8765 with the live data APIs
 python3 scripts/build_offline.py   # builds CityBranch.html and CityBranch-trip.html
 node --test tests/*.test.cjs       # JavaScript tests
+python3 -m pip install pytest PyYAML
 python3 -m pytest tests/           # Python tests
 ```
 

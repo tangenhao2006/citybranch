@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install pytest
+      - run: python -m pip install pytest PyYAML
       - name: JavaScript tests
         run: node --test tests/*.test.cjs
       - name: Python tests
@@ -77,7 +77,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install cfn-lint==1.61.0
       - run: python scripts/build_lambda.py
-      - run: cfn-lint --regions ca-central-1 --template infra/template.yaml
+      - run: cfn-lint --regions ca-central-1 --template infra/template.yaml infra/bootstrap.yaml
 
   deploy-aws:
     needs: [test, validate-aws]
