@@ -1,0 +1,305 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: CityBranch public API, shared quota counters and monitoring
+
+Parameters:
+  DeployedCommit:
+    Type: String
+    AllowedPattern: '[a-f0-9]{40}'
+    Description: Full Git commit SHA included in the API health response
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Optional recipient for CloudWatch alarm notifications
+  BudgetEmail:
+    Type: String
+    AllowedPattern: '[^@\s]+@[^@\s]+\.[^@\s]+'
+    Description: Recipient for account-level monthly budget notifications
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 10
+    MinValue: 1
+
+  ReservedConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    Description: Optional Lambda concurrency cap (0 omits reserved concurrency)
+
+Conditions:
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
+  HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
+
+Resources:
+  QuotaTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: period
+          AttributeType: S
+      KeySchema:
+        - AttributeName: period
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  FunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-api'
+      RetentionInDays: 14
+
+  GatewayLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/apigateway/${AWS::StackName}'
+      RetentionInDays: 14
+
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ApiRuntime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt FunctionLogs.Arn
+              - Effect: Allow
+                # DynamoDB authorizes the Update actions within TransactWriteItems.
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+                Resource: !GetAtt QuotaTable.Arn
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+      CorsConfiguration:
+        AllowOrigins: ['*']
+        AllowMethods: [GET, OPTIONS]
+        AllowHeaders: [Accept, Content-Type]
+      AccessLogSettings:
+        DestinationArn: !GetAtt GatewayLogs.Arn
+        Format: >-
+          {"request_id":"$context.requestId","route":"$context.routeKey","status":"$context.status",
+          "response_length":"$context.responseLength","response_latency_ms":"$context.responseLatency"}
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .lambda-build.zip
+      Handler: lambda_handler.handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 28
+      ReservedConcurrentExecutions: !If [HasReservedConcurrency, !Ref ReservedConcurrency, !Ref AWS::NoValue]
+      Role: !GetAtt ApiRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref FunctionLogs
+      Environment:
+        Variables:
+          DEPLOYED_COMMIT: !Ref DeployedCommit
+          QUOTA_TABLE: !Ref QuotaTable
+      Events:
+        PublicGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /api/{proxy+}
+            Method: GET
+            PayloadFormatVersion: '2.0'
+
+  ColdStartMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref FunctionLogs
+      FilterPattern: '{ $.cold_start IS TRUE }'
+      MetricTransformations:
+        - MetricNamespace: !Sub 'CityBranch/${AWS::StackName}'
+          MetricName: ColdStarts
+          MetricValue: '1'
+          DefaultValue: 0
+
+  ApplicationErrorMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref FunctionLogs
+      FilterPattern: '{ $.status >= 500 }'
+      MetricTransformations:
+        - MetricNamespace: !Sub 'CityBranch/${AWS::StackName}'
+          MetricName: ApplicationErrors
+          MetricValue: '1'
+          DefaultValue: 0
+
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+
+  AlarmTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref AlarmTopic]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudwatch.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref AlarmTopic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AWS::StackName}-*'
+
+  AlarmSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties:
+      TopicArn: !Ref AlarmTopic
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
+
+  ServerErrorRate:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AlarmTopicPolicy
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-5xx-rate'
+      AlarmDescription: At least 5 percent HTTP API 5xx responses in two of three five-minute periods
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 5
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+      Metrics:
+        - Id: error_rate
+          Expression: IF(requests > 0, 100 * FILL(failures, 0) / requests, 0)
+        - Id: failures
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/ApiGateway
+              MetricName: 5xx
+              Dimensions:
+                - Name: ApiId
+                  Value: !Ref HttpApi
+            Period: 300
+            Stat: Sum
+        - Id: requests
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/ApiGateway
+              MetricName: Count
+              Dimensions:
+                - Name: ApiId
+                  Value: !Ref HttpApi
+            Period: 300
+            Stat: SampleCount
+
+  ApplicationErrors:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: [AlarmTopicPolicy, ApplicationErrorMetric]
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-application-errors'
+      AlarmDescription: At least one handled 5xx response in a five-minute period
+      Namespace: !Sub 'CityBranch/${AWS::StackName}'
+      MetricName: ApplicationErrors
+      Period: 300
+      Statistic: Sum
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  HighLatency:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AlarmTopicPolicy
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-p95-latency'
+      AlarmDescription: HTTP API p95 latency at least 5 seconds in two of three five-minute periods
+      Namespace: AWS/ApiGateway
+      MetricName: Latency
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref HttpApi
+      ExtendedStatistic: p95
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: 5000
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub '${AWS::StackName}-${AWS::Region}'
+      DashboardBody: !Sub |
+        {"widgets":[
+          {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{
+            "title":"HTTP API requests and errors","region":"${AWS::Region}","period":300,"stat":"Sum",
+            "metrics":[["AWS/ApiGateway","Count","ApiId","${HttpApi}",{"stat":"SampleCount"}],[".","4xx",".","."],[".","5xx",".","."]]}},
+          {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{
+            "title":"Application errors and Lambda failures","region":"${AWS::Region}","period":300,"stat":"Sum",
+            "metrics":[["AWS/Lambda","Errors","FunctionName","${ApiFunction}",{"label":"Lambda invocation errors"}],
+                       [".","Throttles",".","."],["CityBranch/${AWS::StackName}","ApplicationErrors",{"label":"Handled 5xx responses"}]]}},
+          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{
+            "title":"Lambda duration (ms)","region":"${AWS::Region}","period":300,
+            "metrics":[["AWS/Lambda","Duration","FunctionName","${ApiFunction}",{"stat":"p50","label":"p50"}],
+                       [".",".",".",".",{"stat":"p95","label":"p95"}],[".",".",".",".",{"stat":"p99","label":"p99"}]]}},
+          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{
+            "title":"HTTP API latency (ms)","region":"${AWS::Region}","period":300,
+            "metrics":[["AWS/ApiGateway","Latency","ApiId","${HttpApi}",{"stat":"p95","label":"p95"}]]}},
+          {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{
+            "title":"Lambda cold starts","region":"${AWS::Region}","period":300,"stat":"Sum",
+            "metrics":[["CityBranch/${AWS::StackName}","ColdStarts"]]}},
+          {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{
+            "title":"DynamoDB throttle events","region":"${AWS::Region}","period":300,"stat":"Sum",
+            "metrics":[["AWS/DynamoDB","ReadThrottleEvents","TableName","${QuotaTable}"],[".","WriteThrottleEvents",".","."]]}}
+        ]}
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub '${AWS::StackName}-${AWS::Region}-monthly'
+        BudgetType: COST
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+        TimeUnit: MONTHLY
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetEmail
+
+Outputs:
+  ApiUrl:
+    Description: Public HTTP API base URL
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  DashboardUrl:
+    Description: CloudWatch dashboard
+    Value: !Sub 'https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${Dashboard}'

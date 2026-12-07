@@ -194,6 +194,24 @@ class DownloadLimitTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ft.download("https://example.test/feed", limit=1000)
 
+    def test_missing_curl_preserves_original_download_failure(self):
+        with mock.patch.dict("os.environ") as env:
+            env.pop("AWS_LAMBDA_FUNCTION_NAME", None)
+            with mock.patch.object(ft, "urlopen", side_effect=URLError("offline")), \
+                 mock.patch.object(ft.subprocess, "run", side_effect=FileNotFoundError("curl")):
+                with self.assertRaisesRegex(URLError, "offline"):
+                    ft.download("https://example.test/feed")
+
+    def test_lambda_go_timeout_degrades_without_running_curl(self):
+        with mock.patch.dict("os.environ", {"AWS_LAMBDA_FUNCTION_NAME": "citybranch-api"}), \
+             mock.patch.dict(ft.GO_FEED, fetched=None, body=None, bucket=None, failed=0.0), \
+             mock.patch.object(ft, "urlopen", side_effect=TimeoutError("GO unavailable")) as opener, \
+             mock.patch.object(ft.subprocess, "run") as run:
+            self.assertEqual(ft.protect(ft.go_feed), {"status": "unavailable"})
+        opener.assert_called_once()
+        self.assertEqual(opener.call_args.kwargs["timeout"], 20)
+        run.assert_not_called()
+
     def test_http_errors_do_not_retry_through_curl(self):
         with mock.patch.object(ft, "urlopen", side_effect=http_error("https://example.test")), \
              mock.patch.object(ft.subprocess, "run") as run:

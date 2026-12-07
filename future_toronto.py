@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from html import unescape
+from os import environ
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -38,13 +39,18 @@ def download(url, limit=80_000_000, timeout=12):
             body = response.read(limit + 1)
     except HTTPError:
         raise
-    except OSError:
+    except OSError as error:
+        if environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+            raise
         # curl can use the operating system trust store when Python's differs.
-        body = subprocess.run(
-            ["curl", "-fLsS", "--user-agent", user_agent, "--max-time", str(timeout),
-             "--max-filesize", str(limit), url],
-            check=True, capture_output=True
-        ).stdout
+        try:
+            body = subprocess.run(
+                ["curl", "-fLsS", "--user-agent", user_agent, "--max-time", str(timeout),
+                 "--max-filesize", str(limit), url],
+                check=True, capture_output=True
+            ).stdout
+        except FileNotFoundError:
+            raise error from None
     if len(body) > limit:
         raise ValueError("Upstream response exceeded its size limit")
     return body
@@ -198,7 +204,8 @@ def go_feed():
     if GO_FEED["body"] is not None and (GO_FEED["bucket"] == bucket or time.time() - GO_FEED["failed"] < GO_RETRY):
         return GO_FEED["fetched"], GO_FEED["body"], GO_FEED["bucket"] != bucket
     try:
-        fetched, body = source(GO, GO_TTL, timeout=60)
+        timeout = 20 if environ.get("AWS_LAMBDA_FUNCTION_NAME") else 60
+        fetched, body = source(GO, GO_TTL, timeout=timeout)
         zipfile.ZipFile(io.BytesIO(body)).close()
     except (OSError, ValueError, zipfile.BadZipFile, subprocess.SubprocessError):
         GO_FEED["failed"] = time.time()

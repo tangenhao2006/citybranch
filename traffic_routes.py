@@ -24,6 +24,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from quota_store import counter_store
+
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 FIELDS = "routes.duration,routes.distanceMeters"
 # The cities a destination may be in: south, west, north, east.
@@ -69,25 +71,12 @@ def limits():
     return int(os.environ.get("GOOGLE_ROUTES_DAILY", "150")), int(os.environ.get("GOOGLE_ROUTES_MONTHLY", "4500"))
 
 
-def _read_counts(today):
-    try:
-        counts = json.loads(COUNTS.read_text())
-    except (OSError, ValueError):
-        counts = {}
-    if counts.get("day") != today.isoformat():
-        counts.update(day=today.isoformat(), today=0)
-    if counts.get("month") != today.strftime("%Y-%m"):
-        counts.update(month=today.strftime("%Y-%m"), this_month=0)
-    return counts
-
-
 def usage(now=None):
     """Calls used today and this month (Pacific time, as Google bills), and the limits."""
-    today = _billing_day(now)
     with _lock:
-        counts = _read_counts(today)
+        used_today, used_month = counter_store("google", COUNTS).read(_billing_day(now))
     daily, monthly = limits()
-    return {"today": counts["today"], "month": counts["this_month"], "daily": daily, "monthly": monthly,
+    return {"today": used_today, "month": used_month, "daily": daily, "monthly": monthly,
             "on": bool(os.environ.get("GOOGLE_ROUTES_KEY"))}
 
 
@@ -103,17 +92,9 @@ def _take_call(client, now_ts, now):
         recent = [t for t in _clients.get(client, []) if now_ts - t < 3600]
         if len(recent) >= PER_CLIENT:
             return "client"
-        counts = _read_counts(_billing_day(now))
-        if counts["today"] >= daily:
-            return "daily"
-        if counts["this_month"] >= monthly:
-            return "monthly"
-        counts["today"] += 1
-        counts["this_month"] += 1
-        try:
-            COUNTS.write_text(json.dumps(counts))
-        except OSError:
-            pass
+        stop = counter_store("google", COUNTS).take(_billing_day(now), daily, monthly)
+        if stop:
+            return stop
         _clients[client] = recent + [now_ts]
     return None
 
