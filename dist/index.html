@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1017">
 <title>CityBranch · Simulate a city in one sentence</title>
-<link rel="stylesheet" href="./style.css?v=trip-1">
+<link rel="stylesheet" href="./style.css?v=attendee-qr-1">
 <script defer src="./place-names.js?v=names-1"></script>
 <script defer src="./venue.js?v=20261203-15"></script>
 <script defer src="./venues.js?v=homepage-1"></script>
@@ -58,11 +58,13 @@
 <script data-lazy="future" data-src="./future-replay.js?v=ui-p1-1"></script>
 <script data-lazy="futureMaps" data-src="./future-map-data.js?v=future-maps-1"></script>
 <script data-lazy="future" data-src="./future-venues.js?v=attendee-p0-1"></script>
-<script data-lazy="future" data-src="./future-words.js?v=attendee-p0-1"></script>
+<script data-lazy="future" data-src="./future-words.js?v=attendee-qr-1"></script>
 <script data-lazy="future" data-src="./data-source.js?v=static-1"></script>
 <script data-lazy="future" data-src="./future-report.js?v=split-1"></script>
+<script data-lazy="future" data-src="./qrcode.js?v=attendee-qr-1"></script>
+<script data-lazy="future" data-src="./future-attendee.js?v=attendee-qr-1"></script>
 <script data-lazy="future" data-src="./future-district-map.js?v=split-1"></script>
-<script data-lazy="future" data-src="./future-toronto-ui.js?v=attendee-p0-1"></script>
+<script data-lazy="future" data-src="./future-toronto-ui.js?v=attendee-qr-1"></script>
 </head>
 <body>
 <header class="top">
@@ -492,6 +494,19 @@
           <button id="future-report-export" class="secondary" type="button" data-future-shared="reportExport"></button>
           <button id="future-report-csv" class="ghost" type="button" data-future-shared="reportCsv"></button>
           <p id="future-report-status" role="status" aria-live="polite" hidden></p>
+        </div>
+        <div id="future-attendee" class="future-attendee" hidden>
+          <img id="future-attendee-qr" alt="" width="132" height="132">
+          <div>
+            <strong data-future="attendeeTitle"></strong>
+            <p data-future="attendeeNote"></p>
+            <p id="future-attendee-venue" hidden></p>
+            <div class="future-attendee-actions">
+              <a id="future-attendee-link" class="secondary" target="_blank" rel="noopener" data-future="attendeeOpen"></a>
+              <button id="future-attendee-copy" class="ghost" type="button" data-future="attendeeCopy"></button>
+            </div>
+            <p id="future-attendee-status" role="status" aria-live="polite"></p>
+          </div>
         </div>
         <p class="future-note future-defaults-note" id="future-defaults-note" data-future="defaultsNote" hidden></p>
         <p class="future-note" data-future="modelNote"></p>

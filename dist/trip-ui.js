@@ -519,6 +519,8 @@
     if(/^\d{4}-\d{2}-\d{2}$/.test(asked.get('date')||''))$('trip-date').value=asked.get('date');
     if(T.parseClock(asked.get('end'))!==null)$('trip-end').value=clock(T.parseClock(asked.get('end')));
     if(R.crowds[asked.get('crowd')])$('trip-crowd').value=asked.get('crowd');
+    // people=N (from the planner page's attendee link): the crowd size closest to N.
+    else if(T.crowdFor(R.crowds,asked.get('people')))$('trip-crowd').value=T.crowdFor(R.crowds,asked.get('people'));
     if(asked.get('car')==='1')$('trip-drove').checked=true;
     const to=/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(asked.get('to')||'');
     if(to)dest={name:asked.get('toName')||asked.get('to'),lat:Number(to[1]),lon:Number(to[2])};

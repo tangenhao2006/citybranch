@@ -372,6 +372,26 @@
       line.textContent=resultInsight(results,t(caseIndex?'higher':'lower'));
       return line;
     }),...notes);
+    showAttendee();
+  }
+
+  // The attendee page for the same venue, date and dispersal time (future-attendee.js).
+  function showAttendee(){
+    const box=$id('future-attendee');
+    if(typeof CityFutureAttendee==='undefined'){box.hidden=true;return;}
+    const [lower,higher]=current.cases;
+    const url=CityFutureAttendee.link({city:cityId,date:lower.date,start:lower.start,
+      people:Math.max(lower.people,higher?.people??0),lang:locale(),here:location.href});
+    const link=$id('future-attendee-link');
+    if(link.href!==url){
+      link.href=url;
+      try{$id('future-attendee-qr').src=CityFutureAttendee.png(url);}catch(error){console.warn(error);}
+    }
+    $id('future-attendee-qr').alt=t('attendeeTitle')+' QR';
+    $id('future-attendee-venue').hidden=cityId!=='losangeles';
+    $id('future-attendee-venue').textContent=cityId==='losangeles'?t('attendeeLosAngeles'):'';
+    $id('future-attendee-status').textContent='';
+    box.hidden=false;
   }
 
   // One plain-language line per case: which plan finishes first, and which group sets the finish time.
@@ -457,6 +477,15 @@
     if(!current)return;
     CityReport.download(exporter.csv(),exporter.name()+'.csv','text/csv;charset=utf-8');
     reportStatus('reportCsvDone');
+  });
+  $id('future-attendee-copy').addEventListener('click',async()=>{
+    const status=$id('future-attendee-status');
+    try{
+      await navigator.clipboard.writeText($id('future-attendee-link').href);
+      status.textContent=t('attendeeCopied');
+    }catch{
+      status.textContent=t('attendeeCopyFailed');
+    }
   });
   form.addEventListener('submit',submit);
   $id('language').addEventListener('change',translate);
