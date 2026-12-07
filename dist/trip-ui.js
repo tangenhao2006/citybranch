@@ -479,6 +479,7 @@
 
   function renderSources(){
     const rail=windowInfo?.rail, lines=[];
+    let typical=false; // the first line already says typical values are used
     const stamp=windowInfo?.generated||rail?.fetched;
     if(view.source==='online'){
       lines.push([say('sourceTransit'),R.transitLink||'https://transitous.org/sources/']);
@@ -486,7 +487,7 @@
       if(view.options.some(choice=>choice.road&&!choice.road.traffic))lines.push([say('sourceRoads'),'https://project-osrm.org/']);
       if(!dest.preset)lines.push([say('sourceGeo'),'https://www.openstreetmap.org/copyright']);
     }else{
-      if(!windowInfo)lines.push([say(online()?'noData':'offline')]);
+      if(!windowInfo){lines.push([say(online()?'noData':'offline')]);typical=true;}
       const railSource=base.rail.estimate?T.railFor(rail,base.end,base.end+240,R):rail;
       const railLine=W.sourceLine('rail',railSource,language);
       if(railLine)lines.push([modeName(R.train)+': '+railLine]);
@@ -497,8 +498,8 @@
     else if(R.liveAlerts&&alertInfo?.status==='failed')lines.push([say('alertsUnavailable',{source:alertInfo.source||R.liveAlerts.source}),R.links[R.modes[R.train].link]]);
     else if(R.noAlertFeed)lines.push([say('noLiveAlerts'),R.links[R.modes[R.train].link]]); // Beijing, Shanghai: no open feed
     const kind={dry:'weatherDry',light:'weatherLight',rain:'weatherRain',flurries:'weatherFlurries',snow:'weatherSnow'}[base.weather];
-    lines.push([say('weatherIs',{kind:say(kind)})+' · '+W.sourceLine('weather',windowInfo?.weather,language)]);
-    if(R.roadData!==false)lines.push([W.sourceLine('roads',windowInfo?.roads,language)]);
+    lines.push([say('weatherIs',{kind:say(kind)})+(typical?'':' · '+W.sourceLine('weather',windowInfo?.weather,language))]);
+    if(R.roadData!==false&&!typical)lines.push([W.sourceLine('roads',windowInfo?.roads,language)]);
     lines.push([say('modelNote')]);
     if(stamp){
       const made=new Date(stamp);
@@ -519,6 +520,8 @@
     if(/^\d{4}-\d{2}-\d{2}$/.test(asked.get('date')||''))$('trip-date').value=asked.get('date');
     if(T.parseClock(asked.get('end'))!==null)$('trip-end').value=clock(T.parseClock(asked.get('end')));
     if(R.crowds[asked.get('crowd')])$('trip-crowd').value=asked.get('crowd');
+    // people=N (from the planner page's attendee link): the crowd size closest to N.
+    else if(T.crowdFor(R.crowds,asked.get('people')))$('trip-crowd').value=T.crowdFor(R.crowds,asked.get('people'));
     if(asked.get('car')==='1')$('trip-drove').checked=true;
     const to=/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(asked.get('to')||'');
     if(to)dest={name:asked.get('toName')||asked.get('to'),lat:Number(to[1]),lon:Number(to[2])};

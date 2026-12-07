@@ -221,8 +221,10 @@
     reportStatus('');
     $id('future-results').hidden=true;
     const query=new URLSearchParams({city:input.cityId,date:base.date,start:String(base.start)});
-    // Road exit time with traffic (Google / AMap through the server), asked alongside the window.
-    const [result,traffic]=await Promise.all([get(CityDataSource.windowPath(input.cityId,base.date,base.start),'future/window?'+query),
+    // Planned works (operators' own feeds) and the road exit time with traffic (Google / AMap
+    // through the server) are read beside the window.
+    const [result,works,traffic]=await Promise.all([get(CityDataSource.windowPath(input.cityId,base.date,base.start),'future/window?'+query),
+      CityFutureWorks.load(input.cityId,{date:base.date,start:base.start,horizon:base.horizon,zone:site.zone}).catch(()=>null),
       CityDataSource.load({api:'future/drive?'+query,timeout:cityId==='paris'?65000:30000})]);
     if(revision!==requestId)return;
     button.disabled=false;
@@ -237,6 +239,7 @@
       data.rail={...CityFutureVenues.assumedRail(base.start,base.horizon,input.headway,last),sourceStatus:railStatus};
     }
     if(isToronto())data.rail=CityFutureVenues.torontoRail(data.rail,base.start,base.horizon);
+    else data.rail=CityFutureWorks.apply(data.rail,works);
     data.seasonal=CityFutureVenues.seasonalRain(cityId,base.date,base.start,base.horizon);
     route=CityFutureVenues.roadRoute(cityId,data.roads,input.roadMinutes,data.traffic);
     const weatherChanges=[];
@@ -286,7 +289,8 @@
     if(rail.kind==='regular')trains.unshift(t('regularNote'));
     if(rail.sourceStatus==='updating')trains.unshift(t('updating'));
     if(rail.kind==='headway')trains.unshift(t('headwayDataNote'));
-    for(const note of railNotes(rail))trains.unshift(t(note));
+    for(const note of railNotes(rail))trains.unshift(t(note).replace('{source}',rail.works?.source||''));
+    trains.unshift(...worksLines(rail.works));
     if(rail.live?.length)trains.unshift(t('liveArrivals')+' · '+rail.live.map(train=>
       departureClock(data.date,train.minute)+' '+CityPlaceNames.local(train.headsign,locale())).join(' / '));
     if(rail.kind==='live')trains.unshift(t('liveNote'));
@@ -343,10 +347,26 @@
   // Notes that explain a GO closure or a timetable gap. Shown with the sources and under the result.
   function railNotes(rail){
     const notes=[];
-    if(rail.suspended)notes.push('railSuspended');
+    if(rail.worksClosed)notes.push('worksClosed');
+    else if(rail.suspended)notes.push('railSuspended');
+    if(rail.worksLineClosed)notes.push('worksLineClosed');
+    if(rail.worksLineUnknown)notes.push('worksLineUnknown');
+    const works=rail.works;
+    if(works?.status==='ok'&&!works.closed.length&&works.items.length)notes.push('worksWarn');
+    if(works?.status==='failed')notes.push('worksFailed');
     if(rail.kind==='estimate')notes.push('railEstimated');
     if(rail.stale)notes.push('railStale');
     return notes;
+  }
+
+  // The operator's own words for each planned work on the station's lines (in English), or one line
+  // saying none were found, could not be read, or that this city has no planned works feed.
+  function worksLines(works){
+    if(!works||works.status==='none')return [];
+    if(works.status==='nofeed')return [t('worksNoFeed')];
+    if(works.status==='failed')return [];
+    if(!works.items.length)return [t('worksNone').replace('{source}',works.source)];
+    return works.items.map(item=>t(item.shut?'worksTagClosed':'worksTag')+' · '+item.source+' · '+item.text);
   }
 
   function showResults(){
@@ -389,10 +409,20 @@
         for(const count of [...counts,walking])modeRow.insertCell().textContent=n(count);
       }
     }
+    const works=data.rail.works?.status==='ok'?data.rail.works:null;
+    let quoted=false;
     const notes=railNotes(data.rail).filter(note=>note!=='railStale').map(note=>{
       const line=document.createElement('p');
       line.className='future-insight-warning';
-      line.textContent=t(note);
+      line.textContent=t(note).replace('{source}',works?.source||data.rail.works?.source||'');
+      if(note.startsWith('works')&&works?.items.length&&!quoted){
+        quoted=true;
+        const item=works.items.find(entry=>entry.shut)||works.items[0];
+        line.append(' ',item.source+': '+item.text+' ');
+        const more=document.createElement('a');
+        more.href=item.link;more.target='_blank';more.rel='noopener';more.textContent=item.source;
+        line.append(more);
+      }
       return line;
     });
     $id('future-insight').replaceChildren(...current.results.map((results,caseIndex)=>{
@@ -400,6 +430,26 @@
       line.textContent=resultInsight(results,t(caseIndex?'higher':'lower'));
       return line;
     }),...notes);
+    showAttendee();
+  }
+
+  // The attendee page for the same venue, date and dispersal time (future-attendee.js).
+  function showAttendee(){
+    const box=$id('future-attendee');
+    if(typeof CityFutureAttendee==='undefined'){box.hidden=true;return;}
+    const [lower,higher]=current.cases;
+    const url=CityFutureAttendee.link({city:cityId,date:lower.date,start:lower.start,
+      people:Math.max(lower.people,higher?.people??0),lang:locale(),here:location.href});
+    const link=$id('future-attendee-link');
+    if(link.href!==url){
+      link.href=url;
+      try{$id('future-attendee-qr').src=CityFutureAttendee.png(url);}catch(error){console.warn(error);}
+    }
+    $id('future-attendee-qr').alt=t('attendeeTitle')+' QR';
+    $id('future-attendee-venue').hidden=cityId!=='losangeles';
+    $id('future-attendee-venue').textContent=cityId==='losangeles'?t('attendeeLosAngeles'):'';
+    $id('future-attendee-status').textContent='';
+    box.hidden=false;
   }
 
   // One plain-language line per case: which plan finishes first, and which group sets the finish time.
@@ -485,6 +535,15 @@
     if(!current)return;
     CityReport.download(exporter.csv(),exporter.name()+'.csv','text/csv;charset=utf-8');
     reportStatus('reportCsvDone');
+  });
+  $id('future-attendee-copy').addEventListener('click',async()=>{
+    const status=$id('future-attendee-status');
+    try{
+      await navigator.clipboard.writeText($id('future-attendee-link').href);
+      status.textContent=t('attendeeCopied');
+    }catch{
+      status.textContent=t('attendeeCopyFailed');
+    }
   });
   form.addEventListener('submit',submit);
   $id('language').addEventListener('change',translate);

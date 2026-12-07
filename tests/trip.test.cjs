@@ -165,3 +165,19 @@ test('the map data covers the stadium and every boarding place',()=>{
   assert.ok(M.lines.some(([kind])=>kind==='rail'));
   assert.ok(M.lines.some(([,name])=>name==='Lake Shore Blvd W'));
 });
+
+test('a head count from the planner link picks the nearest crowd option',()=>{
+  const crowds={full:90000,half:45000,small:20000};
+  assert.equal(T.crowdFor(crowds,'61000'),'half');
+  assert.equal(T.crowdFor(crowds,'70000'),'full');
+  assert.equal(T.crowdFor(crowds,'2000'),'small');
+  assert.equal(T.crowdFor(crowds,'lots'),null);
+  assert.equal(T.crowdFor(crowds,null),null);
+});
+
+test('Toronto street map is reachable by name in the browser (a top-level const is not a window property)',()=>{
+  const vm=require('node:vm'), fs=require('node:fs'), path=require('node:path');
+  const sandbox={};vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist/trip-map-data.js'),'utf8'),sandbox);
+  assert.ok(sandbox.CityTripMapData?.lines?.length>0,'globalThis.CityTripMapData must be set for trip-ui.js');
+});
