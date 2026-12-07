@@ -106,6 +106,31 @@ class FutureRoadTests(unittest.TestCase):
                     self.assertAlmostEqual(expected[0], actual[0], places=4)
                     self.assertAlmostEqual(expected[1], actual[1], places=4)
 
+    def test_second_venue_routes_match_their_maps(self):
+        # dist/future-map-more.js (built by the venue maps workflow): unprojected about each map's own centre.
+        script = ("const d=require('./dist/future-map-more.js');const o={};"
+                  "for(const [k,v] of Object.entries(d))if(k.includes('-'))o[k]={w:v.width,f:v.field,l:v.location,o:[v.outgoing[0],v.outgoing.at(-1)]};"
+                  "console.log(JSON.stringify(o))")
+        maps = json.loads(subprocess.check_output(["node", "-e", script], cwd=ROOT))
+        for venue, item in maps.items():
+            width = item["w"]
+            height = width * 510 / 840
+            lat = item["l"][0] + (item["f"][1] - height / 2) / 111320
+            per_lon = 111320 * math.cos(math.radians(lat))
+            lon = item["l"][1] - (item["f"][0] - width / 2) / per_lon
+            points = [(lat - (y - height / 2) / 111320, lon + (x - width / 2) / per_lon) for x, y in item["o"]]
+            for expected, actual in zip(points, F.ROUTES[venue][:2]):
+                with self.subTest(venue):
+                    self.assertAlmostEqual(expected[0], actual[0], places=4)
+                    self.assertAlmostEqual(expected[1], actual[1], places=4)
+
+    def test_second_venues_use_their_city_traffic_service(self):
+        self.assertEqual(F.city_of("beijing-wukesong"), "beijing")
+        self.assertEqual(F.city_of("london"), "london")
+        self.assertEqual(amap_routes.PLACES["future-beijing-wukesong-pickup"][2], "beijing")
+        self.assertEqual(traffic_routes.PLACES["future-tokyo-dome-exit"][2], "tokyo")
+        self.assertNotIn("future-tokyo-dome-exit", amap_routes.PLACES)
+
 
 if __name__ == "__main__":
     unittest.main()

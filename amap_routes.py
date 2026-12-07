@@ -47,7 +47,7 @@ PLACES = {
     "shstadium-meet": (31.1828, 121.4402, "shanghai"), "shstadium-lot": (31.1803, 121.4370, "shanghai"),
     # The second venues (dist/trip-venues-more.js): Wukesong Arena and Mercedes-Benz Arena.
     "wukesong-meet": (39.9105, 116.2780, "beijing"), "wukesong-lot": (39.9118, 116.2725, "beijing"),
-    "mbarena-meet": (31.1898, 121.4880, "shanghai"), "mbarena-lot": (31.1925, 121.4915, "shanghai"),
+    "mbarena-meet": (31.1892, 121.4880, "shanghai"), "mbarena-lot": (31.1925, 121.4910, "shanghai"),
 }
 CACHE_SECONDS = 15 * 60
 PER_CLIENT = 120

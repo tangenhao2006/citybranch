@@ -9,12 +9,16 @@
   const panel=$id('future-panel');
   const selectEvent=$id('future-event');
   const citySelect=$id('future-city');
-  let cityId='toronto',site=CityFutureVenues.layout(cityId);
-  const isToronto=()=>cityId==='toronto';
-  const hasRideData=()=>isToronto()||cityId==='newyork';
+  // venueId: the chosen venue (a city's first venue has the city's id, a second one
+  // "<city>-<name>"); cityId: its city, for the data window, weather, works and names.
+  let venueId='toronto',cityId='toronto',site=CityFutureVenues.layout(venueId);
+  // BMO Field keeps its own Toronto model (GO timetable, TTC, street graph, ride records).
+  const isToronto=()=>venueId==='toronto';
+  const isSecond=()=>CityFutureVenues.isSecond(venueId);
+  const hasRideData=()=>isToronto()||venueId==='newyork';
   const empty={status:'unavailable'};
   const locale=()=>$id('language').value;
-  const t=key=>((cityId==='newyork'&&key==='rideAutomatic'&&words.nyRideAutomatic)||(!isToronto()&&localWords[key])||words[key])?.[Math.max(0,['en','zh','fr','es','ru','ar'].indexOf(locale()))]??key;
+  const t=key=>((venueId==='newyork'&&key==='rideAutomatic'&&words.nyRideAutomatic)||(!isToronto()&&localWords[key])||words[key])?.[Math.max(0,['en','zh','fr','es','ru','ar'].indexOf(locale()))]??key;
   const value=name=>$id('future-'+name).value;
   const n=value=>new Intl.NumberFormat(locale(),{maximumFractionDigits:1}).format(value);
   const localDate=date=>new Intl.DateTimeFormat('sv-SE',{timeZone:site.zone}).format(date);
@@ -33,10 +37,10 @@
     return element;
   }));
   let current=null, autoRun=false, events=[],eventsLoaded=false,statusKey='',parseKey='',dirty=false,requestId=0;
-  let route=CityFutureVenues.roadRoute(cityId,{},10);
+  let route=CityFutureVenues.roadRoute(venueId,{},10);
   // Other stations near the venue (future-stations.js, from the attendee page's venue data).
-  const stationLines=()=>isToronto()||typeof CityFutureStations==='undefined'?[]:CityFutureStations.lines(cityId);
-  const stationName=line=>CityFutureStations.label(cityId,line,locale());
+  const stationLines=()=>isToronto()||typeof CityFutureStations==='undefined'?[]:CityFutureStations.lines(venueId);
+  const stationName=line=>CityFutureStations.label(venueId,line,locale());
   let data={rail:empty,roads:empty,weather:empty};
 
   function setStatus(key){
@@ -60,8 +64,14 @@
     for(const node of document.querySelectorAll('[data-future]'))node.textContent=t(node.dataset.future);
     for(const node of document.querySelectorAll('[data-future-shared]'))node.textContent=CityI18n.message(locale(),node.dataset.futureShared);
     reportStatus('');
-    citySelect.replaceChildren(...Object.keys(CityFutureVenues.local).map(id=>new Option(CityVenues.name(id,locale()),id)));
-    citySelect.value=cityId;
+    // Venues grouped by city, the city's first venue first.
+    citySelect.replaceChildren(...CityFutureVenues.groups().map(([city,ids])=>{
+      const group=document.createElement('optgroup');
+      group.label=CityVenues.name(city,locale());
+      group.append(...ids.map(id=>new Option(CityFutureVenues.venueLabel(id,locale()),id)));
+      return group;
+    }));
+    citySelect.value=venueId;
     for(const letter of letters){
       translatedOptions($id('future-weather-'+letter),['dry','light','rain','snow','forecast','history'],isToronto()?'snow':'history');
       if(letter!=='a'){
@@ -71,10 +81,10 @@
     }
     const venueName=CityFutureVenues.displayName(site.venue,locale());
     $id('future-venue-heading').textContent=venueName+' · '+CityVenues.name(cityId,locale());
-    $id('future-rail-title').textContent=CityPlaceNames.rail(site.venue,locale());
+    $id('future-rail-title').textContent=CityFutureVenues.railName(site.venue,locale());
     $id('future-rail-link').href=site.rail;
     $id('future-rail-link').textContent=isToronto()?'Metrolinx GTFS · Access and Use Agreement':t('operatorSource');
-    $id('future-road-panel').hidden=!isToronto()&&cityId!=='london';
+    $id('future-road-panel').hidden=!isToronto()&&venueId!=='london';
     // Riders at the other stations queue for their trains, so the flat other-transit wait does not apply.
     $id('future-ttc-wait').closest('label').hidden=stationLines().length>0;
     $id('future-road-title').textContent=isToronto()?'Toronto RoDARS':'TfL';
@@ -199,7 +209,7 @@
     const lines=stationLines();
     if(lines.length)base.lines=lines;
     return {
-      cityId,headway:Number(value('headway')),lastRail:value('last-rail'),roadMinutes:Number(value('road-minutes')),
+      cityId,venueId,headway:Number(value('headway')),lastRail:value('last-rail'),roadMinutes:Number(value('road-minutes')),
       cases:[0,1].map(i=>({...base,people:people[i],release:release[i],goSeats:goSeats[1-i],
         shuttleSeats:shuttleSeats[1-i],gates:splits[i]})),
       plans:[1,0].map(i=>letters.map((letter,index)=>{
@@ -232,15 +242,18 @@
     // Planned works (operators' own feeds) and the road exit time with traffic (Google / AMap
     // through the server) are read beside the window.
     const [result,works,traffic]=await Promise.all([get(CityDataSource.windowPath(input.cityId,base.date,base.start),'future/window?'+query),
-      CityFutureWorks.load(input.cityId,{date:base.date,start:base.start,horizon:base.horizon,zone:site.zone}).catch(()=>null),
-      CityDataSource.load({api:'future/drive?'+query,timeout:cityId==='paris'?65000:30000})]);
+      // Planned works are read for the first venue's station only; a second venue has none.
+      isSecond()?null:CityFutureWorks.load(input.cityId,{date:base.date,start:base.start,horizon:base.horizon,zone:site.zone}).catch(()=>null),
+      CityDataSource.load({api:'future/drive?'+new URLSearchParams({city:input.venueId,date:base.date,start:String(base.start)}),timeout:cityId==='paris'?65000:30000})]);
     if(revision!==requestId)return;
     button.disabled=false;
     if(result?.clockChange){current=null;setStatus('clockChange');return;}
     data=result||{rail:empty,roads:empty,weather:empty};
     data.traffic=traffic?.status?traffic:{status:'off',reason:'server'};
     const railStatus=data.rail.status;
-    if(!isToronto()&&input.headway>0&&!['ok','regular','headway','partial'].includes(railStatus)){
+    // A second venue's station has no timetable of its own: the data window's trains are the
+    // first venue's, so its trains always follow the frequency and last train in the form.
+    if(!isToronto()&&input.headway>0&&(isSecond()||!['ok','regular','headway','partial'].includes(railStatus))){
       const [hour,minute]=input.lastRail.split(':').map(Number);
       let last=hour*60+minute;
       if(last<360&&base.start>=1080)last+=1440;
@@ -249,7 +262,7 @@
     if(isToronto())data.rail=CityFutureVenues.torontoRail(data.rail,base.start,base.horizon);
     else data.rail=CityFutureWorks.apply(data.rail,works);
     data.seasonal=CityFutureVenues.seasonalRain(cityId,base.date,base.start,base.horizon);
-    route=CityFutureVenues.roadRoute(cityId,data.roads,input.roadMinutes,data.traffic);
+    route=CityFutureVenues.roadRoute(venueId,data.roads,input.roadMinutes,data.traffic);
     const weatherChanges=[];
     for(const plans of input.plans){
       for(const [i,plan] of plans.entries()){
@@ -279,10 +292,11 @@
   function showSources(){
     const {rail,roads,weather}=data;
     const usingMet=weather.provider==='met-no';
-    $id('future-weather-title').textContent=isToronto()?'ECCC':usingMet?'MET Norway':'Open-Meteo';
-    $id('future-weather-link').href=isToronto()?'https://api.weather.gc.ca/collections/citypageweather-realtime':
+    const eccc=cityId==='toronto'; // Toronto's data window reads Environment Canada for every venue
+    $id('future-weather-title').textContent=eccc?'ECCC':usingMet?'MET Norway':'Open-Meteo';
+    $id('future-weather-link').href=eccc?'https://api.weather.gc.ca/collections/citypageweather-realtime':
       usingMet?'https://docs.api.met.no/doc/TermsOfService.html':'https://open-meteo.com/en/docs';
-    $id('future-weather-link').textContent=isToronto()?'Environment and Climate Change Canada':
+    $id('future-weather-link').textContent=eccc?'Environment and Climate Change Canada':
       usingMet?'MET Norway · CC BY 4.0':'Open-Meteo';
     const span=(id,source,suffix='')=>{
       $id(id).textContent=t(source.status==='headway'?'headwaySource':source.status)+(suffix?' · '+suffix:'')+(source.fetched?' · '+stamp(source.fetched):'');
@@ -292,7 +306,7 @@
     span('future-weather-state',weather,weather.issued?stamp(weather.issued):'');
     $id('future-snapshot').textContent=isToronto()?'Toronto Centreline · '+CityTorontoStreets.collected:
       'OpenStreetMap · '+site.streets.collected;
-    $id('future-local-coverage').textContent=t(cityId==='london'?'londonSourceNote':cityId==='newyork'?'nyCoverage':'localSourceNote');
+    $id('future-local-coverage').textContent=t(venueId==='london'?'londonSourceNote':venueId==='newyork'?'nyCoverage':'localSourceNote');
     const trains=(rail.departures||[]).map(train=>departureClock(data.date,train.minute)+' · '+t(train.direction)+' · '+(train.headsign?CityPlaceNames.local(train.headsign,locale()):$id('future-rail-title').textContent));
     if(rail.kind==='regular')trains.unshift(t('regularNote'));
     if(rail.sourceStatus==='updating')trains.unshift(t('updating'));
@@ -467,7 +481,7 @@
     const box=$id('future-attendee');
     if(typeof CityFutureAttendee==='undefined'){box.hidden=true;return;}
     const [lower,higher]=current.cases;
-    const url=CityFutureAttendee.link({city:cityId,date:lower.date,start:lower.start,
+    const url=CityFutureAttendee.link({city:venueId,date:lower.date,start:lower.start,
       people:Math.max(lower.people,higher?.people??0),lang:locale(),here:location.href});
     const link=$id('future-attendee-link');
     if(link.href!==url){
@@ -475,8 +489,8 @@
       try{$id('future-attendee-qr').src=CityFutureAttendee.png(url);}catch(error){console.warn(error);}
     }
     $id('future-attendee-qr').alt=t('attendeeTitle')+' QR';
-    $id('future-attendee-venue').hidden=cityId!=='losangeles';
-    $id('future-attendee-venue').textContent=cityId==='losangeles'?t('attendeeLosAngeles'):'';
+    $id('future-attendee-venue').hidden=venueId!=='losangeles';
+    $id('future-attendee-venue').textContent=venueId==='losangeles'?t('attendeeLosAngeles'):'';
     $id('future-attendee-status').textContent='';
     box.hidden=false;
   }
@@ -510,7 +524,7 @@
     CityFutureDistrictMap.draw($id('future-map'),{
       site,route,roads:data.roads.items||[],torontoRoads:isToronto(),
       stations:stationLines().map(line=>[CityFutureStations.mapPoint(site.streets,line.at),
-        CityFutureStations.station(cityId,line,locale())]).filter(([point])=>point),
+        CityFutureStations.station(venueId,line,locale())]).filter(([point])=>point),
       labels:{venue:CityFutureVenues.displayName(site.venue,locale()),rail:$id('future-rail-title').textContent,pickup:t('pickup')}
     });
   }
@@ -544,7 +558,7 @@
   // Whatever share is left over after rail, other stations, cars and ride-hail stays with the
   // shuttles up to its current value; the rest walk.
   $id('future-typical').addEventListener('click',()=>{
-    const typical=typeof CityFutureStations==='undefined'?null:CityFutureStations.typical(cityId);
+    const typical=typeof CityFutureStations==='undefined'?null:CityFutureStations.typical(venueId);
     if(!typical)return;
     const span=([low,high])=>low===high?String(low):low+'–'+high;
     const used=typical.rail+typical.ttc+typical.car+typical.ride;
@@ -555,8 +569,9 @@
     if(typical.carOccupancy)fields['car-occupancy']=Math.round(typical.carOccupancy);
     if(typical.rideOccupancy)fields['ride-occupancy']=Math.round(typical.rideOccupancy);
     if(typical.rideWait!=null&&!hasRideData())fields['local-ride-wait']=typical.rideWait;
-    // Beijing and Shanghai have no timetable: use the attendee page's estimated frequency and last train.
-    if(['beijing','shanghai'].includes(cityId)&&typical.headway){
+    // Beijing, Shanghai and the second venues have no timetable: use the attendee page's
+    // estimated frequency and last train.
+    if((['beijing','shanghai'].includes(cityId)||isSecond())&&typical.headway){
       fields.headway=typical.headway;
       const last=typical.lastRail%1440;
       fields['last-rail']=String(Math.floor(last/60)).padStart(2,'0')+':'+String(last%60).padStart(2,'0');
@@ -620,17 +635,22 @@
       citySelect.disabled=true;
       citySelect.setAttribute('aria-busy','true');
       try{await CityLazy.load('futureMaps');}
-      catch(error){console.warn(error);citySelect.value=cityId;return;}
+      catch(error){console.warn(error);citySelect.value=venueId;return;}
       finally{citySelect.disabled=false;citySelect.removeAttribute('aria-busy');}
       if(citySelect.value!==chosen)return;
     }
-    cityId=chosen;
-    site=CityFutureVenues.layout(cityId);
+    // A venue whose district map is missing (not built yet) stays unselectable.
+    let nextSite;
+    try{nextSite=CityFutureVenues.layout(chosen);}
+    catch(error){console.warn(error);citySelect.value=venueId;return;}
+    venueId=chosen;
+    cityId=CityFutureVenues.cityOf(chosen);
+    site=nextSite;
     requestId++;
     replay.reset();
     current=null;
     data={rail:empty,roads:empty,weather:empty};
-    route=CityFutureVenues.roadRoute(cityId,{},Number(value('road-minutes')));
+    route=CityFutureVenues.roadRoute(venueId,{},Number(value('road-minutes')));
     $id('future-results').hidden=true;
     $id('future-run').disabled=false;
     $id('future-scenario').value='';
@@ -644,9 +664,12 @@
         $id('future-ttc-'+letter).value='same';
       }
     }
-    const estimatedRail=['beijing','shanghai'].includes(cityId);
-    $id('future-headway').value=estimatedRail?10:0;
-    $id('future-last-rail').value=estimatedRail?'23:00':'00:30';
+    const estimatedRail=['beijing','shanghai'].includes(cityId)||isSecond();
+    // A second venue starts from its station's usual frequency and last train (attendee page data).
+    const usual=isSecond()&&typeof CityFutureStations!=='undefined'?CityFutureStations.typical(venueId):null;
+    const lastUsual=usual?.lastRail==null?null:usual.lastRail%1440;
+    $id('future-headway').value=usual?.headway??(estimatedRail?10:0);
+    $id('future-last-rail').value=lastUsual!=null?String(Math.floor(lastUsual/60)).padStart(2,'0')+':'+String(lastUsual%60).padStart(2,'0'):estimatedRail?'23:00':'00:30';
     $id('future-road-minutes').value=10;
     $id('future-local-ride-wait').value=10;
     $id('future-local-ride-rate').value=3;

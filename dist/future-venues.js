@@ -17,7 +17,43 @@ const CityFutureVenues=(()=>{
     losangeles:{zone:'America/Los_Angeles',rail:'https://github.com/LACMTA/gtfs'}
   };
 
+  // Each city's second venue (the attendee page's trip-venues-more.js, which loads with the
+  // district maps). Their names are here too, for the venue list shown before that loads.
+  const SECOND={
+    'toronto-scotiabank':{city:'toronto',name:['Scotiabank Arena','丰业银行体育馆','Scotiabank Arena','Scotiabank Arena','«Скотиабанк-арена»','سكوتيابنك أرينا']},
+    'london-o2':{city:'london',name:['The O2','O2 体育馆','The O2','The O2','«O2-арена»','ذا أو تو']},
+    'newyork-yankee':{city:'newyork',name:['Yankee Stadium','洋基体育场','Yankee Stadium','Yankee Stadium','«Янки-стэдиум»','ملعب يانكي']},
+    'paris-princes':{city:'paris',name:['Parc des Princes','王子公园球场','Parc des Princes','Parque de los Príncipes','«Парк де Пренс»','حديقة الأمراء']},
+    'losangeles-arena':{city:'losangeles',name:['Crypto.com Arena','Crypto.com 体育馆','Crypto.com Arena','Crypto.com Arena','«Крипто.ком-арена»','كريبتو.كوم أرينا']},
+    'hongkong-coliseum':{city:'hongkong',name:['Hong Kong Coliseum','红磡体育馆','Hong Kong Coliseum','Coliseo de Hong Kong','«Гонконг Колизей»','كولوسيوم هونغ كونغ']},
+    'tokyo-dome':{city:'tokyo',name:['Tokyo Dome','东京巨蛋','Tokyo Dome','Tokyo Dome','«Токио Доум»','قبة طوكيو']},
+    'beijing-wukesong':{city:'beijing',name:['Wukesong Arena','五棵松体育馆','Wukesong Arena','Pabellón Wukesong','Арена Укэсун','صالة ووكيسونغ']},
+    'shanghai-mbarena':{city:'shanghai',name:['Mercedes-Benz Arena','梅赛德斯-奔驰文化中心','Mercedes-Benz Arena','Mercedes-Benz Arena','«Мерседес-Бенц-арена»','مرسيدس-بنز أرينا']},
+  };
+  const LANGUAGES=['en','zh','fr','es','ru','ar'];
+  const pick=(row,language)=>row?.[Math.max(0,LANGUAGES.indexOf(language))]??row?.[0];
+  const tripVenues=()=>typeof module!=='undefined'?require('./trip-venues.js'):typeof CityTripVenues==='undefined'?null:CityTripVenues;
+  // The city a venue id belongs to (the first venue's id is its city's).
+  const cityOf=id=>SECOND[id]?.city??id;
+  const isSecond=id=>Boolean(SECOND[id]);
+  // The venues of each city, the first one first: [[city, [venue ids]], ...].
+  const groups=()=>Object.keys(local).map(city=>[city,[city,...Object.keys(SECOND).filter(id=>SECOND[id].city===city)]]);
+  const venueLabel=(id,language)=>SECOND[id]?pick(SECOND[id].name,language):displayName(venues.all[id],language);
+
+  function secondLayout(id){
+    const route=tripVenues().routes[id];
+    const mode=route.modes[route.train];
+    const streets=mapOf(id);
+    const scale=840/streets.width;
+    const project=([x,y])=>[x*scale,y*scale];
+    const venue={id,second:true,city:route.city,words:route.words,station:route.places[mode.board].word,
+      siteName:route.venueName,source:route.links.venue};
+    return {zone:route.zone,rail:route.links[mode.link]||route.links.venue,venue,streets,project,railPoint:streets.rail,
+      pickup:streets.outgoing[0],field:streets.field,location:streets.location};
+  }
+
   function layout(id){
+    if(SECOND[id])return secondLayout(id);
     const venue=venues.all[id];
     if(id==='toronto')return {...local[id],venue,project:CityFutureReplay.project,
       railPoint:CityFutureStreets.go,pickup:CityFutureStreets.pickup,field:CityFutureStreets.field,
@@ -30,8 +66,14 @@ const CityFutureVenues=(()=>{
   }
 
   function displayName(venue,language){
+    if(venue.second)return pick(venue.words.placeField,language);
     if(venue.id==='toronto')return places.local('BMO Field',language);
     return places.site(venue,language);
+  }
+  // The venue's main station, as the planner names it.
+  function railName(venue,language){
+    if(venue.second)return pick(venue.words[venue.station],language);
+    return places.rail(venue,language);
   }
 
   function googleMapsURL(site){
@@ -101,6 +143,6 @@ const CityFutureVenues=(()=>{
       sourceStatus:rail?.status??'unavailable'};
   }
 
-  return {local,layout,roadRoute,displayName,googleMapsURL,seasonalRain,scenarioWeather,assumedRail,torontoRail};
+  return {local,SECOND,cityOf,isSecond,groups,venueLabel,layout,roadRoute,displayName,railName,googleMapsURL,seasonalRain,scenarioWeather,assumedRail,torontoRail};
 })();
 if(typeof module!=='undefined')module.exports=CityFutureVenues;

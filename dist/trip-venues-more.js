@@ -85,7 +85,7 @@ const CityTripMoreVenues=(()=>{
     search:{box:'-79.95,43.40,-78.90,44.10',lat:43.65,lon:-79.38},
     traffic:{meet:'scotiabank-meet',lot:'scotiabank-lot'},
     map:null,mapFile:'trip-map-toronto-scotiabank.js?v=map-1',
-    mapLabels:[], // filled from the built map (the streets it names)
+    mapLabels:['Bremner Boulevard','York Street','Bay Street','Lake Shore Boulevard West','Front Street West','Gardiner Expressway'],
     events:null,
     roadData:false,
     words:{
@@ -164,7 +164,7 @@ const CityTripMoreVenues=(()=>{
     search:{box:'-0.56,51.25,0.32,51.72',lat:51.51,lon:-0.12},
     traffic:{meet:'o2-meet',lot:'o2-lot'},
     map:null,mapFile:'trip-map-london-o2.js?v=map-1',
-    mapLabels:[], // filled from the built map (the streets it names)
+    mapLabels:['Millennium Way','Tunnel Avenue','Blackwall Tunnel Southern Approach','Ordnance Crescent'],
     events:null,
     roadData:false,
     words:{
@@ -248,7 +248,7 @@ const CityTripMoreVenues=(()=>{
     search:{box:'-74.30,40.45,-73.65,41.00',lat:40.75,lon:-73.98},
     traffic:{meet:'yankee-meet',lot:'yankee-lot'},
     map:null,mapFile:'trip-map-newyork-yankee.js?v=map-1',
-    mapLabels:[], // filled from the built map (the streets it names)
+    mapLabels:['East 161st Street','River Avenue','Jerome Avenue','Grand Concourse','Major Deegan Expressway','Macombs Dam Bridge'],
     events:null,
     roadData:false,
     words:{
@@ -331,7 +331,7 @@ const CityTripMoreVenues=(()=>{
     search:{box:'1.45,48.12,3.56,49.24',lat:48.86,lon:2.35},
     traffic:{meet:'princes-meet',lot:'princes-lot'},
     map:null,mapFile:'trip-map-paris-princes.js?v=map-1',
-    mapLabels:[], // filled from the built map (the streets it names)
+    mapLabels:['Avenue de la Porte de Saint-Cloud','Boulevard Murat','Avenue de la Porte d\'Auteuil','Boulevard Périphérique Intérieur','Rue Molitor','Boulevard Jean Jaurès'],
     events:null,
     roadData:false,
     words:{
@@ -410,7 +410,7 @@ const CityTripMoreVenues=(()=>{
     search:{box:'-118.95,33.70,-117.65,34.35',lat:34.05,lon:-118.25},
     traffic:{meet:'cryptoarena-meet',lot:'cryptoarena-lot'},
     map:null,mapFile:'trip-map-losangeles-arena.js?v=map-1',
-    mapLabels:[], // filled from the built map (the streets it names)
+    mapLabels:['West 11th Street','West Olympic Boulevard','Harbor Freeway','West 12th Street','South Grand Avenue','Santa Monica Freeway'],
     events:null,
     roadData:false,
     words:{
@@ -491,7 +491,7 @@ const CityTripMoreVenues=(()=>{
     search:{box:'113.82,22.15,114.45,22.57',lat:22.30,lon:114.17},
     traffic:{meet:'hkcoliseum-meet',lot:'hkcoliseum-lot'},
     map:null,mapFile:'trip-map-hongkong-coliseum.js?v=map-1',
-    mapLabels:[], // filled from the built map (the streets it names)
+    mapLabels:['暢運道 Cheong Wan Road','漆咸道北 Chatham Road North','康莊道 Hong Chong Road','紅磡繞道 Hung Hom Bypass','海底隧道 Cross-Harbour Tunnel','梳士巴利道 Salisbury Road'],
     events:null,
     roadData:false,
     words:{
@@ -584,7 +584,7 @@ const CityTripMoreVenues=(()=>{
     search:{box:'138.90,35.40,140.10,35.95',lat:35.68,lon:139.76},
     traffic:{meet:'tokyodome-meet',lot:'tokyodome-lot'},
     map:null,mapFile:'trip-map-tokyo-dome.js?v=map-1',
-    mapLabels:[], // filled from the built map (the streets it names)
+    mapLabels:['白山通り','外堀通り','春日通り','首都高速5号池袋線','水道橋西通り','目白通り'],
     events:null,
     roadData:false,
     words:{
@@ -646,8 +646,8 @@ const CityTripMoreVenues=(()=>{
     noBusWithin:500,
     places:{
       field:{word:'placeField',at:[116.2747,39.9100]},
-      wukesong:{word:'placeWukesong',at:[116.2738,39.9073],walk:[[116.2747,39.9100],[116.2745,39.9085],[116.2738,39.9073]]},
-      wanshoulu:{word:'placeWanshoulu',at:[116.2950,39.9072],walk:[[116.2747,39.9100],[116.2760,39.9078],[116.2850,39.9075],[116.2950,39.9072]]},
+      wukesong:{word:'placeWukesong',at:[116.2738,39.9062],walk:[[116.2747,39.9100],[116.2745,39.9075],[116.2738,39.9062]]},
+      wanshoulu:{word:'placeWanshoulu',at:[116.2890,39.9062],walk:[[116.2747,39.9100],[116.2760,39.9066],[116.2850,39.9065],[116.2890,39.9062]]},
       meet:{word:'placeMeet',at:[116.2780,39.9105],walk:[[116.2747,39.9100],[116.2780,39.9105]]},
       lot:{word:'placeLot',at:[116.2725,39.9118],walk:[[116.2747,39.9100],[116.2725,39.9118]]},
       union:{word:'placeUnion',at:[116.4105,39.9140]}, // Wangfujing, the preset destination
@@ -656,9 +656,9 @@ const CityTripMoreVenues=(()=>{
     defaultModes:['line1','wanshoulu','rideshare'],
     modes:{
       // Line 1 east from Wukesong to Wangfujing: 12 stops, about 30 min.
-      line1:{kind:'train',name:'modeLine1',board:'wukesong',legMode:'SUBWAY|METRO',legRoute:'^1',link:'bjsubway',walk:6,ride:[28,33],roads:[]},
-      // Line 1 from Wanshoulu, two stops east, to skip the Wukesong queue. Estimates.
-      wanshoulu:{kind:'rail',name:'modeWanshoulu',board:'wanshoulu',legMode:'SUBWAY|METRO',legRoute:'^1',link:'bjsubway',walk:22,ride:[24,29],
+      line1:{kind:'train',name:'modeLine1',board:'wukesong',legMode:'SUBWAY|METRO',legRoute:'^1',link:'bjsubway',walk:7,ride:[28,33],roads:[]},
+      // Line 1 from Wanshoulu, two stops east (1.6 km on foot), to skip the Wukesong queue. Estimates.
+      wanshoulu:{kind:'rail',name:'modeWanshoulu',board:'wanshoulu',legMode:'SUBWAY|METRO',legRoute:'^1',link:'bjsubway',walk:20,ride:[24,29],
         every:3,seats:500,share:1,last:23*60+5,roads:[]},
       rideshare:{kind:'rideshare',name:'modeRideshare',board:'meet',walk:6,ride:[30,50],roads:[]},
       drive:{kind:'drive',name:'modeDrive',board:'lot',walk:6,ride:[30,50],roads:[]},
@@ -674,7 +674,7 @@ const CityTripMoreVenues=(()=>{
     traffic:{meet:'wukesong-meet',lot:'wukesong-lot'},
     ...amap,
     map:null,mapFile:'trip-map-beijing-wukesong.js?v=map-1',
-    mapLabels:[], // filled from the built map (the streets it names)
+    mapLabels:['复兴路','西四环中路','西翠路','万寿路','玉渊潭南路','翠微路'],
     events:null,
     roadData:false,
     words:{
@@ -724,21 +724,21 @@ const CityTripMoreVenues=(()=>{
     railEstimate:{every:4,until:22*60+50},
     noBusWithin:500,
     places:{
-      field:{word:'placeField',at:[121.4894,31.1913]},
-      artMuseum:{word:'placeArtMuseum',at:[121.4925,31.1872],walk:[[121.4894,31.1913],[121.4910,31.1893],[121.4925,31.1872]]},
-      expoAve:{word:'placeExpoAve',at:[121.4840,31.1890],walk:[[121.4894,31.1913],[121.4865,31.1900],[121.4840,31.1890]]},
-      meet:{word:'placeMeet',at:[121.4880,31.1898],walk:[[121.4894,31.1913],[121.4880,31.1898]]},
-      lot:{word:'placeLot',at:[121.4915,31.1925],walk:[[121.4894,31.1913],[121.4915,31.1925]]},
+      field:{word:'placeField',at:[121.4888,31.1910]},
+      artMuseum:{word:'placeArtMuseum',at:[121.4894,31.1850],walk:[[121.4888,31.1910],[121.4886,31.1889],[121.4890,31.1868],[121.4894,31.1850]]},
+      expoAve:{word:'placeExpoAve',at:[121.4786,31.1880],walk:[[121.4888,31.1910],[121.4869,31.1885],[121.4832,31.1877],[121.4786,31.1880]]},
+      meet:{word:'placeMeet',at:[121.4880,31.1892],walk:[[121.4888,31.1910],[121.4880,31.1892]]},
+      lot:{word:'placeLot',at:[121.4910,31.1925],walk:[[121.4888,31.1910],[121.4910,31.1925]]},
       union:{word:'placeUnion',at:[121.4737,31.2317]}, // People's Square, the preset destination
     },
     railNames:[],
     defaultModes:['line8','line13','rideshare'],
     modes:{
       // Line 8 north from China Art Museum to People's Square: 6 stops, about 18 min.
-      line8:{kind:'train',name:'modeLine8',board:'artMuseum',legMode:'SUBWAY|METRO',legRoute:'^8',link:'shmetro',walk:8,ride:[17,22],roads:[]},
+      line8:{kind:'train',name:'modeLine8',board:'artMuseum',legMode:'SUBWAY|METRO',legRoute:'^8',link:'shmetro',walk:10,ride:[17,22],roads:[]},
       // Line 13 from Expo Avenue, then a change for the centre: about 28 min. Every 6 min, about
       // 1,000 a train (estimates).
-      line13:{kind:'rail',name:'modeLine13',board:'expoAve',legMode:'SUBWAY|METRO',legRoute:'^13',link:'shmetro',walk:10,ride:[25,32],
+      line13:{kind:'rail',name:'modeLine13',board:'expoAve',legMode:'SUBWAY|METRO',legRoute:'^13',link:'shmetro',walk:14,ride:[25,32],
         every:6,seats:1000,share:1,last:22*60+40,roads:[]},
       rideshare:{kind:'rideshare',name:'modeRideshare',board:'meet',walk:6,ride:[20,35],roads:[]},
       drive:{kind:'drive',name:'modeDrive',board:'lot',walk:6,ride:[20,35],roads:[]},
@@ -754,7 +754,7 @@ const CityTripMoreVenues=(()=>{
     traffic:{meet:'mbarena-meet',lot:'mbarena-lot'},
     ...amap,
     map:null,mapFile:'trip-map-shanghai-mbarena.js?v=map-1',
-    mapLabels:[], // filled from the built map (the streets it names)
+    mapLabels:['世博大道','上南路','国展路','雪野路','长清北路','高科西路'],
     events:null,
     roadData:false,
     words:{

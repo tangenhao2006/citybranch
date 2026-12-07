@@ -41,16 +41,36 @@ ROUTES = {
     "hongkong": ((22.3227, 114.19577), (22.32426, 114.18975), "Asia/Hong_Kong"),
     "losangeles": ((34.0137, -118.28352), (34.01205, -118.2759), "America/Los_Angeles"),
 }
+# Each city's second venue (dist/trip-venues-more.js, "<city>-<name>"), unprojected from
+# dist/future-map-more.js the same way: pickup, exit, zone and the city its traffic is bounded to.
+SECOND = {
+    "toronto-scotiabank": ((43.64393, -79.37829), (43.64021, -79.38531), "America/Toronto", "toronto"),
+    "london-o2": ((51.50284, 0.00599), (51.49751, 0.00961), "Europe/London", "london"),
+    "newyork-yankee": ((40.82947, -73.92497), (40.82407, -73.92815), "America/New_York", "newyork"),
+    "paris-princes": ((48.84139, 2.25164), (48.83588, 2.25436), "Europe/Paris", "paris"),
+    "losangeles-arena": ((34.04226, -118.26766), (34.03869, -118.26107), "America/Los_Angeles", "losangeles"),
+    "hongkong-coliseum": ((22.30187, 114.1818), (22.30338, 114.17473), "Asia/Hong_Kong", "hongkong"),
+    "tokyo-dome": ((35.70459, 139.75142), (35.70257, 139.7447), "Asia/Tokyo", "tokyo"),
+    "beijing-wukesong": ((39.91039, 116.27339), (39.90661, 116.27729), "Asia/Shanghai", "beijing"),
+    "shanghai-mbarena": ((31.19039, 121.49024), (31.18766, 121.48325), "Asia/Shanghai", "shanghai"),
+}
+ROUTES.update({venue: route[:3] for venue, route in SECOND.items()})
 AMAP = {"beijing", "shanghai"}
+
+
+def city_of(venue):
+    """The city a planner venue id belongs to (a first venue's id is its city's)."""
+    return SECOND[venue][3] if venue in SECOND else venue
 CACHE_SECONDS = 6 * 3600
 GOOGLE_AHEAD = timedelta(days=29)
 
 # The pickup and exit become places the traffic modules accept as a start (the routes stay
 # bounded to their city like the attendee page's).
-for _city, (_pickup, _exit, _) in ROUTES.items():
+for _venue, (_pickup, _exit, _) in ROUTES.items():
+    _city = city_of(_venue)
     _module = amap_routes if _city in AMAP else traffic_routes
-    _module.PLACES[f"future-{_city}-pickup"] = (*_pickup, _city)
-    _module.PLACES[f"future-{_city}-exit"] = (*_exit, _city)
+    _module.PLACES[f"future-{_venue}-pickup"] = (*_pickup, _city)
+    _module.PLACES[f"future-{_venue}-exit"] = (*_exit, _city)
 
 _lock = threading.Lock()
 _cache = {}
@@ -60,7 +80,7 @@ def asked_time(city, day, start, now):
     """The departure to ask about, and whether it is a stand-in (same weekday and time, next week)."""
     zone = ZoneInfo(ROUTES[city][2])
     depart = (datetime.combine(day, datetime.min.time(), zone) + timedelta(minutes=start)).astimezone(timezone.utc)
-    if city in AMAP or depart <= now + GOOGLE_AHEAD:
+    if city_of(city) in AMAP or depart <= now + GOOGLE_AHEAD:
         return depart, False
     local = depart.astimezone(zone)
     weeks = (local.date() - now.astimezone(zone).date()).days // 7
@@ -89,12 +109,13 @@ def exit_times(city, day, start, client="", opener=None, now=None):
         hit = _cache.get(key)
         if hit and now.timestamp() - hit[0] < CACHE_SECONDS:
             return {**hit[1], "cached": True}
-    module = amap_routes if city in AMAP else traffic_routes
+    amap = city_of(city) in AMAP
+    module = amap_routes if amap else traffic_routes
     extra = {"opener": opener} if opener else {}
     pickup, exit_point, _ = ROUTES[city]
     out = module.drive_time(f"future-{city}-pickup", *exit_point, _iso(depart), client=client, now=now, **extra)
     if out.get("status") != "ok":
-        return {"status": "off", "reason": out.get("reason", "off"), "source": out.get("source", "amap" if city in AMAP else "google")}
+        return {"status": "off", "reason": out.get("reason", "off"), "source": out.get("source", "amap" if amap else "google")}
     back_at = max(depart, now) + timedelta(minutes=out["minutes"])
     back = module.drive_time(f"future-{city}-exit", *pickup, _iso(back_at), client=client, now=now, **extra)
     if back.get("status") != "ok":

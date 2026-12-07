@@ -167,6 +167,24 @@ New York ride-hail estimates use [NYC TLC high-volume trip data](https://data.ci
 
 After a comparison runs, the **Attendee travel page** box gives a link and QR code to the [attendee travel helper](https://tangenhao2006.github.io/citybranch/dist/trip.html) for the same venue, date, dispersal time, crowd size and language (`trip.html?venue=&date=&end=&people=&lang=`). The printed report includes the same QR code for signs or tickets. The offline file links to the GitHub Pages copy. In Los Angeles the attendee page starts from the Memorial Coliseum, next to BMO Stadium in Exposition Park, on the same Expo Park / USC station. The QR code is drawn with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT, `dist/qrcode.js`).
 
+### Second venues
+
+Each city has a second venue, in both Future events (the city list groups each city's two venues) and the attendee page (`?venue=<city>-<name>`; data in `dist/trip-venues-more.js`):
+
+| City | Second venue | Main station (planner) | Other stations | Attendee page destination |
+| --- | --- | --- | --- | --- |
+| Toronto | Scotiabank Arena (`toronto-scotiabank`) | Union, Line 1 | King, Line 1 | Bloor–Yonge |
+| London | The O2 (`london-o2`) | North Greenwich, Jubilee | Uber Boat from North Greenwich Pier | London Bridge |
+| New York | Yankee Stadium (`newyork-yankee`) | 161 St, 4 | 161 St, B/D; Metro-North at Yankees–E 153 St | Grand Central |
+| Paris | Parc des Princes (`paris-princes`) | Porte de Saint-Cloud, Métro 9 | Michel-Ange–Molitor (9, 10); Boulogne–Jean Jaurès (10) | Châtelet |
+| Los Angeles | Crypto.com Arena (`losangeles-arena`) | Pico, A Line | 7th St/Metro Center, B/D | Union Station |
+| Hong Kong | Hong Kong Coliseum (`hongkong-coliseum`) | Hung Hom, East Rail | Tsim Sha Tsui, Tsuen Wan Line | Central |
+| Tokyo | Tokyo Dome (`tokyo-dome`) | JR Suidobashi | Korakuen (Marunouchi); Suidobashi (Toei Mita) | Tokyo Station |
+| Beijing | Wukesong Arena (`beijing-wukesong`) | Wukesong, Line 1 | Wanshoulu, Line 1 | Wangfujing |
+| Shanghai | Mercedes-Benz Arena (`shanghai-mbarena`) | China Art Museum, Line 8 | Expo Avenue, Line 13 | People's Square |
+
+They share their city's data window for the weather and same-season rainfall, but not its timetable (that is the first venue's station): their trains run on the frequency and last train in the form (the attendee page's typical values, marked as estimates), and planned works are checked only for the first venue's station. Live alerts on the attendee page use the same readers as the first venues (TfL, MTA, LA Metro, IDFM, ODPT, Hong Kong Transport Department; none for Toronto, Beijing and Shanghai). Traffic places for Google and AMap are in `traffic_routes.py` and `amap_routes.py`; the planner's exit routes are in `future_roads.py` (`SECOND`). Their street maps (attendee page `dist/trip-map-<venue>.js`, planner `dist/future-map-more.js`) come from the "Venue street maps" workflow, which also downloads the planner extracts from the OpenStreetMap Map API (`scripts/fetch_future_extracts.py`, then `build_future_maps.py --more`) and logs the stations OpenStreetMap has round each venue (`scripts/check_venue_stations.py`). Crowd sizes, travel splits and frequencies are estimates; none of these venues publishes a split.
+
 ### Venue maps
 
 Toronto uses Toronto Centreline. The eight other future-event maps ship with local OpenStreetMap extracts, including roads, paths, tracks and mapped footprints around the venue. The green line shows a modeled pickup and outbound shuttle path derived from connected roads and mapped one-way directions. The path is a fixed, illustrative overlay outside Toronto. It omits turn restrictions, live closures and event traffic. The same map and route are drawn during A/B/C playback, including in the offline HTML. **View venue in Google Maps** opens the selected venue in a separate app or tab via [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started).
