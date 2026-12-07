@@ -388,7 +388,7 @@ test('venue street maps: OpenStreetMap files, when built, cover the stadium and 
       if(key==='union')continue;
       assert.ok(place.at[0]>west&&place.at[0]<east&&place.at[1]>south&&place.at[1]<north,route.venue+' '+key);
     }
-    assert.ok(map.lines.some(([kind])=>kind==='rail'));
+    assert.ok(map.lines.some(([kind])=>kind==='rail'),route.venue+' rail');
     for(const label of route.mapLabels.slice(0,3))assert.ok(map.lines.some(([,name])=>name===label),route.venue+' '+label);
   }
 });

@@ -51,7 +51,7 @@ def query(box):
     highways = "|".join(KINDS)
     return (f'[out:json][timeout:90];('
             f'way["highway"~"^({highways})$"]({b});'
-            f'way["railway"~"^(rail|subway)$"]({b});'
+            f'way["railway"~"^(rail|subway|light_rail)$"]({b});'
             f'way["natural"="water"]({b});'
             f'way["leisure"="stadium"]({b});'
             f'way["building"]["name"]({b});'

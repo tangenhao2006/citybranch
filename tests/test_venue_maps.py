@@ -59,7 +59,7 @@ class VenueMapTests(unittest.TestCase):
     def test_overpass_query_asks_for_the_box_south_west_north_east(self):
         query = M.query(BOX)
         self.assertIn("(51.5485,-0.3005,51.5665,-0.2715)", query)
-        self.assertIn('way["railway"~"^(rail|subway)$"]', query)
+        self.assertIn('way["railway"~"^(rail|subway|light_rail)$"]', query)
 
 
 if __name__ == "__main__":
