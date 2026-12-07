@@ -6,38 +6,75 @@ The Pages build currently points at Render. Once you are ready to switch it, use
 
 ## One-time setup
 
-1. Choose an existing private S3 artifact bucket in `ca-central-1` for Lambda packages. Packages use the `citybranch-api/` prefix.
-2. Set up GitHub's IAM OIDC provider with issuer `https://token.actions.githubusercontent.com` and audience `sts.amazonaws.com`. Create a deploy role whose trust policy allows `sts:AssumeRoleWithWebIdentity` from that provider. Restrict its `StringEquals` conditions to these claims, using your repository's owner and name if you deploy a fork. [GitHub OIDC setup](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
+These commands and CI default to `us-east-2`. Use a region your AWS account allows. Some AWS Free plan accounts are restricted to a single region. Deploy the bootstrap and API stacks in the same region. If you use a different region, replace `us-east-2` throughout the commands and set `AWS_REGION` to that same value in GitHub.
 
-   ```json
-   {
-     "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-     "token.actions.githubusercontent.com:sub": "repo:tangenhao2006/citybranch:ref:refs/heads/main"
-   }
-   ```
+Run the bootstrap from the repository root with AWS administrator credentials. It creates a private S3 bucket, a GitHub OIDC deploy role, a permissions boundary for the Lambda execution role, and the OIDC provider when needed. Lambda packages under `citybranch-api/` expire after 30 days.
 
-   Grant access to read and write the artifact prefix, create and execute change sets for the `citybranch-api` stack with the SAM transform, and provision the resources in [the template](../infra/template.yaml). This includes managing and passing the Lambda execution role and configuring CloudWatch Logs delivery for the HTTP API. The Lambda execution role itself can only write its log streams and read or update items in its quota table.
-3. In **Settings → Secrets and variables → Actions → Variables**, set `AWS_ARTIFACT_BUCKET`, `AWS_BUDGET_EMAIL` and optionally `AWS_ALARM_EMAIL`. Set `AWS_DEPLOY_ROLE_ARN` to enable deployment after tests and template validation on pushes to `main`. If you set the alarm email, confirm the SNS subscription from your inbox.
+```sh
+aws cloudformation deploy --region us-east-2 --stack-name citybranch-bootstrap \
+  --template-file infra/bootstrap.yaml --capabilities CAPABILITY_IAM
+```
+
+The deploy role trusts the `main` branch of `tangenhao2006/citybranch` by default. For a fork, append `--parameter-overrides GitHubOwner=YOUR_OWNER GitHubRepo=YOUR_REPO` and set `Branch=YOUR_BRANCH` in the same overrides if needed. CI deploys only from `main` unless you also update its branch filters.
+
+If your AWS account already has the GitHub OIDC provider, use the following command with its ARN. The existing provider must allow the `sts.amazonaws.com` audience. [GitHub OIDC setup](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
+
+```sh
+aws cloudformation deploy --region us-east-2 --stack-name citybranch-bootstrap \
+  --template-file infra/bootstrap.yaml --capabilities CAPABILITY_IAM \
+  --parameter-overrides CreateOidcProvider=false \
+    ExistingOidcProviderArn=arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com
+```
+
+From your repository checkout, read the bootstrap outputs and set the GitHub Actions repository variables. Replace the example addresses with your own. Set the optional alarm email if you want SNS notifications, then confirm the SNS subscription from your inbox after deploy.
+
+```sh
+AWS_ARTIFACT_BUCKET=$(aws cloudformation describe-stacks --region us-east-2 \
+  --stack-name citybranch-bootstrap \
+  --query "Stacks[0].Outputs[?OutputKey=='ArtifactBucketName'].OutputValue | [0]" --output text)
+AWS_DEPLOY_ROLE_ARN=$(aws cloudformation describe-stacks --region us-east-2 \
+  --stack-name citybranch-bootstrap \
+  --query "Stacks[0].Outputs[?OutputKey=='DeployRoleArn'].OutputValue | [0]" --output text)
+AWS_PERMISSIONS_BOUNDARY_ARN=$(aws cloudformation describe-stacks --region us-east-2 \
+  --stack-name citybranch-bootstrap \
+  --query "Stacks[0].Outputs[?OutputKey=='PermissionsBoundaryArn'].OutputValue | [0]" --output text)
+AWS_BUDGET_EMAIL=you@example.com
+AWS_ALARM_EMAIL=you@example.com
+
+gh variable set AWS_ARTIFACT_BUCKET --body "$AWS_ARTIFACT_BUCKET"
+gh variable set AWS_REGION --body us-east-2
+gh variable set AWS_BUDGET_EMAIL --body "$AWS_BUDGET_EMAIL"
+gh variable set AWS_ALARM_EMAIL --body "$AWS_ALARM_EMAIL" # Optional
+gh variable set AWS_PERMISSIONS_BOUNDARY_ARN --body "$AWS_PERMISSIONS_BOUNDARY_ARN"
+gh variable set AWS_DEPLOY_ROLE_ARN --body "$AWS_DEPLOY_ROLE_ARN"
+```
+
+The GitHub deploy role requires the bootstrap's boundary ARN. IAM denies creation of the API execution role if the boundary is missing or differs. If an existing API stack was deployed without the boundary, use administrator credentials for the first update that applies it so CloudFormation can also roll back to the previous configuration if needed. Keep IAM roles matching `citybranch-api-ApiRole-*` reserved for the bounded API execution role.
+
+The deploy role can provision the resources in [the API template](../infra/template.yaml). API Gateway generates API IDs, so management permissions cover the regional HTTP API collection, its APIs, and their tag endpoints. CloudWatch Logs delivery, resource-policy, and log-group discovery actions use a wildcard resource limited to the bootstrap stack's region.
 
 ## Deploy and smoke test
 
-CI uses the same AWS CLI v2 commands as this manual deployment. The CLI needs credentials with the deploy permissions above. Set the artifact bucket and budget recipient in your shell before running these commands.
+You can run the first API deployment locally using these AWS CLI v2 commands and credentials that have the deploy permissions. Set the artifact bucket and budget recipient in your shell before running them. Use the bootstrap's `AWS_PERMISSIONS_BOUNDARY_ARN` when deploying with the GitHub deploy role. A standalone local deployment with other credentials can leave the boundary parameter empty. With the repository variables in place, subsequent pushes to `main` deploy after tests and template validation pass.
+
+Rolling back to a build whose S3 artifact has expired may require rebuilding and packaging that commit.
 
 ```sh
 python3 scripts/build_lambda.py
-aws cloudformation package --region ca-central-1 \
+aws cloudformation package --region us-east-2 \
   --template-file infra/template.yaml --s3-bucket "$AWS_ARTIFACT_BUCKET" \
   --s3-prefix citybranch-api --output-template-file infra/.packaged.yaml
-aws cloudformation deploy --region ca-central-1 --stack-name citybranch-api \
+aws cloudformation deploy --region us-east-2 --stack-name citybranch-api \
   --template-file infra/.packaged.yaml --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
   --no-fail-on-empty-changeset --parameter-overrides "DeployedCommit=$(git rev-parse HEAD)" \
-  "BudgetEmail=$AWS_BUDGET_EMAIL" "AlarmEmail=${AWS_ALARM_EMAIL:-}"
+  "BudgetEmail=$AWS_BUDGET_EMAIL" "AlarmEmail=${AWS_ALARM_EMAIL:-}" \
+  "PermissionsBoundaryArn=${AWS_PERMISSIONS_BOUNDARY_ARN:-}"
 ```
 
 Set `MonthlyBudgetUsd` in the deployment overrides to change the default USD 10 monthly account budget. Read the API and dashboard links from the stack outputs. The status endpoint returns the first 12 characters of the deployed SHA.
 
 ```sh
-api_url=$(aws cloudformation describe-stacks --region ca-central-1 --stack-name citybranch-api \
+api_url=$(aws cloudformation describe-stacks --region us-east-2 --stack-name citybranch-api \
   --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue | [0]" --output text)
 curl -fsS -i -H 'Origin: https://tangenhao2006.github.io' "$api_url/api/status"
 ```
@@ -52,8 +89,17 @@ CloudFormation manages Lambda's `Environment.Variables` map. The next stack depl
 
 ## Teardown
 
-Clear `AWS_DEPLOY_ROLE_ARN` to disable future CI deployments, then delete the stack. This deletes the API, counters, logs, budget and monitoring resources. The existing artifact bucket and its uploaded packages stay in S3.
+Run `gh variable delete AWS_DEPLOY_ROLE_ARN` to disable future CI deployments and wait for any in-progress deployment to finish. With administrator credentials, look up the artifact bucket, then delete the API stack and wait for deletion to complete. Empty the bucket before deleting the bootstrap stack. The bootstrap stack deletes the empty bucket, deploy role, permissions boundary, and any OIDC provider it created. If other roles use that provider, migrate them before deleting the bootstrap stack.
 
 ```sh
-aws cloudformation delete-stack --region ca-central-1 --stack-name citybranch-api
+AWS_ARTIFACT_BUCKET=$(aws cloudformation describe-stacks --region us-east-2 \
+  --stack-name citybranch-bootstrap \
+  --query "Stacks[0].Outputs[?OutputKey=='ArtifactBucketName'].OutputValue | [0]" --output text)
+aws cloudformation delete-stack --region us-east-2 --stack-name citybranch-api
+aws cloudformation wait stack-delete-complete --region us-east-2 --stack-name citybranch-api
+aws s3 rm "s3://$AWS_ARTIFACT_BUCKET" --recursive --region us-east-2
+aws cloudformation delete-stack --region us-east-2 --stack-name citybranch-bootstrap
+aws cloudformation wait stack-delete-complete --region us-east-2 --stack-name citybranch-bootstrap
 ```
+
+Remove the remaining GitHub repository variables `AWS_ARTIFACT_BUCKET`, `AWS_PERMISSIONS_BOUNDARY_ARN`, `AWS_REGION`, `AWS_BUDGET_EMAIL`, and `AWS_ALARM_EMAIL` if set. Use `gh variable delete NAME` for each.
