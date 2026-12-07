@@ -9,7 +9,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 # Field and station anchors in latitude, longitude, checked against the local
-# OpenStreetMap extract. Bboxes for refreshing each extract are in the README.
+# OpenStreetMap extract. Bboxes for refreshing each extract are in docs/GUIDE.md.
 ANCHORS = {
     "beijing": ((39.99141, 116.39029), (39.98413, 116.38758)),
     "shanghai": ((31.18334, 121.43737), (31.18415, 121.43222)),
