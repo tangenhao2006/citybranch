@@ -173,7 +173,8 @@ const CityTripOnline=(()=>{
     const cache=new Map();
     const from=(place,minute,walk=false)=>{
       const key=place.lat+','+place.lon+'@'+minute+(walk?'w':'');
-      if(!cache.has(key))cache.set(key,api.transit(place,dest,date,minute,{walk,zone:route.zone,route}).catch(()=>({itineraries:[],walk:null})));
+      // Our AMap service unreachable (asleep, not deployed) counts as off, like no key.
+      if(!cache.has(key))cache.set(key,api.transit(place,dest,date,minute,{walk,zone:route.zone,route}).catch(()=>({itineraries:[],walk:null,off:route.transitApi?'failed':undefined})));
       return cache.get(key);
     };
     const first=await from(field,ready(0)[0],true);

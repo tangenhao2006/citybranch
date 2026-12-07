@@ -232,7 +232,7 @@
         ...view.backups.map(choice=>el('button',{type:'button',class:'backup',onclick:()=>choose(choice.id,true)},
           el('b',{},choice.label),
           el('span',{},say('leaveAt',{time:clock(choice.leave)})+' · '+atPlace(choice.arrive)))));
-      $('answer-google').href=O.googleMapsURL(dest,R);
+      $('answer-google').href=O.googleMapsURL({...dest,name:destName()},R);
       $('answer-google').hidden=!online();
       if(fresh&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
         answer.classList.remove('enter');void answer.offsetWidth;answer.classList.add('enter');

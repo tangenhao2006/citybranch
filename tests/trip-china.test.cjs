@@ -79,6 +79,9 @@ test('with the server off (no AMap key yet) there are no real routes: the crowd 
   const base=T.plan({date:DATE,end:END,window:noWindow,route:SH});
   const api={transit:async()=>({itineraries:[],walk:null,off:'no key'}),drive:async()=>({minutes:20,km:8,traffic:false})};
   assert.equal(await O.build({base,dest:{lat:31.2317,lon:121.4737},date:DATE,api,route:SH}),null);
+  // The server asleep or not answering is the same.
+  const down={transit:async()=>{throw new Error('503');},drive:api.drive};
+  assert.equal(await O.build({base,dest:{lat:31.2317,lon:121.4737},date:DATE,api:down,route:SH}),null);
   // A real answer is used.
   const answered=await O.build({base:T.plan({date:DATE,end:END,window:noWindow,route:BJ}),dest:{lat:39.914,lon:116.4105},date:DATE,route:BJ,
     api:{transit:async(from,to,date,minute)=>{
