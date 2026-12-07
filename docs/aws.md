@@ -2,6 +2,8 @@
 
 GitHub Pages serves the site and its static data. For live requests that target AWS, the browser calls an API Gateway HTTP API, which runs the same Python routes as the Render server. DynamoDB stores shared daily and monthly quotas. CloudWatch collects request and function logs for 14 days and shows request counts, 4xx and 5xx responses, Lambda errors and throttles, duration percentiles, cold starts and DynamoDB throttling. The stack sends HTTP 5xx rate, handled application errors and p95 latency alarms to SNS.
 
+The [December 7, 2026 AWS API benchmark](benchmarks/aws-api-2026-12-07.md) records client timings, CloudWatch metrics and Lambda cold starts.
+
 The Pages build currently points at Render. Once you are ready to switch it, use the stack's `ApiUrl` as the origin for the Pages API calls in `dist/data-source.js`, `dist/future-works.js` and the three `dist/trip-venues-*.js` files that reference Render. The gateway allows cross-origin GET requests from Pages.
 
 ## One-time setup
