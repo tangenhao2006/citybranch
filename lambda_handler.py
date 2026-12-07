@@ -29,10 +29,9 @@ def handler(event, context):
         code, value = result if result is not None else (404, {"error": "Endpoint not found."})
         body, headers = api.json_response(value)
         status = code
-        return {"statusCode": status, "headers": headers, "body": body.decode()}
     except Exception:
-        # Keep Lambda's native Errors metric without logging request or upstream data.
-        raise RuntimeError("CityBranch request failed") from None
+        body, headers = api.json_response({"error": "Internal server error."})
     finally:
         print(json.dumps({"route": route, "status": status, "duration_ms": round((time.perf_counter() - started) * 1000, 2),
                           "cold_start": cold_start}), flush=True)
+    return {"statusCode": status, "headers": headers, "body": body.decode()}

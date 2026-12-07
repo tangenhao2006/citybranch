@@ -1,9 +1,10 @@
 """Quota storage contracts shared by both providers."""
 import json
 import threading
-from types import SimpleNamespace
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -21,11 +22,14 @@ class FakeDynamo:
         self.lock = threading.Lock()
         self.rows = {}
         self.conflicts = 0
+        self.read_keys = []
 
     def get_item(self, *, TableName, Key, ConsistentRead):
         assert TableName == "quotas" and ConsistentRead
         with self.lock:
-            return {"Item": self.rows.get(Key["period"]["S"], {}).copy()}
+            key = Key["period"]["S"]
+            self.read_keys.append(key)
+            return {"Item": self.rows[key].copy()} if key in self.rows else {}
 
     def transact_write_items(self, *, TransactItems):
         with self.lock:
@@ -113,3 +117,68 @@ def test_configured_table_supplies_usage_for_both_providers(monkeypatch):
     for routes, count in ((traffic_routes, 1), (amap_routes, 2)):
         used = routes.usage(now)
         assert (used["today"], used["month"]) == (count, count)
+
+
+@pytest.mark.parametrize("monthly", [0, -1])
+@pytest.mark.parametrize("daily_used,expected", [(0, "monthly"), (1, "daily")])
+def test_disabled_month_checks_only_daily_precedence(monthly, daily_used, expected):
+    from quota_store import DynamoCounterStore
+
+    client = FakeDynamo()
+    store = DynamoCounterStore("quotas", "google", client)
+    day = date(2026, 12, 30)
+    if daily_used:
+        assert store.take(day, 1, 5) is None
+
+    assert store.take(day, 1, monthly) == expected
+    assert client.read_keys == ["google#2026-12-30"]
+    assert store.read(day) == (daily_used, daily_used)
+
+
+def test_daily_limit_wins_when_both_conditions_fail():
+    from quota_store import DynamoCounterStore
+
+    store = DynamoCounterStore("quotas", "google", FakeDynamo())
+    day = date(2026, 12, 30)
+    assert store.take(day, 1, 1) is None
+    assert store.take(day, 1, 1) == "daily"
+    assert store.read(day) == (1, 1)
+
+
+def test_five_transaction_conflicts_fail_closed(monkeypatch):
+    import quota_store
+
+    client = FakeDynamo()
+    client.conflicts = 5
+    store = quota_store.DynamoCounterStore("quotas", "google", client)
+    day = date(2026, 12, 30)
+    sleep = Mock()
+    monkeypatch.setattr(quota_store.time, "sleep", sleep)
+
+    with pytest.raises(TransactionCanceled):
+        store.take(day, 1, 1)
+
+    assert client.conflicts == 0
+    assert sleep.call_count == 4
+    assert store.read(day) == (0, 0)
+
+
+def test_nonretryable_cancellation_raises_immediately(monkeypatch):
+    import quota_store
+
+    client = FakeDynamo()
+    error = TransactionCanceled(["ValidationError", "None"])
+    transaction = Mock(side_effect=error)
+    monkeypatch.setattr(client, "transact_write_items", transaction)
+    sleep = Mock()
+    monkeypatch.setattr(quota_store.time, "sleep", sleep)
+    store = quota_store.DynamoCounterStore("quotas", "google", client)
+    day = date(2026, 12, 30)
+
+    with pytest.raises(TransactionCanceled) as caught:
+        store.take(day, 1, 1)
+
+    assert caught.value is error
+    transaction.assert_called_once()
+    sleep.assert_not_called()
+    assert store.read(day) == (0, 0)

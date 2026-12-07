@@ -51,12 +51,12 @@ class DynamoCounterStore:
     def _key(self, period):
         return {"period": {"S": f"{self.provider}#{period}"}}
 
-    def read(self, day):
-        def count(period):
-            result = self.client.get_item(TableName=self.table, Key=self._key(period), ConsistentRead=True)
-            return int(result.get("Item", {}).get("count", {"N": "0"})["N"])
+    def _count(self, period):
+        result = self.client.get_item(TableName=self.table, Key=self._key(period), ConsistentRead=True)
+        return int(result.get("Item", {}).get("count", {"N": "0"})["N"])
 
-        return count(day.isoformat()), count(day.strftime("%Y-%m"))
+    def read(self, day):
+        return self._count(day.isoformat()), self._count(day.strftime("%Y-%m"))
 
     def _update(self, period, limit, end):
         # Keep expired periods for two extra days to cover the provider's billing time zone.
@@ -77,7 +77,7 @@ class DynamoCounterStore:
             return "daily"
         if monthly <= 0:
             # Preserve daily limit precedence even when monthly quota is disabled.
-            return "daily" if self.read(day)[0] >= daily else "monthly"
+            return "daily" if self._count(day.isoformat()) >= daily else "monthly"
 
         next_month = (day.replace(day=28) + timedelta(days=4)).replace(day=1)
         updates = [

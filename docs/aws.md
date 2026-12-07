@@ -1,6 +1,6 @@
 # CityBranch API on AWS
 
-GitHub Pages serves the site and its static data. For live requests that target AWS, the browser calls an API Gateway HTTP API, which runs the same Python routes as the Render server. DynamoDB stores shared daily and monthly quotas. CloudWatch collects request and function logs for 14 days and shows request counts, 4xx and 5xx responses, Lambda errors and throttles, duration percentiles, cold starts and DynamoDB throttling. The stack sends 5xx rate and p95 latency alarms to SNS.
+GitHub Pages serves the site and its static data. For live requests that target AWS, the browser calls an API Gateway HTTP API, which runs the same Python routes as the Render server. DynamoDB stores shared daily and monthly quotas. CloudWatch collects request and function logs for 14 days and shows request counts, 4xx and 5xx responses, Lambda errors and throttles, duration percentiles, cold starts and DynamoDB throttling. The stack sends HTTP 5xx rate, handled application errors and p95 latency alarms to SNS.
 
 The Pages build currently points at Render. Once you are ready to switch it, use the stack's `ApiUrl` as the origin for the Pages API calls in `dist/data-source.js`, `dist/future-works.js` and the three `dist/trip-venues-*.js` files that reference Render. The gateway allows cross-origin GET requests from Pages.
 
@@ -29,7 +29,7 @@ aws cloudformation package --region ca-central-1 \
   --template-file infra/template.yaml --s3-bucket "$AWS_ARTIFACT_BUCKET" \
   --s3-prefix citybranch-api --output-template-file infra/.packaged.yaml
 aws cloudformation deploy --region ca-central-1 --stack-name citybranch-api \
-  --template-file infra/.packaged.yaml --capabilities CAPABILITY_IAM \
+  --template-file infra/.packaged.yaml --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
   --no-fail-on-empty-changeset --parameter-overrides "DeployedCommit=$(git rev-parse HEAD)" \
   "BudgetEmail=$AWS_BUDGET_EMAIL" "AlarmEmail=${AWS_ALARM_EMAIL:-}"
 ```
@@ -44,9 +44,11 @@ curl -fsS -i -H 'Origin: https://tangenhao2006.github.io' "$api_url/api/status"
 
 ## Fallbacks and costs
 
-Google Routes and AMap driving fall back to OSRM or planner estimates. Mainland transit uses the crowd model when AMap is off. Live alerts that require ODPT or Île-de-France Mobilités keys return `off`. Public sources such as LA Metro alerts, weather and the Toei timetable remain available, subject to upstream availability. The Paris timetable refresh uses the instance's `/tmp` directory. A cold or rarely reused instance can report `updating` while Lambda pauses the background refresh between invocations. Pages also publishes static Paris data. [Lambda execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html)
+Google Routes and AMap driving fall back to OSRM or planner estimates. Mainland transit uses the crowd model when AMap is off. Live alerts that require ODPT or Île-de-France Mobilités keys return `off`. Public sources such as LA Metro alerts, weather and the Toei timetable remain available, subject to upstream availability. Live Paris rail returns `unavailable` on Lambda. The regional timetable is too large to make a reliable dependency of the API build, and its service calendar can expire between releases. GitHub Pages publishes static Paris data and Render continues to refresh its live timetable.
 
-The API targets 5 requests per second with bursts of 10, and Lambda is capped at five concurrent requests. At low traffic, expect a few USD per month or less, depending on usage and free tier eligibility. For example, 100,000 invocations averaging half a second at 512 MB use 25,000 GB-seconds, plus request, logging and monitoring charges. DynamoDB writes occur only when CityBranch reserves a keyed upstream call. The default USD 10 budget emails when actual account spend exceeds the threshold. Throttles bound throughput and the budget provides an alert. AWS continues billing for usage. [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/), [AWS Budgets pricing](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/), [AWS Pricing Calculator](https://calculator.aws/)
+The API targets 5 requests per second with bursts of 10. Reserved Lambda concurrency is optional. The default `ReservedConcurrency=0` omits the cap. Set a positive integer in the deployment overrides only when the account has sufficient unreserved concurrency. At low traffic, expect a few USD per month or less, depending on usage and free tier eligibility. For example, 100,000 invocations averaging half a second at 512 MB use 25,000 GB-seconds, plus request, logging and monitoring charges. DynamoDB writes occur only when CityBranch reserves a keyed upstream call. The default USD 10 budget emails when actual account spend exceeds the threshold. Throttles bound throughput and the budget provides an alert. AWS continues billing for usage. [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/), [AWS Budgets pricing](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/), [AWS Pricing Calculator](https://calculator.aws/)
+
+CloudFormation manages Lambda's `Environment.Variables` map. The next stack deployment replaces keys added directly in the Lambda console.
 
 ## Teardown
 

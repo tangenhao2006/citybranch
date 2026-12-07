@@ -20,8 +20,15 @@ Parameters:
     Default: 10
     MinValue: 1
 
+  ReservedConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    Description: Optional Lambda concurrency cap (0 omits reserved concurrency)
+
 Conditions:
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
+  HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
 
 Resources:
   QuotaTable:
@@ -99,7 +106,7 @@ Resources:
       Architectures: [arm64]
       MemorySize: 512
       Timeout: 28
-      ReservedConcurrentExecutions: 5
+      ReservedConcurrentExecutions: !If [HasReservedConcurrency, !Ref ReservedConcurrency, !Ref AWS::NoValue]
       Role: !GetAtt ApiRole.Arn
       LoggingConfig:
         LogGroup: !Ref FunctionLogs
@@ -107,7 +114,6 @@ Resources:
         Variables:
           DEPLOYED_COMMIT: !Ref DeployedCommit
           QUOTA_TABLE: !Ref QuotaTable
-          PARIS_FEED_PATH: /tmp/citybranch/paris-station.zip
       Events:
         PublicGet:
           Type: HttpApi
@@ -125,6 +131,17 @@ Resources:
       MetricTransformations:
         - MetricNamespace: !Sub 'CityBranch/${AWS::StackName}'
           MetricName: ColdStarts
+          MetricValue: '1'
+          DefaultValue: 0
+
+  ApplicationErrorMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref FunctionLogs
+      FilterPattern: '{ $.status >= 500 }'
+      MetricTransformations:
+        - MetricNamespace: !Sub 'CityBranch/${AWS::StackName}'
+          MetricName: ApplicationErrors
           MetricValue: '1'
           DefaultValue: 0
 
@@ -171,7 +188,7 @@ Resources:
       AlarmActions: [!Ref AlarmTopic]
       Metrics:
         - Id: error_rate
-          Expression: IF(requests > 0, 100 * failures / requests, 0)
+          Expression: IF(requests > 0, 100 * FILL(failures, 0) / requests, 0)
         - Id: failures
           ReturnData: false
           MetricStat:
@@ -194,6 +211,22 @@ Resources:
                   Value: !Ref HttpApi
             Period: 300
             Stat: SampleCount
+
+  ApplicationErrors:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: [AlarmTopicPolicy, ApplicationErrorMetric]
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-application-errors'
+      AlarmDescription: At least one handled 5xx response in a five-minute period
+      Namespace: !Sub 'CityBranch/${AWS::StackName}'
+      MetricName: ApplicationErrors
+      Period: 300
+      Statistic: Sum
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
 
   HighLatency:
     Type: AWS::CloudWatch::Alarm
@@ -225,8 +258,9 @@ Resources:
             "title":"HTTP API requests and errors","region":"${AWS::Region}","period":300,"stat":"Sum",
             "metrics":[["AWS/ApiGateway","Count","ApiId","${HttpApi}",{"stat":"SampleCount"}],[".","4xx",".","."],[".","5xx",".","."]]}},
           {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{
-            "title":"Lambda errors and throttles","region":"${AWS::Region}","period":300,"stat":"Sum",
-            "metrics":[["AWS/Lambda","Errors","FunctionName","${ApiFunction}"],[".","Throttles",".","."]]}},
+            "title":"Application errors and Lambda failures","region":"${AWS::Region}","period":300,"stat":"Sum",
+            "metrics":[["AWS/Lambda","Errors","FunctionName","${ApiFunction}",{"label":"Lambda invocation errors"}],
+                       [".","Throttles",".","."],["CityBranch/${AWS::StackName}","ApplicationErrors",{"label":"Handled 5xx responses"}]]}},
           {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{
             "title":"Lambda duration (ms)","region":"${AWS::Region}","period":300,
             "metrics":[["AWS/Lambda","Duration","FunctionName","${ApiFunction}",{"stat":"p50","label":"p50"}],
@@ -268,4 +302,4 @@ Outputs:
     Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
   DashboardUrl:
     Description: CloudWatch dashboard
-    Value: !Sub 'https://console.${AWS::URLSuffix}/cloudwatch/home?region=${AWS::Region}#dashboards:name=${Dashboard}'
+    Value: !Sub 'https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${Dashboard}'

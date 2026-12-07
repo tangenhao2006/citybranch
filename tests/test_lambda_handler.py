@@ -134,24 +134,23 @@ def test_reports_deployed_commit_when_render_git_commit_is_also_present(monkeypa
     assert json.loads(handler(event("/api/status"), None)["body"])["commit"] == "112233445566"
 
 
-def test_paris_request_schedules_refresh_in_configured_writable_directory(tmp_path):
-    import os
-    from pathlib import Path
-    import subprocess
-    import sys
+def test_lambda_paris_reports_unavailable_without_scheduling_refresh(monkeypatch, tmp_path):
+    import api
+    import future_cities
+    from lambda_handler import handler
 
-    feed = tmp_path / "paris" / "station.zip"
-    subprocess.run([sys.executable, "-c", """
-from datetime import date
-from pathlib import Path
-from unittest.mock import patch
-import os
-import future_cities
+    monkeypatch.setattr(api, "LAST_SOURCES", {})
+    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "citybranch-api")
+    monkeypatch.setattr(future_cities, "PARIS_FEED", tmp_path / "paris-station.zip")
+    refresh = Mock(side_effect=AssertionError("Lambda must not schedule a Paris refresh"))
+    monkeypatch.setattr(future_cities, "refresh_paris_if_stale", refresh)
+    monkeypatch.setattr(future_cities, "get_forecast", lambda *_: {"status": "outside"})
 
-with patch.object(future_cities, "refresh_paris_if_stale") as refresh:
-    assert future_cities.get_gtfs("paris", date(2026, 12, 8), 60, 300)["status"] == "updating"
-    refresh.assert_called_once_with(Path(os.environ["PARIS_FEED_PATH"]), 0)
-"""], cwd=Path(__file__).resolve().parents[1], env={**os.environ, "PARIS_FEED_PATH": str(feed)}, check=True)
+    response = handler(event("/api/future/window?city=paris&date=2026-12-08&start=60"), None)
+
+    assert response["statusCode"] == 200
+    assert json.loads(response["body"])["rail"] == {"status": "unavailable", "departures": []}
+    refresh.assert_not_called()
 
 
 def test_unexpected_failure_is_counted_without_exposing_the_exception(monkeypatch, capsys):
@@ -159,10 +158,18 @@ def test_unexpected_failure_is_counted_without_exposing_the_exception(monkeypatc
     from lambda_handler import handler
 
     monkeypatch.setattr(api.traffic_routes, "usage", Mock(side_effect=OSError("secret 192.0.2.42")))
-    with pytest.raises(RuntimeError, match="^CityBranch request failed$") as failure:
-        handler(event("/api/drive/usage"), None)
-    assert failure.value.__suppress_context__
+    response = handler(event("/api/drive/usage"), None)
+
+    assert response["statusCode"] == 500
+    assert response["body"] == '{"error": "Internal server error."}'
+    assert response["headers"] == {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Length": str(len(response["body"])),
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+    }
     line = capsys.readouterr().out
     assert "secret" not in line
     assert "192.0.2.42" not in line
-    assert json.loads(line)["status"] == 500
+    log = json.loads(line)
+    assert (log["route"], log["status"]) == ("/api/drive/usage", 500)

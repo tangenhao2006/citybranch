@@ -203,6 +203,8 @@ def station_window(city, day, start, end, bucket):
 def get_gtfs(city, day, start, end):
     bucket = int(time.time()) // 3600
     if city == "paris":
+        if environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+            return {"status": "unavailable", "departures": []}
         try:
             feed = PARIS_FEED.open("rb")
         except FileNotFoundError:
