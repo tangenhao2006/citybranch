@@ -59,6 +59,8 @@ const CityFutureReport={
       };
       add('future-rail-title','future-rail-state','future-rail-link');
       if(!$id('future-road-panel').hidden)add('future-road-title','future-roads-state','future-road-link');
+      add('future-traffic-title','future-traffic-state','future-traffic-link');
+      for(const line of $id('future-traffic').children)items.push(plain(line.textContent.trim()));
       add('future-weather-title','future-weather-state','future-weather-link');
       for(const id of ['future-ride-coverage','future-snapshot','future-local-coverage'])
         if(!$id(id).hidden&&$id(id).textContent.trim())items.push(plain($id(id).textContent.trim()));

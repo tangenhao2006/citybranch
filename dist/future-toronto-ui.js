@@ -220,12 +220,15 @@
     replay.reset();
     reportStatus('');
     $id('future-results').hidden=true;
-    const result=await get(CityDataSource.windowPath(input.cityId,base.date,base.start),
-      'future/window?'+new URLSearchParams({city:input.cityId,date:base.date,start:String(base.start)}));
+    const query=new URLSearchParams({city:input.cityId,date:base.date,start:String(base.start)});
+    // Road exit time with traffic (Google / AMap through the server), asked alongside the window.
+    const [result,traffic]=await Promise.all([get(CityDataSource.windowPath(input.cityId,base.date,base.start),'future/window?'+query),
+      CityDataSource.load({api:'future/drive?'+query,timeout:cityId==='paris'?65000:30000})]);
     if(revision!==requestId)return;
     button.disabled=false;
     if(result?.clockChange){current=null;setStatus('clockChange');return;}
     data=result||{rail:empty,roads:empty,weather:empty};
+    data.traffic=traffic?.status?traffic:{status:'off',reason:'server'};
     const railStatus=data.rail.status;
     if(!isToronto()&&input.headway>0&&!['ok','regular','headway','partial'].includes(railStatus)){
       const [hour,minute]=input.lastRail.split(':').map(Number);
@@ -235,7 +238,7 @@
     }
     if(isToronto())data.rail=CityFutureVenues.torontoRail(data.rail,base.start,base.horizon);
     data.seasonal=CityFutureVenues.seasonalRain(cityId,base.date,base.start,base.horizon);
-    route=CityFutureVenues.roadRoute(cityId,data.roads,input.roadMinutes);
+    route=CityFutureVenues.roadRoute(cityId,data.roads,input.roadMinutes,data.traffic);
     const weatherChanges=[];
     for(const plans of input.plans){
       for(const [i,plan] of plans.entries()){
@@ -302,6 +305,7 @@
     if(weather.status==='ok')hours.unshift(t('forecastBasis'));
     if(data.seasonal)hours.push(t('historyNote')+' · '+n(data.seasonal.sample)+' · '+data.seasonal.kinds.map(t).join(' / '));
     list('future-hours',hours);
+    showTraffic();
     const speed=(route.samples||[]).map(sample=>[
       sample.name,sample.date,sample.speed===null?'—':n(sample.speed)+' km/h',
       sample.volume===null?'—':n(sample.volume)+' '+t('vehicles')+'/24 h'
@@ -310,6 +314,30 @@
       sample.name,sample.date,n(sample.vehicles)+' '+t('vehicles'),n(sample.pedestrians)+' '+t('pedestrians'),n(sample.hours)+' h'
     ].join(' · '));
     list('future-counts',[...speed,...counts]);
+  }
+
+  // Where the shuttle, ride-hail and car exit time came from: Google / AMap traffic or the assumption.
+  function showTraffic(){
+    const traffic=data.traffic;
+    const amap=['beijing','shanghai'].includes(cityId);
+    $id('future-traffic-link').href=amap?'https://lbs.amap.com/api/webservice/guide/api/direction':'https://developers.google.com/maps/documentation/routes';
+    $id('future-traffic-link').textContent=t(amap?'trafficAmap':'trafficGoogle');
+    const fill=(key,values)=>t(key).replace(/\{(\w+)\}/gu,(match,name)=>values[name]??match);
+    if(!traffic){$id('future-traffic-state').textContent='';list('future-traffic',[]);return;}
+    if(traffic.status==='ok'){
+      $id('future-traffic-state').textContent=t('ok')+(traffic.fetched?' · '+stamp(traffic.fetched):'');
+      const lines=[fill('trafficUsed',{out:n(traffic.outbound),back:n(traffic.return),km:n(traffic.km??0),
+        at:new Intl.DateTimeFormat(locale(),{timeZone:site.zone,weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(traffic.depart))})];
+      if(traffic.standIn)lines.push(t('trafficStandIn'));
+      if(isToronto())lines.push(t('trafficTorontoUsed'));
+      list('future-traffic',lines);
+      return;
+    }
+    let reasons={};
+    try{reasons=JSON.parse(t('trafficReasons'));}catch{/* keep the code */}
+    const reason=reasons[traffic.reason]||reasons.server;
+    $id('future-traffic-state').textContent=t('unavailable');
+    list('future-traffic',[fill(isToronto()?'trafficTorontoOff':'trafficOff',{reason,min:n(Number(value('road-minutes')))})]);
   }
 
   // Notes that explain a GO closure or a timetable gap. Shown with the sources and under the result.

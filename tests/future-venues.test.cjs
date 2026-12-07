@@ -60,3 +60,25 @@ test('assumed trains run only within the user-defined window and remain marked a
   assert.deepEqual(rail.departures.map(train=>train.minute),[1420,1420,1430,1430,1440,1440]);
   assert.deepEqual(assumedRail(1420,45,0,1445).departures,[]);
 });
+
+test('traffic exit times replace the assumed minutes; an off answer keeps them',()=>{
+  const traffic={status:'ok',outbound:4,return:6,source:'google'};
+  const live=roadRoute('london',{},10,traffic);
+  assert.equal(live.status,'traffic');
+  assert.deepEqual([live.outbound,live.return],[4,6]);
+  assert.equal(live.traffic,traffic);
+  assert.deepEqual(live.outgoing,roadRoute('london',{},10).outgoing);
+  const off=roadRoute('beijing',{},12,{status:'off',reason:'later'});
+  assert.deepEqual([off.status,off.outbound,off.return],['modeled',12,12]);
+});
+
+test('Toronto takes the slower of its street model and Google traffic',()=>{
+  global.CityFutureStreets=require('../dist/future-streets.js');
+  global.CityTorontoStreets=require('../dist/toronto-streets.js');
+  const plain=roadRoute('toronto',{},10);
+  const slow=roadRoute('toronto',{},10,{status:'ok',outbound:plain.outbound+5,return:1});
+  assert.equal(slow.outbound,plain.outbound+5);
+  assert.equal(slow.return,plain.return);
+  assert.ok(slow.traffic);
+  assert.equal(roadRoute('toronto',{},10,{status:'off'}).traffic,undefined);
+});

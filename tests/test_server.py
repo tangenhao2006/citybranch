@@ -149,6 +149,16 @@ class ServerTests(unittest.TestCase):
         status, data, _ = self.call("GET", "/api/drive/usage")
         self.assertIn("amap", data)
 
+    def test_future_drive_answers_off_without_keys_and_rejects_bad_input(self):
+        with mock.patch.dict("os.environ", {"GOOGLE_ROUTES_KEY": "", "AMAP_KEY": ""}):
+            server.future_roads._cache.clear()
+            status, data, _ = self.call("GET", "/api/future/drive?city=london&date=2099-06-12&start=1290")
+            self.assertEqual((status, data["status"], data["reason"]), (200, "off", "no key"))
+        for query in ("city=atlantis&date=2099-06-12&start=1290", "city=london&date=x&start=1290",
+                      "city=london&date=2099-06-12&start=1440"):
+            with self.subTest(query):
+                self.assertEqual(self.call("GET", "/api/future/drive?" + query)[0], 400)
+
     def test_alerts_only_for_the_two_known_sources(self):
         self.patch("live_alerts", mock.Mock(KINDS=("lametro", "idfm", "odpt"), get_alerts=lambda kind: {"status": "ok", "kind": kind}))
         status, data, response = self.call("GET", "/api/alerts/lametro")
