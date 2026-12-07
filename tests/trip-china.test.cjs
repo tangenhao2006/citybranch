@@ -31,7 +31,7 @@ test('both venues use their own cities, China time and the cities the server kno
 });
 
 test('no open timetable: the metro is an estimate and every way still plans',()=>{
-  for(const [route,ids,train] of [[BJ,['line8','oPark','line10','rideshare'],'line8'],[SH,['line1','line4','line12','rideshare'],'line1']]){
+  for(const [route,ids,train] of [[BJ,['line8','oPark','line10','rideshare'],'line8'],[SH,['line1','line4','line11','rideshare'],'line1']]){
     const result=T.plan({date:DATE,end:END,window:noWindow,route});
     assert.equal(result.rail.estimate,true);
     assert.deepEqual(result.options.map(option=>option.id),ids);

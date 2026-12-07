@@ -97,6 +97,7 @@ class AmapTests(unittest.TestCase):
         self.assertEqual(ride["endTime"], "2026-12-12T23:04:00+08:00")
         self.assertEqual(out["endTime"], "2026-12-12T23:06:00+08:00")
         self.assertEqual(first["transfers"], 0)
+        self.assertEqual(A._line({"name": "108路(安慧桥北--米市大街)", "type": "无轨电车线路"})[:2], ("BUS", "108"), "a trolleybus is a bus")
         bus = plan["itineraries"][1]["legs"]
         self.assertEqual([(leg["mode"], leg.get("routeShortName")) for leg in bus], [("BUS", "特8")], "AMap's empty [] walking is skipped")
 

@@ -227,7 +227,7 @@ def _line(busline):
     if "地铁" in kind or "地铁" in base or "磁悬浮" in kind:
         number = re.search(r"(\d+)号线", base)
         return "SUBWAY", number.group(1) if number else base.replace("地铁", "").strip(), headsign
-    if "电车" in kind:
+    if "有轨电车" in kind:  # a tram; 无轨电车 (trolleybus) is a bus to riders
         return "TRAM", base.replace("有轨电车", "").strip(), headsign
     return "BUS", re.sub(r"路$", "", base.strip()), headsign
 

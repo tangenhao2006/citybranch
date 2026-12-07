@@ -14,7 +14,7 @@
 //    service after big events at the stadium; the frequency and last train are estimates. No
 //    published split by mode: all shares are estimates (subway well over half).
 //  - Shanghai Stadium: Shanghai Metro Line 1 and 4 (Shanghai Indoor Stadium), Line 4 (Shanghai
-//    Stadium), Line 12 (Shanghai Swimming Center); Line 1 runs to People's Square. Shares are
+//    Stadium), Line 11 (Shanghai Swimming Center); Line 1 runs to People's Square. Shares are
 //    estimates.
 const CityTripChinaVenues=(()=>{
   const node=typeof module!=='undefined';
@@ -126,7 +126,7 @@ const CityTripChinaVenues=(()=>{
     city:'shanghai',
     venueName:'Shanghai Stadium',
     crowds:shCrowds,
-    // Line 1 at Shanghai Indoor Stadium (the main line), Line 4 and Line 12 for the other rail
+    // Line 1 at Shanghai Indoor Stadium (the main line), Line 4 and Line 11 for the other rail
     // riders; taxis and ride-hailing; few drive. Estimates.
     split:{rail:28,eastbound:70,ttc:40,car:5,ride:7},
     // An 8-car Line 1 train (type A) holds about 2,500 packed; trains arrive fairly full here.
@@ -144,7 +144,7 @@ const CityTripChinaVenues=(()=>{
       union:{word:'placeUnion',at:[121.4737,31.2317]}, // People's Square, the preset destination
     },
     railNames:[],
-    defaultModes:['line1','line4','line12','rideshare'],
+    defaultModes:['line1','line4','line11','rideshare'],
     modes:{
       // Line 1 north from Shanghai Indoor Stadium to People's Square: 6 stops, about 16 min.
       line1:{kind:'train',name:'modeLine1',board:'indoor',legMode:'SUBWAY|METRO',legRoute:'^1$',link:'shmetro',walk:9,ride:[15,19],roads:[]},
@@ -152,8 +152,8 @@ const CityTripChinaVenues=(()=>{
       // 24 min. Every 5 min, a 6-car train (type A): about 1,000 board.
       line4:{kind:'rail',name:'modeLine4',board:'stadiumStn',legMode:'SUBWAY|METRO',legRoute:'^4$',link:'shmetro',walk:8,ride:[21,27],
         every:5,seats:1000,share:.5,last:23*60,roads:[]},
-      // Line 12 from Shanghai Swimming Center to Nanjing West Road, then Line 2: about 27 min.
-      line12:{kind:'rail',name:'modeLine12',board:'swim',legMode:'SUBWAY|METRO',legRoute:'^12$',link:'shmetro',walk:5,ride:[24,30],
+      // Line 11 from Shanghai Swimming Center, then Line 8 or 10 into the centre: about 35 min (AMap).
+      line11:{kind:'rail',name:'modeLine11',board:'swim',legMode:'SUBWAY|METRO',legRoute:'^11$',link:'shmetro',walk:6,ride:[32,40],
         every:5,seats:1300,share:.5,last:22*60+50,roads:[]},
       rideshare:{kind:'rideshare',name:'modeRideshare',board:'meet',walk:8,ride:[20,35],roads:[]},
       drive:{kind:'drive',name:'modeDrive',board:'lot',walk:6,ride:[20,35],roads:[]},
@@ -185,12 +185,12 @@ const CityTripChinaVenues=(()=>{
       placeUnion:['People’s Square','人民广场','Place du Peuple','Plaza del Pueblo','Народная площадь','ساحة الشعب'],
       placeIndoor:['Shanghai Indoor Stadium station (Lines 1 and 4)','上海体育馆站（1、4 号线）','Station Shanghai Indoor Stadium (lignes 1 et 4)','Estación Shanghai Indoor Stadium (líneas 1 y 4)','Станция Shanghai Indoor Stadium (линии 1 и 4)','محطة Shanghai Indoor Stadium (الخطان 1 و4)'],
       placeStadiumStn:['Shanghai Stadium station (Line 4)','上海体育场站（4 号线）','Station Shanghai Stadium (ligne 4)','Estación Shanghai Stadium (línea 4)','Станция Shanghai Stadium (линия 4)','محطة Shanghai Stadium (الخط 4)'],
-      placeSwim:['Shanghai Swimming Center station (Line 12)','上海游泳馆站（12 号线）','Station Shanghai Swimming Center (ligne 12)','Estación Shanghai Swimming Center (línea 12)','Станция Shanghai Swimming Center (линия 12)','محطة Shanghai Swimming Center (الخط 12)'],
+      placeSwim:['Shanghai Swimming Center station (Line 11)','上海游泳馆站（11 号线）','Station Shanghai Swimming Center (ligne 11)','Estación Shanghai Swimming Center (línea 11)','Станция Shanghai Swimming Center (линия 11)','محطة Shanghai Swimming Center (الخط 11)'],
       placeMeet:['Taxis and ride-hailing, Tianyaoqiao Road (east side)','天钥桥路出租车、网约车上车点（东侧）','Taxis et VTC, Tianyaoqiao Road (côté est)','Taxis y VTC, Tianyaoqiao Road (lado este)','Такси, Тяньяоцяо-роуд (восточная сторона)','سيارات الأجرة، Tianyaoqiao Road (الجهة الشرقية)'],
       placeLot:['Shanghai Stadium car park','上海体育场停车场','Parking du stade de Shanghai','Aparcamiento del Estadio de Shanghái','Парковка стадиона «Шанхай»','موقف ملعب شنغهاي'],
       modeLine1:['Metro Line 1','地铁 1 号线','Métro ligne 1','Metro línea 1','Метро, линия 1','المترو الخط 1'],
       modeLine4:['Metro Line 4','地铁 4 号线','Métro ligne 4','Metro línea 4','Метро, линия 4','المترو الخط 4'],
-      modeLine12:['Metro Line 12','地铁 12 号线','Métro ligne 12','Metro línea 12','Метро, линия 12','المترو الخط 12'],
+      modeLine11:['Metro Line 11','地铁 11 号线','Métro ligne 11','Metro línea 11','Метро, линия 11','المترو الخط 11'],
       modeRideshare:['Taxi or ride-hailing','出租车或网约车','Taxi ou VTC','Taxi o VTC','Такси','سيارة أجرة أو عبر تطبيق'],
       loading:['Checking the metro, roads and the weather…','正在查看地铁、道路和天气…','Vérification du métro, des routes et de la météo…','Consultando el metro, las carreteras y el tiempo…','Проверяем метро, дороги и погоду…','جارٍ التحقق من المترو والطرق والطقس…'],
       streetcarTimes:['No open timetable: metro frequencies and last trains are estimates (Shanghai Metro sometimes extends service after big events)','地铁没有公开时刻表，班次和末班时间均为估计（大型活动后上海地铁有时延时运营）','Pas d’horaire ouvert : fréquences et derniers trains estimés (le métro de Shanghai prolonge parfois le service après les grands événements)','Sin horario abierto: frecuencias y últimos trenes estimados (el metro de Shanghái a veces amplía el servicio tras grandes eventos)','Открытого расписания нет: частота и последние поезда — оценка (после крупных событий метро иногда работает дольше)','لا جدول مفتوح: التواتر وآخر القطارات تقديرية (أحيانًا يمدّد مترو شنغهاي الخدمة بعد الفعاليات الكبيرة)'],
