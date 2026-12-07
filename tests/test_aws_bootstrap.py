@@ -54,6 +54,25 @@ def _deploy_role_policy_statements():
     ]
 
 
+def test_deploy_email_secrets_are_only_available_to_the_cloudformation_deploy_step():
+    workflow = (INFRA.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    deploy_job = yaml.safe_load(workflow)["jobs"]["deploy-aws"]
+    (deploy_step,) = [
+        step for step in deploy_job["steps"] if "aws cloudformation deploy" in step.get("run", "")
+    ]
+
+    for name in ("AWS_BUDGET_EMAIL", "AWS_ALARM_EMAIL"):
+        secret = "${{ secrets." + name + " }}"
+        assert deploy_step.get("env", {}).get(name) == secret
+        assert workflow.count(secret) == 1
+        assert name not in deploy_job.get("env", {})
+        for step in deploy_job["steps"]:
+            if step is not deploy_step:
+                assert name not in step.get("env", {})
+
+    assert not re.search(r"\bvars\.AWS_\w*EMAIL\b", workflow)
+
+
 def test_deploy_role_policy_covers_api_template_resource_types():
     prefixes = set()
     for statement in _deploy_role_policy_statements():

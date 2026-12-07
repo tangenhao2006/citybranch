@@ -26,7 +26,7 @@ aws cloudformation deploy --region us-east-2 --stack-name citybranch-bootstrap \
     ExistingOidcProviderArn=arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com
 ```
 
-From your repository checkout, read the bootstrap outputs and set the GitHub Actions repository variables. Replace the example addresses with your own. Set the optional alarm email if you want SNS notifications, then confirm the SNS subscription from your inbox after deploy.
+From your repository checkout, read the bootstrap outputs and set the GitHub Actions repository variables and email secrets. GitHub Actions masks secret values in this public repository's workflow logs. Enter the budget email at the `gh secret set` prompt. Set the optional alarm email if you want SNS notifications, then confirm the SNS subscription from your inbox after deploy.
 
 ```sh
 AWS_ARTIFACT_BUCKET=$(aws cloudformation describe-stacks --region us-east-2 \
@@ -38,14 +38,12 @@ AWS_DEPLOY_ROLE_ARN=$(aws cloudformation describe-stacks --region us-east-2 \
 AWS_PERMISSIONS_BOUNDARY_ARN=$(aws cloudformation describe-stacks --region us-east-2 \
   --stack-name citybranch-bootstrap \
   --query "Stacks[0].Outputs[?OutputKey=='PermissionsBoundaryArn'].OutputValue | [0]" --output text)
-AWS_BUDGET_EMAIL=you@example.com
-AWS_ALARM_EMAIL=you@example.com
 
 gh variable set AWS_ARTIFACT_BUCKET --body "$AWS_ARTIFACT_BUCKET"
 gh variable set AWS_REGION --body us-east-2
-gh variable set AWS_BUDGET_EMAIL --body "$AWS_BUDGET_EMAIL"
-gh variable set AWS_ALARM_EMAIL --body "$AWS_ALARM_EMAIL" # Optional
 gh variable set AWS_PERMISSIONS_BOUNDARY_ARN --body "$AWS_PERMISSIONS_BOUNDARY_ARN"
+gh secret set AWS_BUDGET_EMAIL
+gh secret set AWS_ALARM_EMAIL # Optional
 gh variable set AWS_DEPLOY_ROLE_ARN --body "$AWS_DEPLOY_ROLE_ARN"
 ```
 
@@ -55,7 +53,7 @@ The deploy role can provision the resources in [the API template](../infra/templ
 
 ## Deploy and smoke test
 
-You can run the first API deployment locally using these AWS CLI v2 commands and credentials that have the deploy permissions. Set the artifact bucket and budget recipient in your shell before running them. Use the bootstrap's `AWS_PERMISSIONS_BOUNDARY_ARN` when deploying with the GitHub deploy role. A standalone local deployment with other credentials can leave the boundary parameter empty. With the repository variables in place, subsequent pushes to `main` deploy after tests and template validation pass.
+You can run the first API deployment locally using these AWS CLI v2 commands and credentials that have the deploy permissions. Set the artifact bucket and budget recipient in your shell before running them. Use the bootstrap's `AWS_PERMISSIONS_BOUNDARY_ARN` when deploying with the GitHub deploy role. A standalone local deployment with other credentials can leave the boundary parameter empty. With the repository variables and required budget email secret in place, subsequent pushes to `main` deploy after tests and template validation pass.
 
 Rolling back to a build whose S3 artifact has expired may require rebuilding and packaging that commit.
 
@@ -102,4 +100,4 @@ aws cloudformation delete-stack --region us-east-2 --stack-name citybranch-boots
 aws cloudformation wait stack-delete-complete --region us-east-2 --stack-name citybranch-bootstrap
 ```
 
-Remove the remaining GitHub repository variables `AWS_ARTIFACT_BUCKET`, `AWS_PERMISSIONS_BOUNDARY_ARN`, `AWS_REGION`, `AWS_BUDGET_EMAIL`, and `AWS_ALARM_EMAIL` if set. Use `gh variable delete NAME` for each.
+Remove the remaining GitHub repository variables `AWS_ARTIFACT_BUCKET`, `AWS_PERMISSIONS_BOUNDARY_ARN`, and `AWS_REGION` with `gh variable delete NAME`. Remove the email secrets `AWS_BUDGET_EMAIL` and `AWS_ALARM_EMAIL` with `gh secret delete NAME` if set.
