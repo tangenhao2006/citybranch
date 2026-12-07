@@ -94,8 +94,6 @@ jobs:
     env:
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-2' }}
       AWS_ARTIFACT_BUCKET: ${{ vars.AWS_ARTIFACT_BUCKET }}
-      AWS_BUDGET_EMAIL: ${{ vars.AWS_BUDGET_EMAIL }}
-      AWS_ALARM_EMAIL: ${{ vars.AWS_ALARM_EMAIL }}
       AWS_PERMISSIONS_BOUNDARY_ARN: ${{ vars.AWS_PERMISSIONS_BOUNDARY_ARN }}
     steps:
       - uses: actions/checkout@v4
@@ -105,7 +103,6 @@ jobs:
       - name: Build Lambda package
         run: |
           : "${AWS_ARTIFACT_BUCKET:?Set the AWS_ARTIFACT_BUCKET repository variable}"
-          : "${AWS_BUDGET_EMAIL:?Set the AWS_BUDGET_EMAIL repository variable}"
           : "${AWS_PERMISSIONS_BOUNDARY_ARN:?Set the AWS_PERMISSIONS_BOUNDARY_ARN repository variable}"
           python scripts/build_lambda.py
       - uses: aws-actions/configure-aws-credentials@v6.3.2
@@ -113,7 +110,11 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
       - name: Package and deploy the API
+        env:
+          AWS_BUDGET_EMAIL: ${{ secrets.AWS_BUDGET_EMAIL }}
+          AWS_ALARM_EMAIL: ${{ secrets.AWS_ALARM_EMAIL }}
         run: |
+          : "${AWS_BUDGET_EMAIL:?Set the AWS_BUDGET_EMAIL repository secret}"
           aws cloudformation package --region "$AWS_REGION" \
             --template-file infra/template.yaml --s3-bucket "$AWS_ARTIFACT_BUCKET" \
             --s3-prefix citybranch-api --output-template-file infra/.packaged.yaml
