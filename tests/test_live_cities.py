@@ -163,6 +163,20 @@ class LondonTransitTests(unittest.TestCase):
             "intervals": [["2026-12-08T20:00+00:00", "2026-12-09T00:00+00:00"]],
         }])
 
+    def test_road_disruptions_require_a_json_array(self):
+        install(self, {"Road/all/Disruption": b'{"$type": "ApiError", "message": "Too many requests"}'})
+        with self.assertRaises(ValueError):
+            fc.london_roads(*london_window())
+
+    def test_road_disruptions_skip_entries_without_usable_geography(self):
+        valid = json.loads(fixture("tfl_road_disruption.json"))[0]
+        entries = ["invalid entry", dict(valid, geography="invalid geography"), valid]
+        install(self, {"Road/all/Disruption": json.dumps(entries).encode()})
+        result = fc.london_roads(*london_window())
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual([item["name"] for item in result["items"]],
+                         ["[A406] North Circular Road (NW10) (Brent)"])
+
 
 class HongKongTransitTests(unittest.TestCase):
     def window(self, minute):
@@ -180,6 +194,17 @@ class HongKongTransitTests(unittest.TestCase):
         install(self, {"getSchedule": "mtr_tml_suw_delayed.json"})
         self.assertEqual(fc.get_mtr_arrivals(*self.window(4 * 60), HONG_KONG),
                          {"status": "unavailable", "departures": []})
+
+    def test_malformed_mtr_arrivals_preserve_valid_live_trains(self):
+        payload = json.loads(fixture("mtr_tml_suw.json"))
+        times = payload["data"]["TML-SUW"]
+        times["UP"] = {"message": "Unavailable"}
+        times["DOWN"].insert(0, "invalid arrival")
+        install(self, {"getSchedule": json.dumps(payload).encode()})
+        begin, end = self.window(4 * 60)
+        result = fc.get_hongkong(begin, end, HONG_KONG, 4 * 60)
+        self.assertEqual(result["status"], "headway")
+        self.assertEqual([train["minute"] for train in result["live"]], [247])
 
     def test_windows_more_than_an_hour_ahead_skip_the_live_feed(self):
         fake = install(self, {"getSchedule": "mtr_tml_suw.json"})
@@ -200,6 +225,22 @@ class CityWindowTests(unittest.TestCase):
                        "Road/all/Disruption": "tfl_road_disruption.json"})
         result = fc.get_city_window("london", date(2026, 12, 8), 20 * 60)
         self.assertEqual([result[key]["status"] for key in ("rail", "roads", "weather")], ["regular", "ok", "ok"])
+
+    def test_tfl_road_error_object_only_degrades_roads(self):
+        install(self, {OPEN_METEO: "open_meteo_london.json", "Line/": "tfl_jubilee_outbound.json",
+                       "Road/all/Disruption": b'{"$type": "ApiError", "message": "Too many requests"}'})
+        result = fc.get_city_window("london", date(2026, 12, 8), 20 * 60)
+        self.assertEqual(result["roads"], {"status": "unavailable"})
+        self.assertEqual((result["rail"]["status"], result["weather"]["status"]), ("regular", "ok"))
+
+    def test_malformed_tfl_road_coordinates_degrade_roads(self):
+        restriction = json.loads(fixture("tfl_road_disruption.json"))[0]
+        for coordinates in (["west", 51.552], [-0.27], [10**400, 51.552]):
+            with self.subTest(coordinates=coordinates):
+                restriction["geography"]["coordinates"] = coordinates
+                install(self, {"Road/all/Disruption": json.dumps([restriction]).encode()})
+                result = fc.get_city_window("london", date(2026, 12, 8), 20 * 60)
+                self.assertEqual(result["roads"], {"status": "unavailable"})
 
     def test_every_source_failing_still_returns_a_complete_shape(self):
         install(self, {})

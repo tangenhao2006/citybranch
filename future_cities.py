@@ -296,8 +296,11 @@ def get_mtr_arrivals(begin, end, zone):
     times = data["data"]["TML-SUW"]
     departures = []
     for label, direction in (("UP", "east"), ("DOWN", "west")):
-        for item in times.get(label, []):
-            if item.get("valid") != "Y":
+        arrivals = times.get(label)
+        if not isinstance(arrivals, list):
+            continue
+        for item in arrivals:
+            if not isinstance(item, dict) or item.get("valid") != "Y":
                 continue
             at = datetime.fromisoformat(item["time"]).replace(tzinfo=zone)
             if begin <= at < end:
@@ -327,14 +330,23 @@ def get_hongkong(begin, end, zone, start):
 
 def london_roads(begin, end):
     fetched, body = source("https://api.tfl.gov.uk/Road/all/Disruption")
+    restrictions = json.loads(body)
+    if not isinstance(restrictions, list):
+        raise ValueError("TfL road disruptions must be a JSON array")
     lat, lon, _ = CITIES["london"]
     items = []
-    for restriction in json.loads(body):
-        location = restriction.get("geography") or {}
+    for restriction in restrictions:
+        if not isinstance(restriction, dict):
+            continue
+        location = restriction.get("geography")
+        if not isinstance(location, dict):
+            continue
         coordinates = location.get("coordinates")
         if location.get("type") != "Point" or not coordinates:
             continue
         x, y = coordinates[:2]
+        if not (-180 <= x <= 180 and -90 <= y <= 90):
+            raise ValueError("TfL road disruption coordinates out of range")
         if math.hypot((x-lon)*69, (y-lat)*111) > 2:
             continue
         first, last = restriction.get("startDateTime"), restriction.get("endDateTime")
